@@ -13,13 +13,12 @@ const strokes = [
   "M318 174 Q300 145 306 189 Q301 211 290 201 Q289 184 319 185",
 ];
 function solarMark() {
-  // Clamp near-black blue values to zero before the shadow amplifies them.
   return `<span class="radiance"></span><img class="solar" src="assets/sun.webp" alt=""><svg class="script" viewBox="35 125 290 110" aria-hidden="true">
- <defs><filter id="ink" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="36" y="128" width="288" height="104"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 1.16 0 -0.16"/><feMorphology operator="dilate" radius="0.8"/></filter>
+ <defs>
  <mask id="hand" maskUnits="userSpaceOnUse" x="35" y="125" width="290" height="110">
  ${strokes.map((d) => `<path d="${d}" pathLength="1" fill="none" stroke="white" stroke-width="22" stroke-linecap="round" stroke-dasharray="1 1" stroke-dashoffset="1"/>`).join("")}
  </mask></defs>
- <g mask="url(#hand)"><image href="assets/seakings-logo.png" width="360" height="360" filter="url(#ink)"/></g></svg>`;
+ <path class="ink" d="${wordmarkPath}" mask="url(#hand)" fill="white" fill-rule="evenodd" stroke="white" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 }
 function strokeTitle() {
   return ["Scoops", "by the wave."]
@@ -105,21 +104,26 @@ function motion() {
   const wordX = phone ? w * 0.5 : w * 0.07 + wordWidth / 2;
   const wordY = h * (phone ? 0.264 : 0.465);
   const target = brand.offsetWidth * 0.91;
-  fly(
-    script,
-    wordX + (endX - wordX) * join,
-    wordY + (endY - wordY) * join,
-    wordWidth + (target - wordWidth) * join,
-  );
-  const write = stages(p, 0.06, 0.362) * strokes.length;
-  script.querySelectorAll("path").forEach((path, i) => {
-    const amount = stages(write, i, i + 1);
+  // Render at the actual display size so the browser never enlarges a navbar texture.
+  const scriptWidth = wordWidth + (target - wordWidth) * join;
+  script.style.width = scriptWidth + "px";
+  script.style.height = (scriptWidth * 110) / 290 + "px";
+  script.style.left =
+    (wordX - endX) * (1 - join) + brand.offsetWidth / 2 + "px";
+  script.style.top =
+    (wordY - endY) * (1 - join) + brand.offsetHeight / 2 + "px";
+
+  // Overlap the pen strokes slightly so the connecting strokes feel continuous.
+  const write = stages(p, 0.06, 0.362);
+  const timing = [0, 0.15, 0.245, 0.35, 0.525, 0.6, 0.73, 0.895, 1];
+  script.querySelectorAll("mask path").forEach((path, i) => {
+    const amount = stages(write, Math.max(0, timing[i] - 0.012), timing[i + 1]);
     path.style.strokeDashoffset = 1 - amount;
-    path.style.opacity = amount ? 1 : 0;
+    path.style.opacity = stages(amount, 0, 0.05);
   });
-  const group = script.querySelector("g");
-  if (write >= strokes.length) group.removeAttribute("mask");
-  else group.setAttribute("mask", "url(#hand)");
+  const ink = script.querySelector(".ink");
+  if (write === 1) ink.removeAttribute("mask");
+  else ink.setAttribute("mask", "url(#hand)");
   script.style.opacity = at(0.06, 0.09);
   header.classList.toggle("solid", p >= 0.7);
   header.classList.toggle("arriving", p < 0.7);

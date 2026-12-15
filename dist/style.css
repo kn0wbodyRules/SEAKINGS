@@ -953,10 +953,13 @@ header :is(nav, .order, #toggle) {
   clip-path: none;
 }
 .sunBrand .script {
-  filter: drop-shadow(0 1px 1px #71380b) drop-shadow(0 0 2px #7b3301);
+  transform: translate(-50%, -50%);
+  will-change: auto;
+  shape-rendering: geometricPrecision;
+  filter: drop-shadow(0 2px 5px #441d1255);
 }
-.sunBrand .script image {
-  transform: none;
+header.solid .sunBrand .script {
+  filter: drop-shadow(0 1px 1px #501f08) drop-shadow(0 0 1px #853805);
 }
 .sunBrand::before {
   content: "";
