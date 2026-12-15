@@ -13,9 +13,9 @@ const strokes = [
   "M318 174 Q300 145 306 189 Q301 211 290 201 Q289 184 319 185",
 ];
 function solarMark() {
-  // The blue channel isolates the original white lettering from the orange logo.
+  // Clamp near-black blue values to zero before the shadow amplifies them.
   return `<span class="radiance"></span><img class="solar" src="assets/sun.webp" alt=""><svg class="script" viewBox="35 125 290 110" aria-hidden="true">
- <defs><filter id="ink" filterUnits="userSpaceOnUse" x="36" y="128" width="288" height="104"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 1 0 0"/><feMorphology operator="dilate" radius="0.8"/></filter>
+ <defs><filter id="ink" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="36" y="128" width="288" height="104"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 1.16 0 -0.16"/><feMorphology operator="dilate" radius="0.8"/></filter>
  <mask id="hand" maskUnits="userSpaceOnUse" x="35" y="125" width="290" height="110">
  ${strokes.map((d) => `<path d="${d}" pathLength="1" fill="none" stroke="white" stroke-width="22" stroke-linecap="round" stroke-dasharray="1 1" stroke-dashoffset="1"/>`).join("")}
  </mask></defs>

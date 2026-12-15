@@ -56,12 +56,13 @@ function startOcean(hero) {
   uniform float time,day;
   uniform sampler2D dawn,morning;
   uniform vec4 crop;
-  // Vertical displacement, orbital displacement and local slope.
-  vec3 wave(vec2 p,vec2 dir,float k,float amplitude){
+  // Elevation, horizontal orbit and both components of the surface gradient.
+  vec4 wave(vec2 p,vec2 dir,float k,float amplitude){
    float phase=k*dot(p,dir)-sqrt(9.81*k)*time;
-   return amplitude*vec3(sin(phase),dir.x*cos(phase),k*dir.x*cos(phase));
+   float orbit=amplitude*cos(phase);
+   return vec4(amplitude*sin(phase),dir.x*orbit,k*dir*orbit);
   }
-  vec3 sea(vec2 p){
+  vec4 sea(vec2 p){
    return wave(p,vec2(.76,.65),1.24,.048)+wave(p,vec2(-.53,.848),2.03,.023)
         +wave(p,vec2(.21,.978),3.1,.011)+wave(p,vec2(-.91,.415),5.8,.004);
   }
@@ -70,12 +71,37 @@ function startOcean(hero) {
    float depth=max(0.,p.y-.574);
    float distanceToCamera=1./(.075+depth);
    vec2 world=vec2((p.x-.764)*distanceToCamera*6.,-distanceToCamera);
-   vec3 waves=sea(world);
-   vec3 floatWave=sea(vec2(0.,-5.15));
+   vec4 floatWave=sea(vec2(0.,-5.15));
    vec2 local=p-vec2(.764,.686);
    float hull=(1.-smoothstep(.096,.136,abs(local.x)))*smoothstep(.26,.304,p.y)*(1.-smoothstep(.695,.74,p.y));
    vec2 drift=vec2(-floatWave.y*.078,floatWave.x*.068)+floatWave.z*.13*vec2(-local.y,local.x);
-   vec2 displacement=vec2(waves.y*.12,waves.x*.13)*smoothstep(0.,.12,depth)*(.65+depth*2.);
+   vec2 displacement=vec2(0.);
+   float reflection=0.,glint=0.;
+   if(depth>0. && hull<1.){
+    // Sample the short crests on top of the longer swell. Fade unresolved
+    // frequencies near the horizon to avoid distant sparkling aliases.
+    vec4 swell=sea(world);
+    vec2 advected=world-vec2(swell.y,swell.w*.32);
+    vec4 ripples=wave(advected,vec2(.39,.921),8.7,.0045)
+                +wave(advected,vec2(-.65,.76),13.2,.0025)
+                +wave(advected,vec2(.12,.993),21.6,.0014);
+    vec4 waves=swell+ripples*smoothstep(.028,.19,depth);
+    vec2 slope=waves.zw;
+    float perspective=smoothstep(.0,.105,depth)*(.56+1.85*depth);
+    // Reflected light travels with the changing surface normal.
+    displacement=perspective*vec2(.105*waves.y+.016*slope.x,
+                                   .102*waves.x+.014*slope.y);
+    float radius=length(vec2(local.x*1.78,local.y*3.6));
+    float wake=sin(112.*radius-6.8*time+floatWave.x*8.)
+               *smoothstep(.124,.185,radius)*(1.-smoothstep(.18,.44,radius));
+    displacement.y+=wake*.0018;
+    slope.y+=wake*.032;
+    float exposed=smoothstep(.001,.055,depth)*(1.-hull);
+    reflection=exposed*(.48*slope.x-.72*slope.y);
+    vec2 halfSlope=vec2((p.x-.566)*1.85,depth*.38-.035);
+    vec2 error=(slope-halfSlope)*vec2(11.,19.);
+    glint=exposed*exp(-dot(error,error))*(.16+.84*day);
+   }
    float clouds=(1.-smoothstep(.475,.574,p.y))*(1.-smoothstep(.58,.66,p.x)*smoothstep(.22,.30,p.y));
    displacement.x+=clouds*(.044*sin(time*.105+p.y*1.5)+.012*sin(time*.185+p.y*3.))*smoothstep(0.,.08,min(p.x,1.-p.x));
    displacement.y+=.002*clouds*sin(time*.29+p.x*5.);
@@ -83,8 +109,8 @@ function startOcean(hero) {
    vec3 early=texture2D(dawn,sampleAt).rgb;
    vec3 late=texture2D(morning,sampleAt).rgb;
    vec3 color=mix(early*.89,late,day+.38*(1.-day)*(1.-smoothstep(.21,.48,p.y)));
-   float shimmer=smoothstep(.002,.09,depth)*(1.-hull)*waves.z;
-   color+=shimmer*(color*.68+vec3(.05,.09,.095));
+   color+=reflection*(color*.86+vec3(.06,.11,.12));
+   color+=vec3(1.,.75,.38)*glint*(.22+.42*color.r);
    gl_FragColor=vec4(color,1.);
   }`,
       ),
@@ -166,14 +192,17 @@ function startOcean(hero) {
         ctx.globalAlpha = opacity;
         for (let row = 0; row < h; row += 2) {
           const depth = (row - water) / h;
+          const swell = depth * 54 - t * 2.7;
+          const chop = depth * 127 - t * 4.14 + Math.sin(swell)*.42;
+          const reach = Math.min(1, Math.max(0, depth * 10));
           const move =
             depth < 0
               ? Math.sin(t * 0.18 + row / h) * 8
-              : Math.sin(depth * 65 - t * 3) * 5;
+              : reach * (Math.cos(swell)*3.8 + Math.cos(chop)*1.4);
           const lift =
             depth < 0
               ? 0
-              : Math.sin(depth * 87 - t * 2.5) * Math.min(depth * 14, 3);
+              : reach * (Math.sin(swell)*2.4 + Math.sin(chop)*.7);
           const sy = ((row - y + lift) * image.height) / f.height;
           ctx.drawImage(
             image,
