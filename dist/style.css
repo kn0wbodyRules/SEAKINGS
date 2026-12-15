@@ -132,7 +132,7 @@ header.open {
   border-radius: 50%;
   clip-path: circle(44.4%);
 }
-header:not(.solid) .brand {
+header:not(.solid) .brand:not(.sunBrand) {
   filter: drop-shadow(0 0 12px #ffbd59aa);
 }
 nav {
@@ -216,7 +216,7 @@ footer a:hover {
   padding: 11px 0;
 }
 .journey {
-  height: 230svh;
+  height: 310svh;
   position: relative;
   background: var(--ink);
 }
@@ -226,15 +226,13 @@ footer a:hover {
   height: 100svh;
   overflow: hidden;
   color: var(--cream);
-  --sun: 0;
+
   --light: 0;
-  --name: 0;
-  --intro: 1;
 }
 .scene,
 .scene > img,
 .shade,
-.horizon {
+.scene canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -247,19 +245,6 @@ footer a:hover {
 }
 .morning {
   opacity: var(--light);
-}
-.horizon {
-  overflow: hidden;
-  height: var(--horizon);
-}
-.sun {
-  position: absolute;
-  top: var(--sunY);
-  left: var(--sunX);
-  width: var(--diam);
-  transform: translate(-50%, -50%);
-  mask-image: radial-gradient(closest-side, black 38%, transparent 99%);
-  opacity: var(--sun);
 }
 .shade {
   background:
@@ -284,20 +269,7 @@ footer a:hover {
   max-width: 20em;
   margin: 23px 0 30px;
 }
-.intro {
-  opacity: var(--intro);
-  transform: translateY(calc((var(--intro) - 1) * 22px));
-}
-.name {
-  position: absolute;
-  top: 23%;
-  opacity: var(--name);
-  transform: translateY(calc((1 - var(--name)) * 24px));
-  pointer-events: none;
-}
-.name h1 {
-  font-size: 8vw;
-}
+
 .hint {
   position: absolute;
   left: 7%;
@@ -690,12 +662,7 @@ select {
     font-size: 0.68rem;
     margin-bottom: 12px;
   }
-  .name {
-    top: 18%;
-  }
-  .name h1 {
-    font-size: 15vw;
-  }
+
   .scene > img {
     top: auto;
     height: 62%;
@@ -715,7 +682,7 @@ select {
     left: 6%;
   }
   .journey {
-    height: 240svh;
+    height: 310svh;
   }
   #collections {
     margin-top: -4svh;
@@ -869,9 +836,6 @@ select {
   .hero .k {
     margin-bottom: 8px;
   }
-  .name {
-    top: 29%;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -897,50 +861,19 @@ select {
 .deck img {
   user-select: none;
 }
-.heroCopy .name {
-  filter: blur(calc((1 - var(--name)) * 5px));
-}
-.heroCopy .name h1 {
-  background: linear-gradient(
-    110deg,
-    var(--cream) 36%,
-    #ffd092 50%,
-    var(--cream) 62%
-  );
-  background-size: 300%;
-  background-position: calc(var(--name) * 100%);
-  background-clip: text;
-  color: transparent;
-  padding-bottom: 0.12em;
-}
-.heroCopy .name p {
-  margin-top: 5px;
-}
-.heroCopy .name {
-  top: 19%;
-}
+
 .heroCopy .k {
   white-space: nowrap;
 }
-.brand[style*="opacity: 0;"] {
-  visibility: hidden;
-}
+
 @media (max-width: 759px) {
-  .heroCopy .name {
-    top: 22%;
-  }
   .heroCopy .k {
     font-size: clamp(0.57rem, 2.75vw, 0.72rem);
   }
   .heroCopy {
     max-width: 92%;
   }
-  .heroCopy .name h1 {
-    font-size: min(15vw, 9.2svh);
-  }
-  .heroCopy .name p {
-    margin-top: 0;
-  }
+
   .hero p {
     max-width: min(80vw, 340px);
   }
@@ -955,4 +888,135 @@ select {
   .hero h1 {
     font-size: 7.1vw;
   }
+}
+.scene canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+.heroCopy {
+  visibility: hidden;
+}
+.hero h1 svg {
+  display: block;
+  height: 1.06em;
+  overflow: visible;
+  margin-bottom: -0.08em;
+}
+.hero h1 text {
+  font:
+    700 100px Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -4px;
+}
+header.arriving {
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+header.arriving :is(nav, .order, #toggle) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+header :is(nav, .order, #toggle) {
+  transition:
+    opacity 0.28s,
+    transform 0.2s;
+}
+.brand.sunBrand {
+  isolation: isolate;
+  opacity: 1;
+  filter: none;
+  background: none;
+  height: auto;
+  aspect-ratio: 1;
+}
+.sunBrand .solar,
+.sunBrand .script {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  will-change: transform;
+  pointer-events: none;
+}
+.sunBrand .solar {
+  border-radius: 0;
+  object-fit: cover;
+  object-position: center;
+  mask-image: radial-gradient(circle closest-side, #000 98%, transparent 100%);
+  scale: 1;
+  clip-path: none;
+}
+.sunBrand .script {
+  filter: drop-shadow(0 1px 1px #71380b) drop-shadow(0 0 2px #7b3301);
+}
+.sunBrand .script image {
+  transform: none;
+}
+.sunBrand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 16px #ffbb5b75;
+  opacity: 0;
+}
+.solid .sunBrand::before {
+  opacity: 1;
+}
+.hero .hint {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  bottom: 9%;
+  background: #092f3566;
+  border-radius: 30px;
+  padding: 6px 13px 6px 6px;
+}
+@media (max-width: 759px) {
+  .scene canvas {
+    top: auto;
+    height: 62%;
+  }
+  .hero .hint {
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    bottom: 8%;
+  }
+  .hero h1 {
+    font-size: min(14.2vw, 7.6svh);
+  }
+  .heroCopy {
+    top: 13%;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .heroCopy {
+    top: 53%;
+  }
+  .hero h1 {
+    font-size: 10vh;
+  }
+  .hero .hint {
+    display: flex;
+    font-size: 0.75rem;
+    bottom: 8%;
+  }
+}
+
+.radiance {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  box-shadow:
+    0 0 22px 9px #fff19b99,
+    0 0 60px 25px #ff9d3899;
+  will-change: transform;
 }

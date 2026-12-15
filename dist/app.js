@@ -25,10 +25,10 @@ let slide = 0,
 const address =
   "Shop 1–2, Plot 5–6, L.K. Complex, Montfort School Road, Singaram Nagar, Kattur, Trichy";
 const home = () => `<section class="journey"><div class="hero">
-<div class="scene"><img class="dawn" fetchpriority="high" src="assets/dawn.webp" alt="Two scoops of ice cream in a waffle bowl floating on the sea at dawn"><img class="morning" src="assets/morning.webp" alt=""><div class="horizon"><img class="sun" src="assets/sun.webp" alt=""></div></div>
+<div class="scene"><img class="dawn" fetchpriority="high" src="assets/dawn.webp" alt="Two scoops of ice cream in a waffle bowl floating on the sea at dawn"><img class="morning" src="assets/morning.webp" alt=""><canvas aria-hidden="true"></canvas></div>
 <div class="shade"></div><div class="heroCopy"><div class="k">Near Montfort School · Trichy</div>
-<div class="intro"><h1>Scoops<br>by the wave.</h1><p>Ice creams, faloodas and sundaes by the scoop, glass and bowl.</p></div>
-<div class="name"><h1>Seakings</h1><p>Ice Creams · Kattur</p></div>
+<div class="intro"><h1 aria-label="Scoops by the wave.">${strokeTitle()}</h1><p>Ice creams, faloodas and sundaes by the scoop, glass and bowl.</p></div>
+
 ${link("menu", "Explore the menu ↓", "btn light")}</div>
 <button class="hint" data-explore><span>↓</span> Scroll to explore</button>
 </div></section><section id="collections"><div class="lead"><div class="k">Explore all seven collections</div><h2>What are you craving?</h2></div><div class="carousel"></div></section>
@@ -65,46 +65,6 @@ function showcase(next, dir = 1) {
   }
   const sel = node.querySelector("[aria-pressed=true]");
   sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 15;
-}
-function motion() {
-  const hero = $(".hero");
-  if (!hero) return;
-  const h = hero.clientHeight,
-    w = hero.clientWidth;
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const p = reduced.matches
-    ? 0.58
-    : clamp(scrollY / Math.max(1, $(".journey").clientHeight - h));
-  const at = (start, end) => clamp((p - start) / (end - start));
-  const mobile = w < 760,
-    sh = mobile ? Math.max(h * 0.62, w * 0.563) : Math.max(h, w * 0.563),
-    sw = sh * 1.777;
-  const x =
-      (w - sw) * (mobile ? 0.76 : w <= 1000 && w <= h ? 0.7 : 0.64) +
-      sw * 0.566,
-    y = h - sh * 0.426 - (mobile ? 0 : (h - sh) / 2);
-  const size = sw * 0.12;
-  const top = y - sh * 0.144 * at(0.04, 0.46);
-  const style = hero.style;
-  style.setProperty("--horizon", y + "px");
-  style.setProperty("--sunX", x + "px");
-  style.setProperty("--sunY", top + "px");
-  style.setProperty("--diam", size + "px");
-  style.setProperty("--light", at(0.02, 0.48));
-  style.setProperty("--sun", at(0.01, 0.15) * (1 - at(0.59, 0.68)));
-  style.setProperty("--intro", 1 - at(0.4, 0.52));
-  style.setProperty("--name", at(0.48, 0.58));
-  const travel = reduced.matches ? 1 : at(0.68, 0.9),
-    t = travel * travel * (3 - 2 * travel);
-  const brand = $(".brand"),
-    endX = header.offsetLeft + brand.offsetLeft + brand.offsetWidth / 2,
-    endY = header.offsetTop + brand.offsetTop + brand.offsetHeight / 2;
-  header.classList.toggle("solid", p >= 0.88 || reduced.matches);
-  brand.style.opacity = reduced.matches ? 1 : at(0.6, 0.67);
-  const arc = Math.sin(t * Math.PI);
-  const sideTravel = mobile ? arc * w * 0.67 : 0;
-  brand.style.transform = `translate(${(x - endX) * (1 - t) + sideTravel}px,${(top - endY) * (1 - t) - arc * h * (mobile ? 0.07 : 0.13)}px) scale(${1 + (1 - t) * (Math.min(102, w * 0.18) / brand.offsetWidth - 1)})`;
-  brand.style.pointerEvents = t === 1 ? "auto" : "none";
 }
 function scrollUpdate() {
   cancelAnimationFrame(frame);
@@ -225,14 +185,25 @@ function ownerEvents() {
   };
 }
 function render() {
+  ocean?.stop();
+  ocean = null;
+  header.classList.remove("arriving");
   let [page = "home", id] = location.hash.slice(1).split("/");
   route = page || "home";
   header.classList.toggle("solid", route !== "home");
-  $(".brand").removeAttribute("style");
+  const brand = $(".brand");
+  brand.removeAttribute("style");
+  brand.tabIndex = 0;
+  brand.classList.toggle("sunBrand", route === "home");
+  brand.innerHTML =
+    route === "home"
+      ? solarMark()
+      : '<img src="assets/seakings-logo.png" alt="Seakings">';
   const cat = categories.find((c) => String(c.id) === id);
   const selected = menu.find((m) => m.id === id);
   if (route === "home") {
     main.innerHTML = home();
+    ocean = startOcean($(".hero"));
     showcase(slide);
     motion();
     setupDrag();
