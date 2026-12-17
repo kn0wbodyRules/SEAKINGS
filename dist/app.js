@@ -110,15 +110,17 @@ function results(category, query = "") {
   );
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
+  MenuMorph.clear();
   $("#results").innerHTML =
     categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => link("item/" + m.id, productImage(m.id) + "<span>" + m.name + "</span>", "product")).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div class="morphSlot" data-product="${m.id}"></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
+  MenuMorph.mount(matches);
 }
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
@@ -169,6 +171,7 @@ function info(page) {
     .join("")}<div class="actions">${call}${order}</div></section>`;
 }
 function render() {
+  MenuMorph.clear();
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");

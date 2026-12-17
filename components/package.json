@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"build":"esbuild menu.tsx --bundle --minify --global-name=MenuMorph --outfile=../dist/morph.js"},"dependencies":{"react":"19.3.1","react-dom":"19.3.1"},"devDependencies":{"esbuild":"0.28.2"}}
