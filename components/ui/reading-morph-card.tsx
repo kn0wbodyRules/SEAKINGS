@@ -109,6 +109,7 @@ export function inkCut(y: number, h: number, fb: number) {
 
 type Box = { x: number; y: number; w: number; h: number }
 type Geo = {
+  sizes: [number, number]
   frame: [Box, Box]
   title: [Box, Box]
   author: [Box, Box]
@@ -285,7 +286,7 @@ export default function ReadingMorphCard({
     if (L.title) {
       place(L.title, t)
       L.title.style.width = t.w + 1 + "px"
-      L.title.style.fontSize = lerp(21, 24, mt) + "px"
+      L.title.style.fontSize = lerp(g.sizes[0], g.sizes[1], mt) + "px"
       ink(L.title, t, fb)
     }
     const a = at(g.author, mt)
@@ -364,9 +365,24 @@ export default function ReadingMorphCard({
       return [sa, sb]
     })
     const dividers = qa(A, ".rmc-gdiv").map(r)
+    // Fit real font metrics, including after Fraunces finishes loading.
+    function fit(root: HTMLElement, max: number, lines: number) {
+      const label = root.querySelector<HTMLElement>(".rmc-t")!
+      let size = max
+      for (; size >= 14; size -= 0.5) {
+        label.style.fontSize = size + "px"
+        if (label.scrollWidth <= label.clientWidth && label.offsetHeight <= Math.min(58, Math.ceil(size * 1.18 * lines))) break
+      }
+      return Math.max(14, size)
+    }
+    const sizes: [number,number] = [fit(A,21,3),fit(B,24,2)]
+    const image = r(q(B, ".rmc-gframe"))
+    const side = Math.min(image.w,image.h)
+    const square = {x:(cr.width-side)/2,y:image.y+(image.h-side)/2,w:side,h:side}
     geo.current = {
-      // At rest the frame overhangs the card by 1px, so no card colour shows at its rounded edge.
-      frame: [{ x: -1, y: -1, w: cr.width + 2, h: cr.height + 2 }, r(q(B, ".rmc-gframe"))],
+      sizes,
+      // Keep the full product inside the card at both endpoints.
+      frame: [{ x: 0, y: 0, w: cr.width, h: cr.height }, square],
       title: [r(q(A, ".rmc-t")), r(q(B, ".rmc-t"))],
       author: [r(q(A, ".rmc-a")), r(q(B, ".rmc-a"))],
       btn: [r(q(A, ".rmc-gbtn")), r(q(B, ".rmc-gbtn"))],
@@ -547,7 +563,7 @@ export default function ReadingMorphCard({
       </div>
 
       {/* Live layers. */}
-      <div className="rmc-frame" style={{backgroundImage:"url("+scenes[0].src+")"}} ref={(el) => { L.frame = el }}>
+      <div className="rmc-frame"  ref={(el) => { L.frame = el }}>
         {scenes.map((sc, j) => (
           <img
             key={sc.src + j}
@@ -622,6 +638,8 @@ export default function ReadingMorphCard({
     </div>
   )
 }
+
+
 
 
 

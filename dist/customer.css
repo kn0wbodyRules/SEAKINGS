@@ -665,14 +665,16 @@ img[src^="assets/products/"] {
 .products .rmc-ghost-b .rmc-foot {
   margin-top: 10px;
 }
-.products .rmc-frame {
-  background-position: center;
-  background-size: cover;
-}
-.products .rmc-frame:before {
-  content: "";
-  position: absolute;
-  inset: -18px;
-  background: inherit;
-  filter: blur(15px);
-}
+.products .rmc-frame{background:var(--ink)}
+.products img.rmc-slide{object-position:center bottom}
+.products .rmc-scrim{background:none}
+.products .rmc-t{overflow-wrap:normal;word-break:normal;text-wrap:balance}
+.products .rmc-ghost-a .rmc-head{align-items:flex-start;gap:10px}
+.products .rmc-ghost-a .rmc-gbtn{height:36px}
+.products .rmc-ghost-a{padding:14px 16px}
+.products .rmc-ghost-b .rmc-body{padding:12px 10px 6px}
+.products .rmc-ghost-b .rmc-foot{margin-top:8px}
+.products .rmc-ghost-b .rmc-gbtn{flex:1;margin:0}
+.products .rmc-inkl .rmc-a{color:#ffcfab}
+.morphSlot{height:auto;container-type:inline-size}
+.morphSlot .rmc-card{height:calc(100cqw + 100px)!important}
