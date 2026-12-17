@@ -32,10 +32,7 @@ const home = () => `<section class="journey"><div class="hero">
 ${link("menu", "Explore the menu ↓", "btn light")}</div>
 <button class="hint" data-explore><span>↓</span> Scroll to explore</button>
 </div></section><section id="collections"><div class="lead"><div class="k">Explore all seven collections</div><h2>What are you craving?</h2></div><div class="carousel"></div></section>
-<section class="section"><div class="k">Menu · Kattur</div><h2>Find your favourite.</h2><div class="cards">${[0, 1, 2, 6].map((i) => card(categories[i])).join("")}</div>${link("menu", "See the full menu")}</section>`;
-function card(c) {
-  return `<a class="card" href="#item/${c.id}-0">${photo(c)}<h3>${c.feature} <span>↗</span></h3></a>`;
-}
+${localSections()}`;
 function showcase(next, dir = 1) {
   const node = $(".carousel");
   slide = (next + 7) % 7;
@@ -71,9 +68,8 @@ function scrollUpdate() {
   frame = requestAnimationFrame(() => {
     motion();
     $("#ask").hidden =
-      (route === "home" &&
-        scrollY < $(".journey").offsetHeight - innerHeight * 0.5) ||
-      route === "owner";
+      route === "home" &&
+      scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
   });
 }
 addEventListener("scroll", scrollUpdate, { passive: true });
@@ -89,6 +85,8 @@ function results(category, query = "") {
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
   );
+  $(".count").textContent =
+    matches.length + " " + (matches.length === 1 ? "item" : "items");
   $("#results").innerHTML =
     categories
       .map((c) => {
@@ -96,7 +94,8 @@ function results(category, query = "") {
         if (!items.length) return "";
         return `<section class="menugroup"><div>${photo(c)}<h3>${c.name}</h3></div><div class="items">${items.map(itemRow).join("")}</div></section>`;
       })
-      .join("") || "<p>No matches. Try another flavour or select All.</p>";
+      .join("") ||
+    "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
 }
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
@@ -107,19 +106,14 @@ function info(page) {
     return split(
       story,
       '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>Start with a scoop of mango, share a waffle bowl sundae, or take your time with a tall falooda.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div>`,
+      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration ↗", "under")}`,
     );
-  if (page === "visit")
-    return split(
-      story,
-      '<div class="k">Find Us · Kattur</div><h1>Near Montfort School.</h1>',
-      `<p>${address}</p><p>Call 0431 497 6731 to check today’s hours.</p><div class="actions">${maps}${call}</div>`,
-    );
+  if (page === "visit") return visitPage();
   if (page === "party")
     return split(
       photo(categories[1]),
-      '<div class="k">Cakes & Parties</div><h1>Planning a party?</h1>',
-      `<p>Keep the details handy for a call about flavours, timing and availability.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" placeholder="Optional"></label><button class="btn dark">Prepare enquiry</button></form><p id="summary" aria-live="polite"></p>${call}`,
+      '<div class="k">Celebrations</div><h1>Planning a party?</h1>',
+      `<p>Prepare a note for your call. Ask the shop about cake options, group sizes and availability. Nothing is sent automatically.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" placeholder="Optional"></label><button class="btn dark">Prepare enquiry</button></form><p id="summary" tabindex="-1" aria-live="polite"></p>${call}`,
     );
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
@@ -143,53 +137,22 @@ function info(page) {
     .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
     .join("")}<div class="actions">${call}${order}</div></section>`;
 }
-function owner() {
-  return `<section class="page"><div class="k">Owner preview · This browser only</div><h1>Shop workspace</h1><p>Try menu changes locally. Zomato availability and the public menu are managed separately.</p><div class="tools"><section><h3>Menu visibility</h3><select id="product">${menu.map((m) => `<option value="${m.id}">${m.name}</option>`).join("")}</select><button class="btn dark" id="update">Preview change</button><div id="pending"></div><p id="hiddenItems"></p></section><section><h3>Website activity</h3><p>Actions during this visit</p>${["Zomato taps", "Directions", "Calls", "Menu views"].map((n, i) => `<div class="itemrow">${n}<b>${counts[i]}</b></div>`).join("")}</section><section><h3>Caption draft</h3><p>Choose a menu item and edit the caption before copying.</p><textarea id="draft" rows="4"></textarea><button class="btn dark" id="copy">Copy draft</button></section></div></section>`;
-}
-const counts = [0, 0, 0, 0],
-  hidden = new Set();
-function ownerEvents() {
-  const select = $("#product");
-  function sync() {
-    $("#pending").replaceChildren();
-    $("#draft").value =
-      `In the mood for ${select.selectedOptions[0].text}? Explore the menu at Seakings Ice Creams, Kattur.`;
-    $("#hiddenItems").textContent =
-      "Hidden in preview: " +
-      (menu
-        .filter((m) => hidden.has(m.id))
-        .map((m) => m.name)
-        .join(", ") || "None");
-  }
-  select.onchange = sync;
-  sync();
-  $("#update").onclick = () => {
-    const id = select.value;
-    $("#pending").innerHTML =
-      `<p>${hidden.has(id) ? "Show" : "Hide"} ${select.selectedOptions[0].text} in this preview?</p><button class="btn">Confirm</button> <button class="under">Cancel</button>`;
-    $("#pending button").onclick = () => {
-      if (hidden.has(id)) hidden.delete(id);
-      else hidden.add(id);
-      sync();
-    };
-    $("#pending .under").onclick = sync;
-  };
-  $("#copy").onclick = async (e) => {
-    try {
-      await navigator.clipboard.writeText($("#draft").value);
-      e.target.textContent = "Copied";
-    } catch {
-      $("#draft").select();
-      e.target.textContent = "Select and copy";
-    }
-  };
-}
 function render() {
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
   let [page = "home", id] = location.hash.slice(1).split("/");
-  route = page || "home";
+  route = [
+    "item",
+    "menu",
+    "story",
+    "party",
+    "visit",
+    "help",
+    "finder",
+  ].includes(page)
+    ? page
+    : "home";
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
   brand.removeAttribute("style");
@@ -208,25 +171,13 @@ function render() {
     motion();
     setupDrag();
   } else if (route === "menu") {
-    counts[3]++;
-    main.innerHTML = `<section class="page"><div class="k">Menu · Kattur</div><h1>Find your favourite.</h1><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${tabs(cat?.name || "All", true)}<div id="results"></div></section>`;
-    results(cat?.id ?? -1);
-    $("#search").oninput = (e) => results(cat?.id ?? -1, e.target.value);
-  } else if (route === "item" && selected) {
-    const { c, name } = selected;
-    main.innerHTML = split(
-      photo(c),
-      link("menu/" + c.id, "‹ " + c.name, "under") + `<h1>${name}</h1>`,
-      `<p>${name === c.feature ? c.description : "From our " + c.name.toLowerCase() + " selection."}</p><p class="small">Category image · Check prices and availability on Zomato.</p>${order}<h3>Also in ${c.name}</h3>${menu
-        .filter((m) => m.c === c && m !== selected)
-        .slice(0, 2)
-        .map(itemRow)
-        .join("")}`,
-    );
-  } else if (route === "owner") {
-    main.innerHTML = owner();
-    ownerEvents();
+    menuPage(cat);
+  } else if (route === "finder") main.innerHTML = finderShell;
+  else if (route === "item" && selected) {
+    main.innerHTML = detailsPage(selected);
   } else main.innerHTML = info(route);
+  drawFinder();
+  if ($("#loadMap")) $("#loadMap").onclick = showMap;
   if ($("#party")) {
     const local = new Date();
     local.setMinutes(local.getMinutes() - local.getTimezoneOffset());
@@ -238,9 +189,10 @@ function render() {
       const f = new FormData(e.target);
       $("#summary").textContent =
         `I’m planning a ${f.get("occasion")} for ${f.get("guests")} people on ${f.get("date")}. ${f.get("flavour") || ""} What options are available?`;
+      $("#summary").focus();
     };
   $("footer").innerHTML =
-    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${link("story", "Our Story", "")}${link("visit", "Find Us", "")}${link("party", "Cakes & Parties", "")}${link("help", "Help & Privacy", "")}</div>`;
+    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${link("menu", "Menu", "")}${link("finder", "Flavour Finder", "")}${link("story", "Our Story", "")}${link("visit", "Find Us", "")}${link("party", "Celebrations", "")}${link("help", "Help & Privacy", "")}</div>`;
   document.title =
     (main.querySelector("h1")?.innerText.replace(/\n/g, " ") || "Seakings") +
     " · Seakings Ice Creams";
@@ -291,7 +243,11 @@ $("#ask").onclick = () => {
   $("#query input").focus();
 };
 $("#messages").innerHTML =
-  "<p>Search the menu by flavour, or ask about orders and directions.</p>";
+  "<p>Search by flavour or ask about orders and directions.</p><div class=actions>" +
+  link("finder", "Find my flavour", "under") +
+  link("visit", "Find us", "under") +
+  link("party", "Celebrations", "under") +
+  "</div>";
 $("#query").onsubmit = (e) => {
   e.preventDefault();
   const input = $("#query input"),
@@ -327,19 +283,22 @@ $("#query").onsubmit = (e) => {
     );
   const hits = menu
     .filter((m) => words.some((w) => m.name.toLowerCase().includes(w)))
-    .slice(0, 4);
-  const reply = /allerg|nuts? free|gluten|ingredient/.test(q)
-    ? "Please confirm ingredients with the shop." + call
-    : /order|price|delivery|cost|rate/.test(q)
-      ? "Check prices and order on Zomato." + order
-      : /where|location|direction|address|enga|near/.test(q)
-        ? maps
-        : /hour|open|closing/.test(q)
-          ? "Please call for today’s hours." + call
-          : hits.length
-            ? hits.map(itemRow).join("") + order
-            : "Try “chocolate”, “mango” or “falooda”. " +
-              link("menu", "Browse the menu", "under");
+    .slice(0, 3);
+  const reply =
+    /allerg|nuts? free|gluten|ingredient|egg|dairy|veg|safe|sugar/.test(q)
+      ? "Please confirm ingredients with the shop." + call
+      : /party|birthday|bulk/.test(q)
+        ? link("party", "Plan a celebration")
+        : /order|price|delivery|cost|rate/.test(q)
+          ? "Check prices and order on Zomato." + order
+          : /where|location|direction|address|enga|near/.test(q)
+            ? maps
+            : /hour|open|closing/.test(q)
+              ? "Please call for today’s hours." + call
+              : hits.length
+                ? hits.map(itemRow).join("") + order
+                : "Try “chocolate”, “mango” or “falooda”. " +
+                  link("menu", "Browse the menu", "under");
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
   messages.scrollTop = messages.scrollHeight;
 };
@@ -355,6 +314,11 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   const target = e.target.closest("a,button");
   if (!target) return;
+  if (target.id === "clearSearch") {
+    searchText = "";
+    if (location.hash === "#menu") menuPage();
+    else location.hash = "menu";
+  }
   if (target.id !== "toggle") drawer(false);
   if (target.hasAttribute("data-explore"))
     $("#collections").scrollIntoView({
@@ -368,13 +332,11 @@ document.addEventListener("click", (e) => {
     else location.hash = n < 0 ? "menu" : "menu/" + n;
   }
   if (target.matches("a")) {
-    if (target.matches(".order")) counts[0]++;
-    if (target.href.includes("google.com/maps")) counts[1]++;
-    if (target.protocol === "tel:") counts[2]++;
     if (target.hash) {
       guide.close();
       if (target.hash === location.hash) {
         e.preventDefault();
+
         scrollTo(0, 0);
       }
     }
@@ -384,11 +346,13 @@ history.scrollRestoration = "manual";
 let currentPath = location.hash;
 let returnPoint;
 function navigate() {
-  clearTimeout(navTimer);
+  cancelAnimationFrame(navTimer);
   const wipe = $("#wipe");
   wipe.getAnimations().forEach((a) => a.cancel());
   const previous = route;
   const nextPath = location.hash;
+  guide.close();
+  if (!["menu", "item"].includes(previous)) searchText = "";
   const restore =
     previous === "item" && returnPoint?.path === nextPath ? returnPoint : null;
   if (nextPath.startsWith("#item/") && previous !== "item") {
@@ -402,6 +366,7 @@ function navigate() {
     reduced.matches ||
     (/item|menu/.test(location.hash) && ["menu", "item"].includes(route));
   function swap() {
+    if (nextPath !== location.hash) return;
     scrollTo(0, 0);
     render();
     currentPath = nextPath;
@@ -422,6 +387,7 @@ function navigate() {
     previous !== "item"
   ) {
     const img =
+      document.activeElement?.closest("a")?.querySelector("img") ||
       document.querySelector('a[href="' + location.hash + '"] img') ||
       document
         .querySelector('a[href="' + location.hash + '"]')
@@ -444,12 +410,16 @@ function navigate() {
       return;
     }
   }
+  if (reduced.matches) {
+    swap();
+    return;
+  }
   if (fast) {
     swap();
     main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
     return;
   }
-  wipe.animate(
+  const transition = wipe.animate(
     [
       { transform: "translateX(-105%)" },
       { transform: "translateX(0)", offset: 0.46 },
@@ -458,7 +428,15 @@ function navigate() {
     ],
     { duration: 650, easing: "ease-in-out" },
   );
-  navTimer = setTimeout(swap, 320);
+  // Swap only while the wave fully covers the viewport.
+  function waitForCover() {
+    if (transition.playState === "idle" || nextPath !== location.hash) return;
+    if (transition.currentTime >= 315) swap();
+    else navTimer = requestAnimationFrame(waitForCover);
+  }
+  navTimer = requestAnimationFrame(waitForCover);
 }
 addEventListener("hashchange", navigate);
 render();
+
+$("#closeGuide").onclick = () => guide.close();

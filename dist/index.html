@@ -3,6 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
@@ -26,7 +30,10 @@
     <script defer src="ocean.js"></script>
     <script defer src="wordmark.js"></script>
     <script defer src="reveal.js?v=vector1"></script>
-    <script defer src="app.js"></script>
+    <link rel="stylesheet" href="customer.css" />
+    <script defer src="finder.js"></script>
+    <script defer src="customer.js"></script>
+    <script defer src="app.js?v=customer1"></script>
   </head>
   <body>
     <header>
@@ -50,7 +57,8 @@
     <div id="drawer" hidden>
       <a href="#home">Home</a><a href="#menu">Menu</a
       ><a href="#story">Our Story</a><a href="#visit">Find Us</a
-      ><a href="#party">Cakes & Parties</a><a href="#help">Help & Privacy</a>
+      ><a href="#finder">Flavour Finder</a><a href="#party">Celebrations</a
+      ><a href="#help">Help & Privacy</a>
     </div>
     <main tabindex="-1"></main>
     <footer></footer>
@@ -70,9 +78,7 @@
     <dialog id="guide">
       <div class="row">
         <h3>Ask Seakings</h3>
-        <button aria-label="Close" onclick="this.closest('dialog').close()">
-          ×
-        </button>
+        <button aria-label="Close" id="closeGuide">×</button>
       </div>
       <div id="messages" aria-live="polite"></div>
       <form id="query">
@@ -84,6 +90,15 @@
         /><button class="btn">Ask</button>
       </form>
     </dialog>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <clipPath id="waveShape" clipPathUnits="objectBoundingBox">
+          <path
+            d="M.06 0 Q.15 .25 .06 .5 T.06 1 H.94 Q1.03 .75 .94 .5 T.94 0Z"
+          />
+        </clipPath>
+      </defs>
+    </svg>
     <div id="wipe"></div>
   </body>
 </html>
