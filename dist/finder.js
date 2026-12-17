@@ -36,8 +36,15 @@ function shortlist() {
   const saved = menu.filter((m) => picks.has(m.id));
   return `<div class="savedList">${saved.length ? `<h3>My picks</h3>${saved.map((m) => `<div class="row">${itemRow(m)}${pickButton(m)}</div>`).join("")}<p>Copy the names to find them on Zomato. You’ll add items there.</p><div class="actions"><button class="btn dark" data-copy>Copy my picks</button>${order}</div><div role="status"></div>` : ""}</div>`;
 }
-function groupMatches(results) {
-  return `<div class="groupMatch">${photo(results[0].c)}<div>${results.map((m) => `<div class="row">${itemRow(m)}${pickButton(m)}</div>`).join("")}</div></div>`;
+function choicePhoto(stage, index) {
+  const ids = [
+    ["1-0", "berries", "tropical", "classics"],
+    ["3-25", "0-7", "6-0", "1-0"],
+    ["3-0", "0-0", "6-4", "2-3"],
+    ["3-28", "0-9", "6-8", "1-11"],
+    ["3-14", "0-6", "6-2", "1-1"],
+  ];
+  return productImage(ids[stage ? taste + 1 : 0][index]);
 }
 let finderObserver;
 function drawFinder(interactive = false) {
@@ -54,9 +61,9 @@ function drawFinder(interactive = false) {
   host.innerHTML = `<div class="finderInner">
     <div class="k">Flavour finder · ${stage === 2 ? "Your matches" : stage + 1 + " of 2"}</div>
     <${heading} tabindex="-1">${title}</${heading}>
-    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · Photos show each collection."}</p>
+    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · Illustrative images."}</p>
     <div class="choices ${stage === 2 ? "matches" : ""}">
-    ${stage === 2 ? (format !== 3 ? groupMatches(results) : results.map((m) => `<article><a href="#item/${m.id}">${photo(m.c)}<small>${m.c.name}</small><h3>${m.name} ↗</h3></a>${pickButton(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${photo(categories[id])}</span><strong>${label}</strong><b aria-hidden="true">↗</b></button>`).join("")}
+    ${stage === 2 ? results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ↗</h3></a>${pickButton(m)}</article>`).join("") : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">↗</b></button>`).join("")}
     </div><div class="actions">
     ${stage ? '<button class="under" data-back>← Back</button>' : ""}
     ${stage === 2 ? '<button data-reset class="under">Start again</button>' : '<button data-surprise class="under">Surprise me</button>'}

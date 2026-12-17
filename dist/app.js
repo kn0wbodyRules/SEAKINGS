@@ -6,6 +6,25 @@ const order = $(".order").outerHTML,
   call = '<a class="btn outline" href="tel:+914314976731">Call the shop</a>';
 const maps =
   '<a class="btn" href="https://www.google.com/maps/search/?api=1&query=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy" target="_blank" rel="noopener">Open in Maps ↗</a>';
+const pages = {
+  home: "Home",
+  menu: "Menu",
+  finder: "Flavour Finder",
+  story: "Our Story",
+  party: "Celebrations",
+  visit: "Find Us",
+  help: "Help & Privacy",
+};
+const pageLinks = Object.entries(pages)
+  .map(([path, label]) => linkToPage(path, label))
+  .join("");
+function linkToPage(path, label) {
+  return `<a href="#${path}">${label}</a>`;
+}
+$("nav").innerHTML = $("#drawer").innerHTML = pageLinks;
+function productImage(id, alt = "", eager = false) {
+  return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="310" height="310">`;
+}
 const photo = (c) =>
   `<img src="assets/${c.image}.webp" alt="${c.feature}" loading="lazy">`;
 const link = (path, name, cls = "btn dark") =>
@@ -76,7 +95,11 @@ addEventListener("scroll", scrollUpdate, { passive: true });
 addEventListener("resize", scrollUpdate);
 reduced.addEventListener("change", render);
 const itemRow = (m) =>
-  link("item/" + m.id, `<span>${m.name}</span><span>↗</span>`, "itemrow");
+  link(
+    "item/" + m.id,
+    `${productImage(m.id)}<span>${m.name}</span>`,
+    "itemrow",
+  );
 function results(category, query = "") {
   const matches = menu.filter(
     (m) =>
@@ -92,7 +115,7 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><div>${photo(c)}<h3>${c.name}</h3></div><div class="items">${items.map(itemRow).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => link("item/" + m.id, productImage(m.id) + "<span>" + m.name + "</span>", "product")).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
@@ -101,7 +124,11 @@ function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
 }
 function info(page) {
-  const story = '<img src="assets/morning.webp" alt="Waffle bowl at sunrise">';
+  const story = productImage(
+    "story",
+    "A freshly drawn scoop of mango ice cream",
+    true,
+  );
   if (page === "story")
     return split(
       story,
@@ -111,7 +138,11 @@ function info(page) {
   if (page === "visit") return visitPage();
   if (page === "party")
     return split(
-      photo(categories[1]),
+      productImage(
+        "party",
+        "Illustration of a birthday cake with ice cream scoops",
+        true,
+      ),
       '<div class="k">Celebrations</div><h1>Planning a party?</h1>',
       `<p>Prepare a note for your call. Ask the shop about cake options, group sizes and availability. Nothing is sent automatically.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" placeholder="Optional"></label><button class="btn dark">Prepare enquiry</button></form><p id="summary" tabindex="-1" aria-live="polite"></p>${call}`,
     );
@@ -131,7 +162,7 @@ function info(page) {
     ],
     [
       "Do the photos show the actual items?",
-      "Photos illustrate the categories. Ingredients and serving styles can vary.",
+      "The food images are AI-generated illustrations. Actual portions, packaging, toppings and ingredients may differ. Please confirm dietary questions with the shop.",
     ],
   ]
     .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
@@ -142,17 +173,7 @@ function render() {
   ocean = null;
   header.classList.remove("arriving");
   let [page = "home", id] = location.hash.slice(1).split("/");
-  route = [
-    "item",
-    "menu",
-    "story",
-    "party",
-    "visit",
-    "help",
-    "finder",
-  ].includes(page)
-    ? page
-    : "home";
+  route = Object.hasOwn(pages, page) || page === "item" ? page : "home";
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
   brand.removeAttribute("style");
@@ -192,7 +213,12 @@ function render() {
       $("#summary").focus();
     };
   $("footer").innerHTML =
-    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${link("menu", "Menu", "")}${link("finder", "Flavour Finder", "")}${link("story", "Our Story", "")}${link("visit", "Find Us", "")}${link("party", "Celebrations", "")}${link("help", "Help & Privacy", "")}</div>`;
+    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}</div>`;
+  document.querySelectorAll("nav a,#drawer a,footer a").forEach((a) => {
+    if (a.hash === "#" + (route === "item" ? "menu" : route))
+      a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
   document.title =
     (main.querySelector("h1")?.innerText.replace(/\n/g, " ") || "Seakings") +
     " · Seakings Ice Creams";
@@ -309,11 +335,17 @@ function drawer(open) {
 }
 $("#toggle").onclick = () => drawer($("#drawer").hidden);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") drawer(false);
+  if (e.key === "Escape" && !$("#drawer").hidden) {
+    drawer(false);
+    $("#toggle").focus();
+  }
 });
 document.addEventListener("click", (e) => {
   const target = e.target.closest("a,button");
-  if (!target) return;
+  if (!target) {
+    drawer(false);
+    return;
+  }
   if (target.id === "clearSearch") {
     searchText = "";
     if (location.hash === "#menu") menuPage();
@@ -335,6 +367,10 @@ document.addEventListener("click", (e) => {
     if (target.hash) {
       guide.close();
       if (target.hash === location.hash) {
+        if (target.hash === "#menu") {
+          searchText = "";
+          menuPage();
+        }
         e.preventDefault();
 
         scrollTo(0, 0);
@@ -352,7 +388,7 @@ function navigate() {
   const previous = route;
   const nextPath = location.hash;
   guide.close();
-  if (!["menu", "item"].includes(previous)) searchText = "";
+  if (previous !== "menu" || currentPath === "#menu/3/family") searchText = "";
   const restore =
     previous === "item" && returnPoint?.path === nextPath ? returnPoint : null;
   if (nextPath.startsWith("#item/") && previous !== "item") {
@@ -387,12 +423,10 @@ function navigate() {
     previous !== "item"
   ) {
     const img =
-      document.activeElement?.closest("a")?.querySelector("img") ||
-      document.querySelector('a[href="' + location.hash + '"] img') ||
-      document
-        .querySelector('a[href="' + location.hash + '"]')
-        ?.closest(".menugroup")
-        ?.querySelector("img");
+      document.activeElement
+        ?.closest('a[href="' + location.hash + '"]')
+        ?.querySelector("img") ||
+      document.querySelector('a[href="' + location.hash + '"] img');
     if (
       img &&
       img.getBoundingClientRect().bottom > 0 &&

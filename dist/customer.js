@@ -8,8 +8,8 @@ function localSections() {
     (fresh.length
       ? `<section class="page"><div class="k">In season</div><h2>Fresh at Seakings.</h2>${fresh.map(itemRow).join("")}</section>`
       : "") +
-    `<section class="local"><div class="postcard">${photo(categories[2])}${photo(categories[0])}</div>
-   <div><div class="k">Our story · Kattur</div><h2>A little scoop of Trichy.</h2><p>One spoon for a sundae, two for a shared falooda. Come find us near Montfort School.</p>${link("story", "Meet Seakings ↗", "btn light")}</div></section>` +
+    `<section class="local"><div class="postcard">${productImage("3-41", "Strawberry family pack")}${productImage("3-35", "Cookies and cream family pack")}</div>
+   <div><div class="k">Family packs</div><h2>Room for one more spoon?</h2><p>Bring home a tub of strawberry or cookies and cream to share.</p>${link("menu/3/family", "Explore family packs", "btn light")}</div></section>` +
     (reviews.length
       ? `<section class="page"><h2>Love from Trichy.</h2>${reviews.map(({ quote, author }) => `<blockquote>“${quote}” — ${author}</blockquote>`).join("")}</section>`
       : "") +
@@ -27,11 +27,11 @@ function detailsPage(m) {
     )
     .slice(0, 3);
   return split(
-    photo(c),
+    productImage(m.id, name, true),
     link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
   <div class="actions">${order}${pickButton(m)}</div>
-  <p class="small">Collection photo · Check today’s prices and availability on Zomato.</p>
+  <p class="small">Illustrative image · Check today’s prices and availability on Zomato.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
   <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}${shortlist()}`,
   );
@@ -50,17 +50,16 @@ function showMap() {
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div>${shortlist()}<div id="results"></div></section>`;
+ ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Check prices and availability on Zomato.</small>${shortlist()}<div id="results"></div></section>`;
   const search = $("#search");
+  if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
   search.oninput = () => {
     searchText = search.value;
     results(cat?.id ?? -1, searchText);
   };
   search.oninput();
-  $(".tabs [aria-pressed=true]").scrollIntoView({
-    block: "nearest",
-    inline: "nearest",
-  });
+  const tab = $(".tabs [aria-pressed=true]");
+  tab.parentElement.scrollLeft = tab.offsetLeft - 12;
 }
 let searchText = "";
