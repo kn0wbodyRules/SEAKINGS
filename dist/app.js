@@ -146,7 +146,7 @@ function info(page) {
         true,
       ),
       '<div class="k">Celebrations</div><h1>Planning a party?</h1>',
-      `<p>Prepare a note for your call. Ask the shop about cake options, group sizes and availability. Nothing is sent automatically.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" placeholder="Optional"></label><button class="btn dark">Prepare enquiry</button></form><p id="summary" tabindex="-1" aria-live="polite"></p>${call}`,
+      `<p>Ask about options and pricing. Your email app will open a draft to <a href="mailto:tryseakings@gmail.com">tryseakings@gmail.com</a>. Review it and press Send there.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" maxlength="100" placeholder="Optional"></label><div class="actions" style="grid-column:1/-1"><button class="btn dark">Enquire by email</button><button class="under" value="copy">Copy enquiry</button></div></form><p id="summary" role="status"></p><textarea id="manual" aria-label="Enquiry to copy" hidden readonly rows="7"></textarea>${call}`,
     );
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "The menu guide and enquiry form run in this browser. Your text stays here. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "The menu guide and enquiry form run in this browser. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -208,12 +208,50 @@ function render() {
     $("#party input[type=date]").min = local.toISOString().slice(0, 10);
   }
   if ($("#party"))
-    $("#party").onsubmit = (e) => {
+    $("#party").onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
-      $("#summary").textContent =
-        `I’m planning a ${f.get("occasion")} for ${f.get("guests")} people on ${f.get("date")}. ${f.get("flavour") || ""} What options are available?`;
-      $("#summary").focus();
+      const date = new Date(f.get("date") + "T12:00:00").toLocaleDateString(
+        "en-IN",
+        { dateStyle: "long" },
+      );
+      const flavour = f.get("flavour").trim();
+      const body = [
+        "Hi Seakings!",
+        "",
+        "Could you share options, pricing and availability for my celebration?",
+        "",
+        "Occasion: " + f.get("occasion").trim(),
+        "Date: " + date,
+        "Guests: " + f.get("guests"),
+        ...(flavour ? ["Preferred flavour: " + flavour] : []),
+        "",
+        "Thank you!",
+      ].join("\r\n");
+      const status = $("#summary"),
+        manual = $("#manual");
+      manual.hidden = true;
+      if (e.submitter?.value === "copy") {
+        try {
+          await navigator.clipboard.writeText(body);
+          status.textContent =
+            "Copied. Paste into an email to tryseakings@gmail.com.";
+        } catch {
+          manual.hidden = false;
+          manual.value = body;
+          manual.select();
+          status.textContent =
+            "Copy this message and email it to tryseakings@gmail.com.";
+        }
+        return;
+      }
+      status.textContent =
+        "If your email app didn’t open, use Copy enquiry and email tryseakings@gmail.com.";
+      location.href =
+        "mailto:tryseakings@gmail.com?subject=" +
+        encodeURIComponent("Celebration enquiry · " + date) +
+        "&body=" +
+        encodeURIComponent(body);
     };
   $("footer").innerHTML =
     `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}</div>`;
