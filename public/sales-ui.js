@@ -25,14 +25,106 @@ function salesDisplay(result, products, text) {
   const choices = [...new Set(ids)]
     .map((id) => products.find((p) => p.id === id))
     .filter(Boolean);
-  if (tool === "shop")
-    return (
-      say(
-        "Please call for in-shop prices.",
-        "கடை விலையைத் தெரிந்துகொள்ள அழைக்கவும்.",
-        "Shop price ku call pannunga.",
-      ) + call
+  if (result.channel === "shop" || result.channel === "both") {
+    const both = result.channel === "both";
+    const label = say("Printed shop menu", "கடை மெனு", "Kadai menu");
+    const note = say(
+      "Estimated prices. Confirm price and availability at the shop.",
+      "தோராய விலை. கடையில் விலையும் இருப்பும் உறுதி செய்யவும்.",
+      "Estimate mattum. Kadai la price, stock confirm pannunga.",
     );
+    const route = maps + (both ? order : "");
+    if (tool === "clarify")
+      return say(
+        "Which item or budget should I check?",
+        "என்ன வேண்டும்? பட்ஜெட் எவ்வளவு?",
+        "Enna venum? Budget evlo?",
+      );
+    if (tool === "over")
+      return (
+        label +
+        " · " +
+        say("Minimum", "குறைந்தபட்சம்", "Minimum") +
+        " ₹" +
+        minimum +
+        ". " +
+        note +
+        route
+      );
+    if (!choices.length)
+      return (
+        say(
+          "No matching printed price found. Please check with the shop.",
+          "கடை மெனுவில் பொருத்தமான விலை கிடைக்கவில்லை.",
+          "Kadai menu la matching price kidaikala.",
+        ) + call
+      );
+    recentGuideItems = choices.map((p) => menu.find((m) => m.id === p.id) || p);
+    const money = (p) => "₹" + p.shopPrice;
+    let intro = label;
+    if (tool === "group") intro += " · ₹" + total + " / ₹" + result.budget;
+    if (tool === "compare" && choices.length === 2)
+      intro +=
+        " · " +
+        say("Difference", "வித்தியாசம்", "Difference") +
+        " ₹" +
+        Math.abs(choices[0].shopPrice - choices[1].shopPrice);
+    if (tool === "alternative" || tool === "missing")
+      intro += " · " + say("Other options", "மாற்றுத் தேர்வுகள்", "Vera options");
+    const escape = (value) =>
+      value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    let html = "",
+      lines = [];
+    for (const p of choices) {
+      const n = ids.filter((id) => id === p.id).length;
+      const name =
+        (n > 1 ? n + " × " : "") +
+        p.name +
+        (p.variant === "extra" ? " (extra)" : "");
+      const price =
+        money(p) +
+        (n > 1 ? " = ₹" + p.shopPrice * n : "") +
+        (p.status === "sold_out" ? " · Sold out" : "") +
+        (both ? " · Zomato " + (p.delivery ? "₹" + p.delivery * n : "—") : "");
+      html +=
+        '<div class="counter-item"><strong>' +
+        escape(name) +
+        "</strong>" +
+        escape(price) +
+        "</div>";
+      lines.push(name + " — " + price);
+    }
+    if (both && tool === "group" && choices.every((p) => p.delivery))
+      intro +=
+        " · Zomato ₹" +
+        ids.reduce(
+          (sum, id) => sum + choices.find((p) => p.id === id).delivery,
+          0,
+        );
+    const copy = choices.some((p) => p.status === "sold_out")
+      ? ""
+      : '<button class="under" data-sales-copy="' +
+        encodeURIComponent([intro, ...lines, note].join("\n")) +
+        '">Copy shortlist</button>';
+    return (
+      "<p>" +
+      intro +
+      "</p>" +
+      html +
+      "<p>" +
+      note +
+      (both
+        ? " Zomato excludes fees, tax and discounts. — = no verified match."
+        : "") +
+      "</p>" +
+      copy +
+      route
+    );
+  }
   if (tool === "clarify")
     return say(
       "Which items should I check? For a group, share the number of people, flavours and total budget.",

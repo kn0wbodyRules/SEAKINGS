@@ -45,8 +45,10 @@ async function handleChat(req, db, env, body) {
   const { message, history = [], picks = [], preferences = [] } = body;
   if (
     Object.keys(body).some(
-      (k) => !["message", "history", "picks", "preferences"].includes(k),
+      (k) =>
+        !["message", "history", "picks", "preferences", "channel"].includes(k),
     ) ||
+    !["shop", "both", "zomato"].includes(body.channel ?? "zomato") ||
     typeof message !== "string" ||
     !message.trim() ||
     message.length > 140 ||
@@ -68,14 +70,17 @@ async function handleChat(req, db, env, body) {
     !Array.isArray(picks) ||
     picks.length > 3 ||
     !picks.every(
-      (id) => typeof id === "string" && seed.some((row) => row[0] === id),
+      (id) =>
+        typeof id === "string" &&
+        (seed.some((row) => row[0] === id) ||
+          /^shop-[a-z0-9-]{1,80}$/.test(id)),
     )
   )
     return fail(400);
   if (
     dietaryQuestion.test(
       message.replace(
-        /\b(?:nut corner|raisin nut|nut milkshake|gem nut sundae)\b/gi,
+        /\b(?:nut corner|raisin nut|nut milkshake|gem nut sundae|choc-o-nut brownie|fruit nut crackle|honey fried nuts)\b/gi,
         "",
       ),
     )
@@ -84,21 +89,27 @@ async function handleChat(req, db, env, body) {
   const menuData = await (
     await menuResponse(new Request(req.url), db, env)
   ).json();
+  const channel = purchaseChannel(message, body.channel);
+  const catalog =
+    channel === "zomato"
+      ? menuData.products
+      : shopCatalogue(menuData.products, menuData.printed);
   const previous = picks
-    .map((id) => menuData.products.find((row) => row.id === id))
+    .map((id) => catalog.find((row) => row.id === id))
     .filter(Boolean);
-  const request = salesRequest(message, menuData.products, previous);
+  const request = channelRequest(message, catalog, previous, channel);
   function salesResponse(plan) {
-    const sales = runSalesTool(plan, menuData.products, preferences);
+    const sales = runSalesTool(plan, catalog, preferences);
+    sales.channel = channel;
     return json({
       sales,
-      rows: menuData.products.filter(
+      rows: catalog.filter(
         (p) => sales.ids?.includes(p.id) || sales.base === p.id,
       ),
     });
   }
   if (request) return salesResponse(request);
-  const listed = menuData.products.filter(
+  const listed = catalog.filter(
     (p) =>
       p.status !== "sold_out" &&
       seed.some(([id, name]) => p.id === id && p.name === name),
@@ -156,7 +167,12 @@ async function handleChat(req, db, env, body) {
   if (text.startsWith("TOOL|")) {
     const [, tool, args, terms = ""] = text.split("|");
     if (tool === "budget" && /^\d{2,5}$/.test(args) && terms.length <= 70) {
-      const parsed = salesRequest("₹" + args + " " + terms, listed);
+      const parsed = channelRequest(
+        "₹" + args + " " + terms,
+        listed,
+        [],
+        channel,
+      );
       if (parsed?.tool === "budget") return salesResponse(parsed);
     }
     if (!["price", "compare", "alternative"].includes(tool) || !args)
@@ -186,5 +202,10 @@ async function handleChat(req, db, env, body) {
     result?.choices?.[0]?.finish_reason === "length"
   )
     return fail(502);
+  if (channel !== "zomato" && ids.length)
+    return salesResponse({
+      tool: "price",
+      items: ids.map((id) => products.find((p) => p.id === id)),
+    });
   return json({ text, ids });
 }

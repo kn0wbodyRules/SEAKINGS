@@ -26,20 +26,20 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css?v=vector1" />
-    <script defer src="menu.js"></script><script defer src="live.js?v=pricing"></script>
+    <script defer src="menu.js"></script><script defer src="live.js?v=counter1"></script>
     <script defer src="ocean.js"></script>
     <script defer src="wordmark.js"></script>
     <script defer src="reveal.js?v=vector1"></script>
-    <link rel="stylesheet" href="customer.css?v=fit" />
+    <link rel="stylesheet" href="customer.css?v=counter1" />
     <script defer src="finder.js?v=gallery"></script>
     <script defer src="customer.js?v=gallery"></script>
     <script defer src="morph.js?v=fit"></script>
     <script defer src="guide-menu.js?v=preferences"></script>
     <script defer src="guide-memory.js?v=multilingual"></script>
-    <script defer src="sales.js"></script>
-    <script defer src="sales-ui.js"></script>
-    <script defer src="guide-chat.js?v=sales"></script>
-    <script defer src="app.js?v=sales"></script>
+    <script defer src="sales.js?v=counter1"></script>
+    <script defer src="sales-ui.js?v=counter1"></script>
+    <script defer src="guide-chat.js?v=counter1"></script>
+    <script defer src="app.js?v=counter1"></script>
   </head>
   <body>
     <header>
@@ -85,6 +85,7 @@
       </div>
       <p class="guide-memory-note">Preferences are saved here for 30 days. Matching IDs help the server rank picks. Cloudflare AI uses your question and up to three recent exchanges. Leave out personal details.</p>
       <button type="button" class="under" id="clearGuide">Clear chat and memory</button>
+      <label class="price-mode">Prices for <select id="purchase"><option value="zomato">Zomato delivery</option><option value="shop">Visiting the shop</option><option value="both">Shop vs Zomato</option></select></label>
       <div id="messages" aria-live="polite"></div>
       <form id="query">
         <input

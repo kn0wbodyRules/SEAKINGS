@@ -135,16 +135,16 @@ function rememberExchange(question, answer) {
   if (conversation.length > 3) conversation.shift();
 }
 
-async function cloudGuideReply(text, signal, localReply, picks, sales) {
+async function cloudGuideReply(text, signal, localReply, picks, sales, channel, catalog) {
   const preferences = sales && ["budget","group","alternative"].includes(sales.tool) ? rankGuideProducts(readGuideMemory(),menu,null).map(item=>item.id) : [];
-  const fallback = () => sales ? salesDisplay(runSalesTool(sales,menu,preferences),menu,text) : localReply || (picks.length
+  const fallback = () => sales ? salesDisplay({...runSalesTool(sales,catalog,preferences),channel},catalog,text) : localReply || (picks.length
     ? chatLine("Which of those picks would you like to hear more about?", "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?", "Edha pathi innum therinjukanum?")
     : chatChoices());
   if (personalDetails.test(text))
     return "Please leave out personal details. " + chatChoices();
   try {
     const history = conversation.slice();
-    const payload = { message: text, history, picks, preferences };
+    const payload = { message: text, history, picks, preferences, channel };
     while (
       history.length &&
       new TextEncoder().encode(JSON.stringify(payload)).length > 1950

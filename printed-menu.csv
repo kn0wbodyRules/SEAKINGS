@@ -1,0 +1,202 @@
+page,variant,name,inr,product_id
+F1,special,Blueberry Bliss,180,1-12
+F1,special,Central Winner,180,3-4
+F1,special,Lychee Wonder,200,1-11
+F1,special,Cocktail,220,
+F1,special,Big Ben,240,1-4
+F2,special,Falooda Fiesta,240,0-1
+F2,special,Butterscotch Nutties,240,1-1
+F2,special,Blackcurrant Nutties,240,1-2
+F2,special,Brownie Monster,220,2-1
+F2,special,Fruit Fusion,200,
+F2,special,Coffee Toffee,170,
+F3,special,Funky Kulfi,130,
+F3,special,Jelly Marvel,140,3-7
+F3,special,Calypso Coconut,150,
+F3,special,Coffee Carnival,170,1-13
+F3,special,Strawberry Ripple,170,3-5
+F3,special,Triple Treat,180,
+F4,sundae,Chocolate Sundae,110,2-0
+F4,sundae,Double Sundae,150,2-7
+F4,sundae,Gem Nut Sundae,220,2-6
+F5,premium,Fruit Salad,140,4-0
+F5,premium,Jelly,140,4-1
+F5,premium,Fruit and Jelly,160,4-2
+F5,regular,Fruit Salad,120,4-3
+F5,regular,Jelly,120,4-4
+F5,regular,Fruit and Jelly,140,4-5
+F5,regular,Banana Split,120,
+F6,falooda,Falooda,190,
+F6,falooda,Lychee Falooda,190,0-8
+F6,falooda,Mango Falooda,190,0-9
+F6,falooda,Raspberry Falooda,190,0-11
+F6,falooda,Chocolate Falooda,190,0-7
+F6,falooda,Pistha Falooda,190,0-10
+F6,falooda,Butterscotch Falooda,220,0-2
+F6,falooda,Strawberry Falooda,220,0-0
+F6,falooda,Kesar Falooda,220,0-5
+F6,falooda,Caramel Falooda,220,0-3
+F6,falooda,Blackcurrant Falooda,220,0-4
+F6,falooda,Falooda Fantasy,240,
+F7,scoop,Rocky Road,100,3-12
+F7,scoop,Raisin Nut,100,3-13
+F7,scoop,Butterscotch,100,3-14
+F7,scoop,Candy Crush,100,3-15
+F7,scoop,Caramel Crunch,100,3-16
+F7,scoop,Chocolate Chips,100,3-17
+F7,scoop,Strawberry,100,3-0
+F7,scoop,Blueberry,100,3-19
+F7,scoop,Blackcurrant,100,3-20
+F7,scoop,Kesar Badam,100,3-21
+F7,scoop,Pistha Kishmish,100,3-22
+F7,scoop,Cookies-n-Cream,100,3-18
+F7,scoop,Coconut Hawaiian,100,
+F7,scoop,Mexican Marvel,100,3-23
+F8,scoop,Vanilla,80,3-24
+F8,scoop,Chocolate,80,3-25
+F8,scoop,Lychee,80,3-27
+F8,scoop,Orange,80,3-30
+F8,scoop,Raspberry,80,3-31
+F8,scoop,Pineapple,80,3-32
+F8,scoop,Mango,80,3-28
+F8,scoop,Pistha,80,3-29
+F8,scoop,Coffee,80,3-26
+F8,scoop,Kiddies,80,
+F8,scoop,Two in One,120,
+F8,scoop,Three in One,160,
+F9,novelty,Cassata,110,
+F9,novelty,Chocoscotch,110,
+F9,novelty,Badam Kulfi,100,
+F9,novelty,Ice Cream Cake,100,
+F9,novelty,Ice Cream Sandwich,100,5-0
+F9,sweet,Carrot Halwa with Ice Cream,170,
+F9,sweet,Soft Surprise,140,
+F9,sweet,Jamun with Ice Cream,120,
+F10,classic,Fruit Nut Crackle,130,
+F10,classic,Passion Plus,130,
+F10,classic,Crunchy Munchy,150,3-6
+F10,classic,Tutty Fruity,170,3-3
+F10,classic,Choco Crispies,180,3-1
+F10,classic,Strawberry Crispies,180,3-2
+F11,special,Cloud 9,240,1-5
+F11,special,Chocolate Factory,240,1-0
+F11,special,Choc-O-nut Brownie,240,
+F11,special,Brownie Sundae,170,1-14
+F11,special,Nut Corner,180,1-3
+F12,special,Peach Melba,200,1-10
+F12,special,Peach Cardinal,220,1-9
+F12,special,Raisin Glory,230,1-8
+F12,special,Double Decker,230,1-7
+F12,special,Colour Plus,240,1-6
+F13,waffle,Fruit Ninja,190,2-4
+F13,waffle,Chococino,190,2-5
+F13,waffle,Golden Galaxy,200,2-2
+F13,waffle,Berry Blast,200,2-3
+F13,waffle,Junior Waffle Sundae,130,
+B1,drink,Grape Juice,80,
+B1,drink,Sathugudi Juice,70,
+B1,drink,Lime Juice,40,
+B1,drink,Lime 'n' Soda,60,
+B1,drink,Rose Milk,60,
+B1,drink,Badam Kheer,70,
+B1,drink,Sweet Lassi,70,
+B1,drink,Lassi with Ice Cream,120,
+B1,drink,Fruit Lassi,120,
+B1,extra,Plain Fruit,70,
+B1,extra,Plain Jelly,60,
+B1,extra,Plain Fruit and Jelly,90,
+B1,extra,Brownie,100,
+B1,extra,Honey Fried Nuts,40,
+B1,extra,Nuts,20,
+B1,extra,Waffle Bowl,20,
+B1,extra,Wafers,10,
+B1,extra,Sauce,20,
+B2,shake,Oreo Milkshake,150,6-11
+B2,shake,Very Berry Milkshake,150,6-12
+B2,shake,Irish Coffee Milkshake,140,6-13
+B2,shake,Passion Fruit Milkshake,130,
+B2,shake,Cold Coffee,120,6-15
+B2,shake,Nut Milkshake,130,6-14
+B2,float,Cold Coffee with Float,160,
+B2,float,Nut Milkshake with Float,170,
+F14,1 L,Cassata,900,
+F14,500 ml,Cassata,450,
+F14,1 piece,Cassata,110,
+F14,1 L,Chocoscotch,700,
+F14,500 ml,Chocoscotch,350,
+F14,1 piece,Chocoscotch,110,
+F14,1 L,Chocolate Chips,600,
+F14,500 ml,Chocolate Chips,310,
+F14,1 piece,Chocolate Chips,100,
+F14,1 L,Cookies n Cream,600,
+F14,500 ml,Cookies n Cream,310,
+F14,1 piece,Cookies n Cream,100,
+F14,1 L,Rocky Road,600,
+F14,500 ml,Rocky Road,310,
+F14,1 piece,Rocky Road,100,
+F14,1 L,Raisin Nut,600,
+F14,500 ml,Raisin Nut,310,
+F14,1 piece,Raisin Nut,100,
+F14,1 L,Butterscotch,600,
+F14,500 ml,Butterscotch,310,
+F14,1 piece,Butterscotch,100,
+F14,1 L,Candy Crush,600,
+F14,500 ml,Candy Crush,310,
+F14,1 piece,Candy Crush,100,
+F14,1 L,Caramel Crunch,600,
+F14,500 ml,Caramel Crunch,310,
+F14,1 piece,Caramel Crunch,100,
+F14,1 L,Strawberry,600,
+F14,500 ml,Strawberry,310,
+F14,1 piece,Strawberry,100,
+F14,1 L,Blueberry,600,
+F14,500 ml,Blueberry,310,
+F14,1 piece,Blueberry,100,
+F14,1 L,Blackcurrant,600,
+F14,500 ml,Blackcurrant,310,
+F14,1 piece,Blackcurrant,100,
+F14,1 L,Kesar Badam,600,
+F14,500 ml,Kesar Badam,310,
+F14,1 piece,Kesar Badam,100,
+F14,1 L,Badam Kulfi,600,
+F14,500 ml,Badam Kulfi,310,
+F14,1 piece,Badam Kulfi,100,
+F14,1 L,Pistha Kishmish,600,
+F14,500 ml,Pistha Kishmish,310,
+F14,1 piece,Pistha Kishmish,100,
+F14,1 L,Coconut Hawaiian,600,
+F14,1 piece,Coconut Hawaiian,100,
+F14,1 L,Mexican Marvel,600,
+F14,1 piece,Mexican Marvel,100,
+F14,500 ml,Ice Cream Cake,270,
+F14,1 piece,Ice Cream Cake,100,
+F14,1 piece,Ice Cream Sandwich,100,
+F14,1 L,Vanilla,450,
+F14,500 ml,Vanilla,230,
+F14,1 piece,Vanilla,80,
+B2,shake,Butterscotch Milkshake,130,6-1
+B2,float,Butterscotch Milkshake with Float,170,
+B2,shake,Caramel Milkshake,130,
+B2,float,Caramel Milkshake with Float,170,
+B2,shake,Blackcurrant Milkshake,130,6-3
+B2,float,Blackcurrant Milkshake with Float,170,
+B2,shake,Strawberry Milkshake,130,6-4
+B2,float,Strawberry Milkshake with Float,170,
+B2,shake,Blueberry Milkshake,130,6-5
+B2,float,Blueberry Milkshake with Float,170,
+B2,shake,Vanilla Milkshake,110,6-6
+B2,float,Vanilla Milkshake with Float,150,
+B2,shake,Chocolate Milkshake,110,6-0
+B2,float,Chocolate Milkshake with Float,150,
+B2,shake,Lychee Milkshake,110,6-7
+B2,float,Lychee Milkshake with Float,150,
+B2,shake,Mango Milkshake,110,6-8
+B2,float,Mango Milkshake with Float,150,
+B2,shake,Orange Milkshake,110,
+B2,float,Orange Milkshake with Float,150,
+B2,shake,Raspberry Milkshake,110,6-10
+B2,float,Raspberry Milkshake with Float,150,
+B2,shake,Pineapple Milkshake,110,
+B2,float,Pineapple Milkshake with Float,150,
+B2,shake,Pistha Milkshake,110,6-9
+B2,float,Pistha Milkshake with Float,150,

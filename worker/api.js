@@ -44,7 +44,11 @@ async function menuResponse(req, db, env) {
           "SELECT id,name,category,status,price,updated, listed_price AS zomatoPrice,has_options AS hasOptions,observed AS priceDate FROM products LEFT JOIN zomato_prices ON product_id=id ORDER BY products.rowid",
         )
         .all();
+      const { results: printed } = await db.prepare(
+        "SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid"
+      ).all();
       const body = JSON.stringify({
+        printed,
         products: results,
         delivery: delivery(env),
       });

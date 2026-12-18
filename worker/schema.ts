@@ -44,3 +44,9 @@ export const zomatoPrices = sqliteTable("zomato_prices", {
   observed: text().notNull(),
   source: text().notNull(),
 });
+
+export const printedMenu = sqliteTable("printed_menu", {
+ sku:text().primaryKey(), page:text().notNull(), variant:text().notNull(), name:text().notNull(),
+ inr:integer().notNull(), productId:text("product_id").unique().references(()=>products.id),
+ observed:text().notNull(), source:text().notNull()
+});

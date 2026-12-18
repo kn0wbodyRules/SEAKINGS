@@ -193,11 +193,12 @@ test("the existing chat form renders the no-match reply and links real matches",
     `async (value) => {
     const input = { value };
     const salesQuestion = value=>value;
-    const salesRequest = ()=>null;
+    const channelRequest = ()=>null;
+    const purchaseChannel=()=>"zomato";
     const AbortController = class { signal = {} };
     const messages = { lastElementChild:{ textContent:"" }, append() {}, insertAdjacentHTML(_, html) { this.html = html; } };
     const form = {};
-    const $ = (selector) => ({ "#query button": {}, "#query": form, "#query input": input, "#messages": messages })[selector];
+    const $ = (selector) => ({ "#purchase":{}, "#query button": {}, "#query": form, "#query input": input, "#messages": messages })[selector];
     const document = { createElement: () => ({ remove() {} }) };
     const link = (path, name) => '<a href="#' + path + '">' + name + '</a>';
     const itemRow = (item) => link("item/" + item.id, item.name);

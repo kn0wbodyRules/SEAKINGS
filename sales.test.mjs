@@ -92,3 +92,77 @@ test("alternatives don't offer a sold-out item and label other categories", () =
     "missing",
   );
 });
+
+const { channelRequest, shopCatalogue, purchaseChannel } = vm.runInContext(
+  "({channelRequest,shopCatalogue,purchaseChannel})",
+  scope,
+);
+const printed = fs
+  .readFileSync("printed-menu.csv", "utf8")
+  .trim()
+  .split(/\r?\n/)
+  .slice(1)
+  .map((line, i) => {
+    const [page, variant, name, amount, productId] = line.split(",");
+    return {
+      page,
+      variant,
+      name,
+      inr: Number(amount),
+      productId,
+      sku: "shop-" + i,
+      observed: "2026-12-19",
+    };
+  });
+const shop = shopCatalogue(menu, printed);
+function check(text, channel = "shop") {
+  const rows = channel === "zomato" ? menu : shop;
+  const plan = channelRequest(text, rows, [], channel);
+  const answer = runSalesTool(plan, rows, [], observed);
+  return {
+    ...answer,
+    prices: answer.ids?.map((id) => rows.find((p) => p.id === id).shopPrice),
+  };
+}
+test("all printed rows are distinct and accessible", () => {
+  assert.equal(new Set(shop.map((p) => p.id)).size, 201);
+  assert.equal(new Set(printed.map((p) => p.page)).size, 16);
+  assert.equal(shop.filter((p) => menu.some((m) => m.id === p.id)).length, 85);
+});
+for (const [q, price] of [
+  ["in shop Blueberry Bliss price", 180],
+  ["kadai la mango shake evlo", 110],
+  ["கடையில் மாம்பழ ஷேக் விலை", 110],
+  ["shop Chococino price", 190],
+  ["shop Vanilla 500ml price", 230],
+  ["shop Cassata 1 litre price", 900],
+  ["shop chocolate milkshake with float price", 150],
+  ["shop lime juice price", 40],
+  ["shop Mango Falooda price", 190],
+  ["shop vanilla scoop price", 80],
+])
+  test(q, () => {
+    assert.equal(purchaseChannel(q), "shop");
+    assert.deepEqual([...check(q).prices], [price]);
+  });
+test("budget and channel isolation", () => {
+  assert.equal(check("3 friends ₹550 Blueberry Bliss").total, 540);
+  assert.equal(check("3 friends ₹550 Blueberry Bliss", "zomato").minimum, 630);
+  assert.equal(check("மாம்பழ ஷேக் 120 ரூபாய்").prices[0], 110);
+  assert.equal(check("mango shake ₹120", "zomato").ids.length, 0);
+  assert.equal(check("3 friends ₹200").minimum, 240);
+  assert.equal(check("shop Vanilla Falooda price").tool, "noMatch");
+  assert.equal(check("shop Vanilla 250ml price").tool, "noMatch");
+  assert.equal(purchaseChannel("Zomato la evlo", "shop"), "zomato");
+  assert.equal(purchaseChannel("shop vs zomato"), "both");
+});
+
+test("shop vs delivery wording keeps the group and its total", () => {
+  assert.equal(
+    check("3 friends ₹550 Blueberry Bliss shop vs Zomato", "both").total,
+    540,
+  );
+  assert.equal(check("3 Blueberry Bliss for ₹550 at the shop").total, 540);
+  assert.equal(check("shop vs Zomato Blueberry Bliss", "both").prices[0], 180);
+  assert.equal(check("Zomato lime juice price", "zomato").tool, "noMatch");
+});

@@ -678,3 +678,10 @@ img[src^="assets/products/"] {
 .products .rmc-inkl .rmc-a{color:#ffcfab}
 .morphSlot{height:auto;container-type:inline-size}
 .morphSlot .rmc-card{height:calc(100cqw + 100px)!important}
+
+.price-mode{display:flex;align-items:center;gap:10px;font-size:.9rem;margin-block:8px;font-weight:600}
+.price-mode select{color:inherit;background:#fff2db;font:inherit;padding:8px 12px;border-radius:20px;border:1px solid #08494b;max-width:70%}
+#guide[open]{display:flex;flex-direction:column}
+#guide #messages{min-height:110px;flex:1 1 auto}
+#guide .counter-item{margin-block:10px;line-height:1.4}
+#guide .counter-item strong{display:block}

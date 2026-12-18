@@ -96,6 +96,7 @@ async function refreshCatalogue() {
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }
+    printedRows = data.printed || [];
     tag = data.version;
     directMail = data.delivery === true;
     enableMail();
