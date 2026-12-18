@@ -26,7 +26,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css?v=vector1" />
-    <script defer src="menu.js"></script><script defer src="live.js"></script>
+    <script defer src="menu.js"></script><script defer src="live.js?v=stock"></script>
     <script defer src="ocean.js"></script>
     <script defer src="wordmark.js"></script>
     <script defer src="reveal.js?v=vector1"></script>
@@ -34,7 +34,9 @@
     <script defer src="finder.js?v=gallery"></script>
     <script defer src="customer.js?v=gallery"></script>
     <script defer src="morph.js?v=fit"></script>
-    <script defer src="app.js?v=email"></script>
+    <script defer src="guide-menu.js?v=preferences"></script>
+    <script defer src="guide-memory.js?v=multilingual"></script>
+    <script defer src="app.js?v=guide-history"></script>
   </head>
   <body>
     <header>
@@ -78,6 +80,8 @@
         <h3>Ask Seakings</h3>
         <button aria-label="Close" id="closeGuide">×</button>
       </div>
+      <p class="guide-memory-note">This browser remembers your menu preferences for 30 days.</p>
+      <button type="button" class="under" id="clearGuide">Clear chat and memory</button>
       <div id="messages" aria-live="polite"></div>
       <form id="query">
         <input

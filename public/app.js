@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "The menu guide runs in your browser. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "The menu guide runs in your browser and remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -313,12 +313,41 @@ $("#ask").onclick = () => {
   guide.showModal();
   $("#query input").focus();
 };
-$("#messages").innerHTML =
+const guideIntro =
   "<p>Search by flavour or ask about orders and directions.</p><div class=actions>" +
   link("finder", "Find my flavour", "under") +
   link("visit", "Find us", "under") +
   link("party", "Celebrations", "under") +
   "</div>";
+$("#messages").innerHTML = guideIntro;
+$("#clearGuide").onclick = () => {
+  clearGuideMemory();
+  $("#messages").innerHTML = guideIntro;
+  const status = document.createElement("p");
+  status.textContent = "Chat and saved preferences cleared.";
+  $("#messages").append(status);
+  $("#query input").focus();
+};
+
+function guideMenuReply(query) {
+  const { kind, items, reused, personalised } = recommendWithGuideMemory(query, menu);
+  const context = personalised ? "<p>Based on your earlier menu requests.</p>" : reused ? "<p>Using the flavours or dessert type from your earlier request.</p>" : "";
+  if (kind === "match") {
+    const stockNote = items.some((item) => item.status !== "available")
+      ? "<p>Check current availability on Zomato or with the shop.</p>"
+      : "";
+    return context + items.map(itemRow).join("") + stockNote + order;
+  }
+  if (kind === "soldOut") return context + "The matching items are marked sold out.";
+  if (kind === "noMatch") {
+    return context + "I couldn’t find a menu item with that combination. " +
+      link("menu", "Browse the menu", "under");
+  }
+  if (kind === "clarify") {
+    return "Tell me which flavours you want together and whether you prefer a falooda, shake, sundae or scoop.";
+  }
+  return "Try “chocolate”, “mango” or “falooda”. " + link("menu", "Browse the menu", "under");
+}
 $("#query").onsubmit = (e) => {
   e.preventDefault();
   const input = $("#query input"),
@@ -330,46 +359,19 @@ $("#query").onsubmit = (e) => {
   p.className = "mine";
   messages.append(p);
   input.value = "";
-  const words = q
-    .replace(/சாக்லேட்/g, "chocolate")
-    .replace(/மாம்பழம்/g, "mango")
-    .replace(/பாலூடா/g, "falooda")
-    .split(/[^a-z]+/)
-    .filter(
-      (w) =>
-        w.length > 2 &&
-        ![
-          "the",
-          "any",
-          "for",
-          "with",
-          "ice",
-          "cream",
-          "and",
-          "you",
-          "have",
-          "what",
-          "can",
-        ].includes(w),
-    );
-  const hits = menu
-    .filter((m) => words.some((w) => m.name.toLowerCase().includes(w)))
-    .slice(0, 3);
+
   const reply =
-    /allerg|nuts? free|gluten|ingredient|egg|dairy|veg|safe|sugar/.test(q)
+    /allerg|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
       ? "Please confirm ingredients with the shop." + call
       : /party|birthday|bulk/.test(q)
         ? link("party", "Plan a celebration")
-        : /order|price|delivery|cost|rate/.test(q)
+        : /\b(?:order|zomato|price|delivery|cost|rate)\b/.test(q)
           ? "Check prices and order on Zomato." + order
-          : /where|location|direction|address|enga|near/.test(q)
+          : /\b(?:where|location|directions?|address|enga|near)\b/.test(q)
             ? maps
-            : /hour|open|closing/.test(q)
+            : /\b(?:hours?|open|closing)\b/.test(q)
               ? "Please call for today’s hours." + call
-              : hits.length
-                ? hits.map(itemRow).join("") + order
-                : "Try “chocolate”, “mango” or “falooda”. " +
-                  link("menu", "Browse the menu", "under");
+              : guideMenuReply(q);
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
   messages.scrollTop = messages.scrollHeight;
 };

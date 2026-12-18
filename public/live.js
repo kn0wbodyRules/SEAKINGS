@@ -99,7 +99,7 @@ async function refreshCatalogue() {
   } catch {
     tag = null;
     for (const m of menu) {
-      m.status = "unknown";
+      if (m.status !== "sold_out") m.status = "unknown";
       m.price = null;
     }
   } finally {
