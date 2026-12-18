@@ -13,17 +13,20 @@ const styles = {
   sundae: /sundae|சண்டே/,
 };
 const risk =
-  /allerg|alerg|ஒவ்வாம|அலர்ஜ|lactose|gluten|லாக்டோஸ்|முட்டை|egg\b|muttai|ingredients?|பொருட்கள|peanut|வேர்க்கடலை|முந்திரி|cashew|mundhiri|ஒத்துக்கா|othuka|dairy|nut[ -]?free|safe\b|intoleran|cross.contact/;
+  /allerg|alerg|ஒவ்வாம|அலர்ஜ|lactose|gluten|லாக்டோஸ்|முட்டை|eggs?\b|\bnuts?\b|நட்ஸ்|reacts? to|shared (?:with|equipment)|contaminat|trace[s]? of|muttai|ingredients?|பொருட்கள|peanut|வேர்க்கடலை|முந்திரி|cashew|mundhiri|ஒத்துக்கா|othuka|dairy|nut[ -]?free|safe\b|intoleran|cross.contact/;
 const party =
-  /reception|வரவேற்பு நிகழ்ச்சி|birthday|bday|party|wedding|function|bulk|cater|kalyanam|kalyanath|பிறந்தநாள|கல்யாண|விழா|மொத்தமா|விருந்து/;
+  /reunion|engagement|நிச்சய|சந்திப்புக்கு|\d+\s*(?:guests?|பேரு|peru|people|kids)\b|reception|வரவேற்பு நிகழ்ச்சி|birthday|bday|party|wedding|function|bulk|cater|kalyanam|kalyanath|பிறந்தநாள|கல்யாண|விழா|மொத்தமா|விருந்து/;
 const intents = {
-  hours: /\bopen(?:ing)?\b|clos(?:e|ing)|hours|திற|மூட|moodu|thora[nk]/,
+  hours:
+    /\bopen(?:ing)?\b|clos(?:e|ing)|hours|திற|மூட|பூட்ட|shutters|start serving|morning.*start|காலை.*ஆரம்ப|night.*kadai iruk|moodu|thora[nk]/,
   directions:
-    /where (?:exactly )?is (?:your|the) (?:\w+ )?(?:outlet|shop|store|branch)|(?:branch|shop|kadai).*enga\b|கடை.*எங்க|directions?|maps? pin|address|landmark|which way|how far|how do i get|nearest landmark|முகவரி|இருப்பிடம்|வழி|அடையாளம்|தூரம்|பக்கமா|vazhi|thooram|pakkama/,
-  order: /zomato|சொமேட்டோ|delivery|டெலிவரி|online|payment|ஆன்லை/,
-  price: /price|cost|how much|charge for|\brate\b|evlo|vilai|விலை|எவ்வளவு|ரேட்டு/,
+    /where (?:exactly )?is (?:your|the) (?:\w+ )?(?:outlet|shop|store|branch)|(?:branch|shop|kadai).*enga\b|கடை.*எங்க|directions?|location|maps? link|மேப்ஸ்|which turn|where.*turn|திரும்ப|right ah left|dhooram|maps? pin|address|landmark|which way|how far|how do i get (?:there|to)|nearest landmark|முகவரி|இருப்பிடம்|வழி|அடையாளம்|தூரம்|பக்கமா|vazhi|thooram|pakkama/,
+  order:
+    /sent home|veetukku anup|veetuku anup|வீட்டுக்கு வர|zomato|சொமேட்டோ|delivery|டெலிவரி|online|payment|ஆன்லை/,
+  price:
+    /price|cost|how much|charge for|\brate\b|evalo|set me back|evlo|vilai|விலை|எவ்வளவு|ரேட்டு/,
   availability:
-    /stock|sell out|sold out|run out|left\b|still have|still get|irukk?a|kedaik|(?<!show )mudinj|இருக்கா|கிடைக்குமா|காலியா|வந்துடு|தீர்ந்த/,
+    /மிச்சம்|stock|sell out|sold out|run out|left\b|still have|still get|irukk?a|kedaik|(?<!show )mudinj|இருக்கா|கிடைக்குமா|காலியா|வந்துடு|தீர்ந்த/,
 };
 const keys = (table, s) => Object.keys(table).filter((k) => table[k].test(s));
 const encode = (action, flavour, style, budget = 0, exclude = "none") =>
@@ -36,11 +39,40 @@ export function fast(text) {
   if (!s || s.length > 240 || /@|(?:\d[ -]?){8}/.test(s))
     return encode("unknown");
   if (
-    /parking|bike stand|பைக் நிறுத்த|part time|job |வேலை|விண்ணப்ப|wi.?fi|வைஃபை|taxi|டாக்ஸி|who owns|owner|யாருடையது/.test(
+    /lost my|மறந்துட்|விட்டுட்டேன்|marandhut|parking|bike stand|பைக் நிறுத்த|part time|job |வேலை|விண்ணப்ப|wi.?fi|வைஃபை|taxi|டாக்ஸி|who owns|owner|யாருடையது/.test(
       s,
     )
   )
     return encode("unknown");
+  const money =
+    /₹|budget|rupees?|ரூபா|\brs\b|kulla|க்குள்|rooba|max|limit|under|below|within|பட்ஜெட்/;
+  const corrections = s.match(/\d+/g) || [];
+  if (
+    corrections.length === 2 &&
+    money.test(s) &&
+    f.length <= 1 &&
+    t.length <= 1 &&
+    !party.test(s) &&
+    !keys(intents, s).length &&
+    !/without|except|avoid|வேண்ட|venam/.test(s)
+  ) {
+    const between = s.slice(
+      s.indexOf(corrections[0]) + corrections[0].length,
+      s.lastIndexOf(corrections[1]),
+    );
+    if (/actually|instead|\bnow\b|change|illa\b|ippo|இல்ல|இப்ப/.test(between))
+      return encode("recommend", f[0], t[0], Number(corrections[1]));
+  }
+  if (
+    !f.length &&
+    !t.length &&
+    !party.test(s) &&
+    /\b(?:delivery|ordering) app\b/.test(s) &&
+    /which|what|how/.test(s) &&
+    !money.test(s) &&
+    !/no delivery|avoid delivery|without delivery/.test(s)
+  )
+    return encode("order");
   const neg =
     /except|anything but|without|skip|don.t want|\bno\b|avoid|thavira|ven[ad]|வேண்ட|இல்லாமல்|தவிர/;
   if (
@@ -74,23 +106,19 @@ export function fast(text) {
     const amounts = s.match(/\d+/g) || [];
     if (
       denied.length !== 1 ||
-      f.length > 1 ||
-      t.length > 1 ||
+      f.filter((k) => !denied.includes(k)).length > 1 ||
+      t.filter((k) => !denied.includes(k)).length > 1 ||
       amounts.length > 1 ||
       party.test(s) ||
       keys(intents, s).length
     )
       return null;
-    if (
-      amounts.length &&
-      !/₹|under|below|within|budget|rs|kulla|ரூபா|க்குள்|max/.test(s)
-    )
-      return null;
+    if (amounts.length && !money.test(s)) return null;
     const x = denied[0];
     return encode(
       "recommend",
-      f[0] === x ? null : f[0],
-      t[0] === x ? null : t[0],
+      f.find((k) => k !== x),
+      t.find((k) => k !== x),
       amounts[0] || 0,
       x,
     );
@@ -115,6 +143,42 @@ export function fast(text) {
   if (party.test(s) && !/₹|budget|rupee|ரூபா|\brs\b/.test(s))
     return encode("celebration", f[0], t[0]);
   const matches = keys(intents, s);
+  if (
+    matches.includes("directions") &&
+    !f.length &&
+    !t.length &&
+    matches.every((x) => ["directions", "price", "availability"].includes(x))
+  )
+    return encode("directions");
+  if (
+    matches.includes("availability") &&
+    (f.length || t.length) &&
+    matches.length === 1 &&
+    !money.test(s)
+  )
+    return encode("availability", f[0], t[0]);
+  if (!matches.length && !corrections.length && money.test(s)) {
+    const hundreds = s.match(
+      /(?:one(?: hundred and| hundred)?|noothi|நூற்றி) (twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|iruvathi|இருபத்த)( five| anju|ைந்து)?/,
+    );
+    if (hundreds) {
+      const tens = {
+        twenty: 20,
+        thirty: 30,
+        forty: 40,
+        fifty: 50,
+        sixty: 60,
+        seventy: 70,
+        eighty: 80,
+        ninety: 90,
+        iruvathi: 20,
+        இருபத்த: 20,
+      };
+      if (hundreds[2])
+        return encode("recommend", f[0], t[0], 105 + tens[hundreds[1]]);
+      return null;
+    }
+  }
   const numbers = s.match(/\d+/g) || [];
   const budget = /two hundred|rendu nooru|இருநூறு/.test(s)
     ? 200
