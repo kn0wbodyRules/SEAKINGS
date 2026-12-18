@@ -50,3 +50,6 @@ npx wrangler deploy -c wrangler.local.json
 Check /api/menu at the returned workers.dev URL for 109 products. The first request seeds the catalogue with unknown stock and null prices. Existing live database contents, analytics and runtime secrets are separate from this repository. Migrate any required live records separately before switching traffic. Rebuild and deploy again after source changes. No GitHub auto-deploy is configured.
 
 The public folder alone is a static preview. It cannot run the database, events or management endpoints.
+
+## Current Worker and continuous deployment
+The standalone production Worker is seakings. The tracked wrangler.jsonc contains the production D1 binding identifier, not an access credential. For a separate installation use your own database and config as explained above. In Workers Builds connect kn0wbodyRules/SEAKINGS, branch main, root directory, build command npm run build:cloudflare, deploy command npx wrangler deploy. Use Node 26 (NODE_VERSION=26). Disable non-production builds unless you have an isolated preview database. Review and apply future D1 migrations separately before releasing dependent code. The build runs tests against in-memory SQLite only.
