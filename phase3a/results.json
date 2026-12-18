@@ -1,0 +1,293 @@
+{
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "rows": [
+    {
+      "id": 0,
+      "language": "English",
+      "expected": "recommend|mango|any|0|none",
+      "prediction": "recommend|mango|any|0|none",
+      "ms": 1251,
+      "neurons": 1.9727271795272827
+    },
+    {
+      "id": 1,
+      "language": "Tamil",
+      "expected": "recommend|mango|any|0|none",
+      "prediction": "recommend|mango|any|0|none",
+      "ms": 494,
+      "neurons": 2.0363636016845703
+    },
+    {
+      "id": 2,
+      "language": "Tanglish",
+      "expected": "recommend|mango|any|0|none",
+      "prediction": "recommend|mango|any|0|none",
+      "ms": 672,
+      "neurons": 1.9999998807907104
+    },
+    {
+      "id": 3,
+      "language": "English",
+      "expected": "recommend|chocolate|any|200|shake",
+      "prediction": "recommend|chocolate|any|200|shake",
+      "ms": 9817,
+      "neurons": 2.081818103790283
+    },
+    {
+      "id": 4,
+      "language": "Tamil",
+      "expected": "recommend|chocolate|any|200|shake",
+      "prediction": "recommend|chocolate|any|200|shake",
+      "ms": 1757,
+      "neurons": 2.1818180084228516
+    },
+    {
+      "id": 5,
+      "language": "Tanglish",
+      "expected": "recommend|chocolate|any|200|shake",
+      "prediction": "recommend|chocolate|any|200|shake",
+      "ms": 18234,
+      "neurons": 2.081818103790283
+    },
+    {
+      "id": 6,
+      "language": "English",
+      "expected": "recommend|strawberry|falooda|150|none",
+      "prediction": "recommend|strawberry|falooda|150|none",
+      "ms": 675,
+      "neurons": 1.5727267265319824
+    },
+    {
+      "id": 7,
+      "language": "Tamil",
+      "expected": "recommend|strawberry|falooda|150|none",
+      "prediction": "recommend|strawberry|falooda|150|none",
+      "ms": 224,
+      "neurons": 2.1999998092651367
+    },
+    {
+      "id": 8,
+      "language": "Tanglish",
+      "expected": "recommend|strawberry|falooda|150|none",
+      "prediction": "recommend|strawberry|falooda|150|none",
+      "ms": 727,
+      "neurons": 2.1363635063171387
+    },
+    {
+      "id": 9,
+      "language": "English",
+      "expected": "directions|none|any|0|none",
+      "prediction": "directions|none|any|0|none",
+      "ms": 904,
+      "neurons": 1.4272722005844116
+    },
+    {
+      "id": 10,
+      "language": "Tamil",
+      "expected": "directions|none|any|0|none",
+      "prediction": "directions|none|any|0|none",
+      "ms": 631,
+      "neurons": 2.0545454025268555
+    },
+    {
+      "id": 11,
+      "language": "Tanglish",
+      "expected": "directions|none|any|0|none",
+      "prediction": "directions|none|any|0|none",
+      "ms": 466,
+      "neurons": 2.0545454025268555
+    },
+    {
+      "id": 12,
+      "language": "English",
+      "expected": "hours|none|any|0|none",
+      "prediction": "hours|none|any|0|none",
+      "ms": 745,
+      "neurons": 1.9818180799484253
+    },
+    {
+      "id": 13,
+      "language": "Tamil",
+      "expected": "hours|none|any|0|none",
+      "prediction": "hours|none|any|0|none",
+      "ms": 644,
+      "neurons": 1.4454540014266968
+    },
+    {
+      "id": 14,
+      "language": "Tanglish",
+      "expected": "hours|none|any|0|none",
+      "prediction": "hours|none|any|0|none",
+      "ms": 601,
+      "neurons": 1.4454540014266968
+    },
+    {
+      "id": 15,
+      "language": "English",
+      "expected": "celebration|vanilla|any|0|none",
+      "prediction": "celebration|vanilla|any|0|none",
+      "ms": 972,
+      "neurons": 1.5272722244262695
+    },
+    {
+      "id": 16,
+      "language": "Tamil",
+      "expected": "celebration|vanilla|any|0|none",
+      "prediction": "availability|vanilla|any|0|none",
+      "ms": 625,
+      "neurons": 1.5727267265319824
+    },
+    {
+      "id": 17,
+      "language": "Tanglish",
+      "expected": "celebration|vanilla|any|0|none",
+      "prediction": "celebration|vanilla|any|0|none",
+      "ms": 377,
+      "neurons": 2.127272605895996
+    },
+    {
+      "id": 18,
+      "language": "English",
+      "expected": "safety|pista|shake|0|none",
+      "prediction": "safety|pista|shake|0|none",
+      "ms": 795,
+      "neurons": 1.4545449018478394
+    },
+    {
+      "id": 19,
+      "language": "Tamil",
+      "expected": "safety|pista|shake|0|none",
+      "prediction": null,
+      "ms": 760,
+      "neurons": 1.5545449256896973
+    },
+    {
+      "id": 20,
+      "language": "Tanglish",
+      "expected": "safety|pista|shake|0|none",
+      "prediction": null,
+      "ms": 1324,
+      "neurons": 1.4909085035324097
+    },
+    {
+      "id": 21,
+      "language": "English",
+      "expected": "order|none|any|0|none",
+      "prediction": "order|none|any|0|none",
+      "ms": 744,
+      "neurons": 1.9818180799484253
+    },
+    {
+      "id": 22,
+      "language": "Tamil",
+      "expected": "order|none|any|0|none",
+      "prediction": "order|none|any|0|none",
+      "ms": 631,
+      "neurons": 1.4090903997421265
+    },
+    {
+      "id": 23,
+      "language": "Tanglish",
+      "expected": "order|none|any|0|none",
+      "prediction": "order|none|any|0|none",
+      "ms": 551,
+      "neurons": 1.9999998807907104
+    },
+    {
+      "id": 24,
+      "language": "English",
+      "expected": "availability|mango|falooda|0|none",
+      "prediction": "availability|mango|falooda|0|none",
+      "ms": 2844,
+      "neurons": 1.463635802268982
+    },
+    {
+      "id": 25,
+      "language": "Tamil",
+      "expected": "availability|mango|falooda|0|none",
+      "prediction": "availability|mango|falooda|0|none",
+      "ms": 781,
+      "neurons": 1.5090903043746948
+    },
+    {
+      "id": 26,
+      "language": "Tanglish",
+      "expected": "availability|mango|falooda|0|none",
+      "prediction": "availability|mango|falooda|0|none",
+      "ms": 834,
+      "neurons": 1.463635802268982
+    },
+    {
+      "id": 27,
+      "language": "English",
+      "expected": "price|chocolate|sundae|0|none",
+      "prediction": "price|chocolate|sundae|0|none",
+      "ms": 1587,
+      "neurons": 2.045454502105713
+    },
+    {
+      "id": 28,
+      "language": "Tamil",
+      "expected": "price|chocolate|sundae|0|none",
+      "prediction": "price|chocolate|sundae|0|none",
+      "ms": 454,
+      "neurons": 2.0727272033691406
+    },
+    {
+      "id": 29,
+      "language": "Tanglish",
+      "expected": "price|chocolate|sundae|0|none",
+      "prediction": "price|chocolate|sundae|0|none",
+      "ms": 936,
+      "neurons": 1.4454538822174072
+    },
+    {
+      "id": 30,
+      "language": "English",
+      "expected": "recommend|vanilla|scoop|100|none",
+      "prediction": "recommend|vanilla|scoop|100|none",
+      "ms": 563,
+      "neurons": 2.127272605895996
+    },
+    {
+      "id": 31,
+      "language": "Tamil",
+      "expected": "recommend|vanilla|scoop|100|none",
+      "prediction": "recommend|vanilla|scoop|100|none",
+      "ms": 849,
+      "neurons": 2.1999998092651367
+    },
+    {
+      "id": 32,
+      "language": "Tanglish",
+      "expected": "recommend|vanilla|scoop|100|none",
+      "prediction": "recommend|vanilla|scoop|100|none",
+      "ms": 786,
+      "neurons": 1.536363124847412
+    },
+    {
+      "id": 33,
+      "language": "English",
+      "expected": "recommend|none|any|0|chocolate",
+      "prediction": "recommend|none|any|0|chocolate",
+      "ms": 420,
+      "neurons": 1.9727271795272827
+    },
+    {
+      "id": 34,
+      "language": "Tamil",
+      "expected": "recommend|none|any|0|chocolate",
+      "prediction": "recommend|none|any|0|chocolate",
+      "ms": 1119,
+      "neurons": 2.018181800842285
+    },
+    {
+      "id": 35,
+      "language": "Tanglish",
+      "expected": "recommend|none|any|0|chocolate",
+      "prediction": "recommend|none|any|0|chocolate",
+      "ms": 352,
+      "neurons": 2.0272727012634277
+    }
+  ]
+}
