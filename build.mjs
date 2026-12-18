@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import fs from "node:fs";
 import vm from "node:vm";
 const files = {};
@@ -24,6 +25,7 @@ fs.writeFileSync(
   "dist/server/index.js",
   "const files=" +
     JSON.stringify(files) +
+    ",tags="+JSON.stringify(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,'"'+createHash('sha256').update(v).digest('hex').slice(0,24)+'"'])))+
     ",seed=" +
     JSON.stringify(products) +
     ";\n" +

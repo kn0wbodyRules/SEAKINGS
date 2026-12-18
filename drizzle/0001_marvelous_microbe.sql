@@ -1,0 +1,1 @@
+CREATE INDEX `limits_expiry` ON `limits` (`expires`);

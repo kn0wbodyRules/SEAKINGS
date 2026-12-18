@@ -19,6 +19,64 @@ const events = [
 ];
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 let ready;
+// Each warm instance keeps a short snapshot. Never cache visitor data.
+let snapshot,
+  pending,
+  generation = 0;
+const spendLock = true;
+async function menuResponse(req, db, env) {
+  if (!snapshot || snapshot.until <= Date.now()) {
+    const version = generation;
+    const job = (pending ??= (async () => {
+      await (ready ??= init(db).catch((e) => {
+        ready = null;
+        throw e;
+      }));
+      if (snapshot) {
+        const { revision } = await db
+          .prepare("SELECT MAX(updated) AS revision FROM products")
+          .first();
+        if (snapshot?.revision === revision)
+          return { ...snapshot, until: Date.now() + 45000 };
+      }
+      const { results } = await db
+        .prepare(
+          "SELECT id,name,category,status,price,updated FROM products ORDER BY rowid",
+        )
+        .all();
+      const body = JSON.stringify({
+        products: results,
+        delivery: delivery(env),
+      });
+      return {
+        body,
+        revision: Math.max(...results.map((row) => row.updated)),
+        tag: '"' + (await digest(body)) + '"',
+        until: Date.now() + 45000,
+      };
+    })());
+    try {
+      const result = await job;
+      if (version !== generation) return menuResponse(req, db, env);
+      snapshot = result;
+    } finally {
+      if (pending === job) pending = null;
+    }
+  }
+  const headers = {
+    ...security,
+    "Content-Type": "application/json",
+    "Cache-Control": "private,no-cache",
+    ETag: snapshot.tag,
+  };
+  const unchanged = req.headers.get("If-None-Match") === snapshot.tag;
+  return new Response(unchanged ? null : snapshot.body, {
+    status: unchanged ? 304 : 200,
+    headers,
+  });
+}
+const saturated = new Map();
+
 async function init(db) {
   const { n } = await db.prepare("SELECT count(*) AS n FROM products").first();
   if (n === seed.length) return;
@@ -94,16 +152,18 @@ async function input(req) {
 }
 function delivery(env) {
   return !!(
-    env.MAIL_RELAY_TOKEN && /^https:\/\//.test(env.MAIL_RELAY_URL || "")
+    !spendLock &&
+    env.MAIL_RELAY_TOKEN &&
+    /^https:\/\//.test(env.MAIL_RELAY_URL || "")
   );
 }
 const record = async (db, event) =>
   db
     .prepare(
-      "INSERT INTO totals(day,event,count) VALUES (?,?,1) ON CONFLICT(day,event) DO UPDATE SET count=count+1",
+      "INSERT INTO totals(day,event,count) VALUES (?,?,1) ON CONFLICT(day,event) DO UPDATE SET count=count+1 WHERE count<1500 RETURNING count",
     )
     .bind(today(), event)
-    .run();
+    .first();
 async function handle(req, env) {
   const url = new URL(req.url),
     path = url.pathname,
@@ -127,6 +187,9 @@ async function handle(req, env) {
         ? "public,max-age=86400"
         : "no-cache",
     };
+    headers.ETag = tags[file];
+    if (req.headers.get("If-None-Match") === tags[file])
+      return new Response(null, { status: 304, headers });
     if (file === "/index.html")
       headers["Content-Security-Policy"] =
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
@@ -139,16 +202,7 @@ async function handle(req, env) {
   }
   if (!db) return fail(503);
   if (path === "/api/menu" && req.method === "GET") {
-    await (ready ??= init(db).catch((e) => {
-      ready = null;
-      throw e;
-    }));
-    const { results } = await db
-      .prepare(
-        "SELECT id,name,category,status,price,updated FROM products ORDER BY rowid",
-      )
-      .all();
-    return json({ products: results, delivery: delivery(env) });
+    return menuResponse(req, db, env);
   }
   const admin = path.startsWith("/api/manage/");
   if (admin && !(await authorized(req, env))) return fail(403);
@@ -164,10 +218,20 @@ async function handle(req, env) {
   if (!admin && req.headers.get("origin") !== url.origin) return fail(403);
   if (!["/api/events", "/api/enquiries", "/api/manage/product"].includes(path))
     return fail(404);
-  if (!(await allowed(req, db, path, path === "/api/enquiries" ? 3 : 60)))
-    return fail(429);
+  if (path === "/api/enquiries" && !delivery(env)) return fail(503);
   const v = await input(req);
   if (!v || typeof v !== "object" || Array.isArray(v)) return fail(400);
+  if (path === "/api/events") {
+    if (
+      !events.includes(v.event) ||
+      v.event === "enquiry" ||
+      Object.keys(v).length !== 1
+    )
+      return fail(400);
+    if (saturated.get(v.event) === today()) return fail(429);
+  }
+  if (!(await allowed(req, db, path, path === "/api/enquiries" ? 3 : 60)))
+    return fail(429);
   if (admin) {
     if (
       !seed.some(([id]) => id === v.id) ||
@@ -183,19 +247,19 @@ async function handle(req, env) {
       throw e;
     }));
     await db
-      .prepare("UPDATE products SET status=?,price=?,updated=? WHERE id=?")
+      .prepare(
+        "UPDATE products SET status=?,price=?,updated=max(?,(SELECT MAX(updated)+1 FROM products)) WHERE id=?",
+      )
       .bind(v.status, v.price, Date.now(), v.id)
       .run();
+    generation++;
+    snapshot = pending = null;
     return json({ ok: true });
   }
   if (path === "/api/events") {
-    if (
-      !events.includes(v.event) ||
-      v.event === "enquiry" ||
-      Object.keys(v).length !== 1
-    )
-      return fail(400);
-    await record(db, v.event);
+    const result = await record(db, v.event);
+    if (!result || result.count >= 1500) saturated.set(v.event, today());
+    if (!result) return fail(429);
     return json({ ok: true });
   }
   const valid = (s, n) =>

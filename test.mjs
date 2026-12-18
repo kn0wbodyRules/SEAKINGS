@@ -9,10 +9,12 @@ for (const f of readdirSync("drizzle")
   .sort())
   sqlite.exec(readFileSync("drizzle/" + f, "utf8"));
 const token = crypto.randomUUID();
+let menuReads = 0;
 const env = {
   MANAGEMENT_TOKEN: token,
   DB: {
     prepare(sql) {
+      if (sql.includes("FROM products ORDER BY")) menuReads++;
       const stmt = sqlite.prepare(sql);
       let params = [];
       return {
@@ -76,10 +78,10 @@ test("aggregate only, same origin, request limit", async () => {
     (await (await call("manage/totals", null, auth)).json())[0].count,
     1,
   );
-  for (let i = 0; i < 58; i++) await call("events", { event: "maps" });
+  for (let i = 0; i < 59; i++) await call("events", { event: "maps" });
   assert.equal((await call("events", { event: "maps" })).status, 429);
 });
-test("delivery disabled, consent, validation and mock relay", async () => {
+test("spending lock disables outbound relay even with credentials", async () => {
   const enquiry = {
     occasion: "Birthday",
     date: "2099-11-01",
@@ -91,7 +93,7 @@ test("delivery disabled, consent, validation and mock relay", async () => {
   assert.equal((await call("enquiries", enquiry)).status, 503);
   assert.equal(
     (await call("enquiries", { ...enquiry, consent: false })).status,
-    400,
+    503,
   );
   const original = global.fetch;
   try {
@@ -101,8 +103,8 @@ test("delivery disabled, consent, validation and mock relay", async () => {
     };
     env.MAIL_RELAY_URL = "https://example.test";
     env.MAIL_RELAY_TOKEN = "test";
-    assert.equal((await call("enquiries", enquiry)).status, 202);
-    assert.equal((await call("enquiries", enquiry)).status, 429);
+    assert.equal((await call("enquiries", enquiry)).status, 503);
+    assert.equal((await call("enquiries", enquiry)).status, 503);
   } finally {
     global.fetch = original;
   }
@@ -116,5 +118,65 @@ test("web files only", async () => {
   assert.equal(
     (await worker.fetch(new Request(origin + "/worker/api.js"), env)).status,
     404,
+  );
+});
+
+test("cold burst coalesces, cache revalidates, stock change invalidates and TTL expires", async () => {
+  const old = Date.now,
+    start = old();
+  try {
+    Date.now = () => start + 50000;
+    sqlite.exec("UPDATE products SET updated=updated+1000 WHERE id='0-0'");
+    const before = menuReads;
+    const responses = await Promise.all(
+      Array.from({ length: 100 }, () => call("menu")),
+    );
+    assert.equal(menuReads - before, 1);
+    const tag = responses[0].headers.get("etag");
+    const bytes = (await responses[0].arrayBuffer()).byteLength;
+    const headers = { "If-None-Match": tag };
+    const times = [];
+    for (let i = 0; i < 1000; i++) {
+      const t = performance.now();
+      const response = await call("menu", null, headers);
+      assert.equal(response.status, 304);
+      assert.equal(response.body, null);
+      times.push(performance.now() - t);
+    }
+    assert.equal(menuReads - before, 1);
+    console.log({
+      bytes,
+      reads: menuReads - before,
+      checks: times.length,
+      p95ms: times.sort((a, b) => a - b)[949],
+    });
+    await call(
+      "manage/product",
+      { id: "0-0", price: null, status: "unknown" },
+      auth,
+    );
+    assert.equal((await call("menu", null, headers)).status, 200);
+    Date.now = () => start + 100000;
+    await call("menu");
+    assert.equal(menuReads - before, 2);
+    sqlite.exec("UPDATE products SET updated=updated+1000 WHERE id='0-0'");
+    Date.now = () => start + 150000;
+    await call("menu");
+    assert.equal(menuReads - before, 3);
+  } finally {
+    Date.now = old;
+  }
+});
+test("daily cap and cleanup query plan", async () => {
+  const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  sqlite.prepare("INSERT INTO totals VALUES (?,?,?)").run(day, "menu", 1499);
+  const headers = { "cf-connecting-ip": "192.0.2.1" };
+  assert.equal((await call("events", { event: "menu" }, headers)).status, 200);
+  assert.equal((await call("events", { event: "menu" }, headers)).status, 429);
+  assert.match(
+    sqlite
+      .prepare("EXPLAIN QUERY PLAN DELETE FROM limits WHERE expires<=?")
+      .get(1).detail,
+    /limits_expiry/,
   );
 });

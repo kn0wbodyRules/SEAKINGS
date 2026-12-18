@@ -65,14 +65,22 @@ async function deliver(form, btn) {
     btn.disabled = false;
   }
 }
+let tag,
+  busy = false,
+  lastCheck = 0;
 async function refreshCatalogue() {
-  if (document.hidden) return;
+  if (document.hidden || busy || Date.now() - lastCheck < 15000) return;
+  busy = true;
+  lastCheck = Date.now();
   const old = menu.map(stockLabel).join("|");
   try {
     const res = await fetch("/api/menu", {
       cache: "no-store",
+      headers: tag ? { "If-None-Match": tag } : {},
       signal: AbortSignal.timeout(8000),
     });
+    if (res.status === 304 && tag) return;
+    if (!res.ok) throw Error();
     const data = await res.json();
     const rows = new Map(data.products.map((p) => [p.id, p]));
     if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
@@ -81,13 +89,17 @@ async function refreshCatalogue() {
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }
+    tag = res.headers.get("etag");
     directMail = data.delivery === true;
     enableMail();
   } catch {
+    tag = null;
     for (const m of menu) {
       m.status = "unknown";
       m.price = null;
     }
+  } finally {
+    busy = false;
   }
   if (old !== menu.map(stockLabel).join("|")) {
     document

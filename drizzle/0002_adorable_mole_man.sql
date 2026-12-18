@@ -1,0 +1,1 @@
+CREATE INDEX `products_revision` ON `products` (`updated`);
