@@ -1,0 +1,108 @@
+const sendJSON = (url, data) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    keepalive: true,
+  });
+function countAction(event) {
+  if (navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl)
+    sendJSON("/api/events", { event }).catch(() => {});
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a,button");
+  if (!a) return;
+  if (a.matches(".order")) countAction("zomato");
+  else if (a.href?.startsWith("tel:")) countAction("call");
+  else if (a.href?.startsWith("https://www.google.com/maps"))
+    countAction("maps");
+  else if (a.id === "ask") countAction("guide");
+});
+function stockLabel(m) {
+  return [
+    m.status === "sold_out"
+      ? "Sold out in shop"
+      : m.status === "available"
+        ? "Available in shop"
+        : "",
+    m.price ? "In shop ₹" + m.price : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+let directMail = false;
+function enableMail() {
+  const form = document.getElementById("party");
+  if (!form || !directMail || form.elements.reply) return;
+  const opt = document.createElement("div");
+  opt.style.gridColumn = "1/-1";
+  opt.innerHTML =
+    '<details><summary>Send directly to the shop</summary><p>Use an adult’s contact email with their permission. These details will be shared with the shop and email provider.</p><label>Reply email<input type="email" name="reply" maxlength="254"></label><label><input type="checkbox" style="width:auto" name="consent"> I agree to share these details for this enquiry.</label><button class="btn dark" value="send">Send enquiry</button></details>';
+  form.append(opt);
+}
+async function deliver(form, btn) {
+  const status = document.getElementById("summary");
+  if (!form.elements.consent.checked || !form.elements.reply.value) {
+    status.textContent = "Enter a reply email and agree to share your details.";
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = "Sending…";
+  try {
+    const data = Object.fromEntries(new FormData(form));
+    data.guests = Number(data.guests);
+    data.consent = true;
+    const response = await sendJSON("/api/enquiries", data);
+    if (response.status !== 202 || !(await response.json()).accepted)
+      throw Error();
+    status.textContent =
+      "Enquiry accepted for delivery. Please wait for confirmation from the shop.";
+    form.reset();
+  } catch {
+    status.textContent =
+      "Delivery could not be confirmed. Please call the shop or use your email app.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function refreshCatalogue() {
+  if (document.hidden) return;
+  const old = menu.map(stockLabel).join("|");
+  try {
+    const res = await fetch("/api/menu", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await res.json();
+    const rows = new Map(data.products.map((p) => [p.id, p]));
+    if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
+    for (const m of menu) {
+      const row = rows.get(m.id);
+      m.status = row.status;
+      m.price = Number.isInteger(row.price) ? row.price : null;
+    }
+    directMail = data.delivery === true;
+    enableMail();
+  } catch {
+    for (const m of menu) {
+      m.status = "unknown";
+      m.price = null;
+    }
+  }
+  if (old !== menu.map(stockLabel).join("|")) {
+    document
+      .querySelectorAll("[data-stock]")
+      .forEach(
+        (el) =>
+          (el.textContent = stockLabel(
+            menu.find((m) => m.id === el.dataset.stock),
+          )),
+      );
+    if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
+  }
+}
+addEventListener("DOMContentLoaded", () => {
+  refreshCatalogue();
+  setInterval(refreshCatalogue, 60000);
+});
+document.addEventListener("visibilitychange", refreshCatalogue);

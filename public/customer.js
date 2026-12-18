@@ -28,7 +28,7 @@ function detailsPage(m) {
     .slice(0, 3);
   return split(
     productImage(m.id, name, true),
-    link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1>`,
+    link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
   <div class="actions">${order}${pickButton(m)}</div>
   <p class="small">Illustrative image · Check today’s prices and availability on Zomato.</p>

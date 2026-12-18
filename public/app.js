@@ -116,7 +116,7 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div class="morphSlot" data-product="${m.id}"></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot" data-product="${m.id}"></div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "The menu guide and enquiry form run in this browser. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "The menu guide runs in your browser. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -195,6 +195,7 @@ function render() {
     motion();
     setupDrag();
   } else if (route === "menu") {
+    countAction("menu");
     menuPage(cat);
   } else if (route === "finder") main.innerHTML = finderShell;
   else if (route === "item" && selected) {
@@ -203,6 +204,7 @@ function render() {
   drawFinder();
   if ($("#loadMap")) $("#loadMap").onclick = showMap;
   if ($("#party")) {
+    enableMail();
     const local = new Date();
     local.setMinutes(local.getMinutes() - local.getTimezoneOffset());
     $("#party input[type=date]").min = local.toISOString().slice(0, 10);
@@ -210,6 +212,7 @@ function render() {
   if ($("#party"))
     $("#party").onsubmit = async (e) => {
       e.preventDefault();
+      if (e.submitter?.value === "send") return deliver(e.target, e.submitter);
       const f = new FormData(e.target);
       const date = new Date(f.get("date") + "T12:00:00").toLocaleDateString(
         "en-IN",
@@ -247,6 +250,7 @@ function render() {
       }
       status.textContent =
         "If your email app didn’t open, use Copy enquiry and email tryseakings@gmail.com.";
+      countAction("draft");
       location.href =
         "mailto:tryseakings@gmail.com?subject=" +
         encodeURIComponent("Celebration enquiry · " + date) +

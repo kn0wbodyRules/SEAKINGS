@@ -1,0 +1,250 @@
+const security = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(),microphone=(),geolocation=()",
+  "Cache-Control": "no-store",
+};
+const json = (value, status = 200) =>
+  Response.json(value, { status, headers: security });
+const fail = (status) => json({ error: status }, status);
+const events = [
+  "menu",
+  "finder",
+  "zomato",
+  "maps",
+  "call",
+  "draft",
+  "enquiry",
+  "guide",
+];
+const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+let ready;
+async function init(db) {
+  const { n } = await db.prepare("SELECT count(*) AS n FROM products").first();
+  if (n === seed.length) return;
+  for (let i = 0; i < seed.length; i += 25) {
+    const rows = seed.slice(i, i + 25);
+    await db
+      .prepare(
+        "INSERT OR IGNORE INTO products(id,name,category) VALUES " +
+          rows.map(() => "(?,?,?)").join(","),
+      )
+      .bind(...rows.flat())
+      .run();
+  }
+}
+async function allowed(req, db, kind, max) {
+  const now = Math.floor(Date.now() / 60000);
+  const key =
+    kind +
+    ":" +
+    (await digest(
+      (req.headers.get("cf-connecting-ip") || "shared") + ":" + now,
+    ));
+  const hit = await db
+    .prepare(
+      "INSERT INTO limits(key,expires,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits",
+    )
+    .bind(key, now + 1, max)
+    .first();
+  if (hit?.hits === 1)
+    await db.prepare("DELETE FROM limits WHERE expires<=?").bind(now).run();
+  return !!hit;
+}
+async function digest(s) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(s),
+  );
+  return Array.from(new Uint8Array(hash), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+}
+async function authorized(req, env) {
+  if (!env.MANAGEMENT_TOKEN || env.MANAGEMENT_TOKEN.length < 32) return false;
+  const a = await digest(req.headers.get("Authorization") || ""),
+    b = await digest("Bearer " + env.MANAGEMENT_TOKEN);
+  let diff = 0;
+  for (let i = 0; i < 64; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function input(req) {
+  if (
+    req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
+    !req.body ||
+    Number(req.headers.get("content-length")) > 2048
+  )
+    return null;
+  const reader = req.body.getReader(),
+    bytes = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value.length + bytes.length > 2048) {
+      reader.cancel();
+      return null;
+    }
+    bytes.push(...value);
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(bytes)));
+  } catch {
+    return null;
+  }
+}
+function delivery(env) {
+  return !!(
+    env.MAIL_RELAY_TOKEN && /^https:\/\//.test(env.MAIL_RELAY_URL || "")
+  );
+}
+const record = async (db, event) =>
+  db
+    .prepare(
+      "INSERT INTO totals(day,event,count) VALUES (?,?,1) ON CONFLICT(day,event) DO UPDATE SET count=count+1",
+    )
+    .bind(today(), event)
+    .run();
+async function handle(req, env) {
+  const url = new URL(req.url),
+    path = url.pathname,
+    db = env.DB;
+  if (!path.startsWith("/api/")) {
+    const file = path === "/" ? "/index.html" : path;
+    if (!Object.hasOwn(files, file) || !["GET", "HEAD"].includes(req.method))
+      return fail(404);
+    const type = {
+      html: "text/html; charset=utf-8",
+      js: "text/javascript",
+      css: "text/css",
+      webp: "image/webp",
+      png: "image/png",
+      woff2: "font/woff2",
+    }[file.split(".").pop()];
+    const headers = {
+      ...security,
+      "Content-Type": type,
+      "Cache-Control": file.startsWith("/assets/")
+        ? "public,max-age=86400"
+        : "no-cache",
+    };
+    if (file === "/index.html")
+      headers["Content-Security-Policy"] =
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+    return new Response(
+      req.method === "HEAD"
+        ? null
+        : Uint8Array.from(atob(files[file]), (c) => c.charCodeAt(0)),
+      { headers },
+    );
+  }
+  if (!db) return fail(503);
+  if (path === "/api/menu" && req.method === "GET") {
+    await (ready ??= init(db).catch((e) => {
+      ready = null;
+      throw e;
+    }));
+    const { results } = await db
+      .prepare(
+        "SELECT id,name,category,status,price,updated FROM products ORDER BY rowid",
+      )
+      .all();
+    return json({ products: results, delivery: delivery(env) });
+  }
+  const admin = path.startsWith("/api/manage/");
+  if (admin && !(await authorized(req, env))) return fail(403);
+  if (path === "/api/manage/totals" && req.method === "GET")
+    return json(
+      (
+        await db
+          .prepare("SELECT * FROM totals ORDER BY day DESC LIMIT 248")
+          .all()
+      ).results,
+    );
+  if (req.method !== "POST") return fail(405);
+  if (!admin && req.headers.get("origin") !== url.origin) return fail(403);
+  if (!["/api/events", "/api/enquiries", "/api/manage/product"].includes(path))
+    return fail(404);
+  if (!(await allowed(req, db, path, path === "/api/enquiries" ? 3 : 60)))
+    return fail(429);
+  const v = await input(req);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return fail(400);
+  if (admin) {
+    if (
+      !seed.some(([id]) => id === v.id) ||
+      !["unknown", "available", "sold_out"].includes(v.status) ||
+      !(
+        v.price === null ||
+        (Number.isInteger(v.price) && v.price > 0 && v.price <= 100000)
+      )
+    )
+      return fail(400);
+    await (ready ??= init(db).catch((e) => {
+      ready = null;
+      throw e;
+    }));
+    await db
+      .prepare("UPDATE products SET status=?,price=?,updated=? WHERE id=?")
+      .bind(v.status, v.price, Date.now(), v.id)
+      .run();
+    return json({ ok: true });
+  }
+  if (path === "/api/events") {
+    if (
+      !events.includes(v.event) ||
+      v.event === "enquiry" ||
+      Object.keys(v).length !== 1
+    )
+      return fail(400);
+    await record(db, v.event);
+    return json({ ok: true });
+  }
+  const valid = (s, n) =>
+    typeof s === "string" &&
+    s.trim().length > 0 &&
+    s.length <= n &&
+    !/[\x00-\x1f\x7f]/.test(s);
+  if (
+    !valid(v.occasion, 60) ||
+    !valid(v.date, 10) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
+    !Number.isFinite(Date.parse(v.date)) ||
+    new Date(v.date).toISOString().slice(0, 10) !== v.date ||
+    v.date < today() ||
+    !Number.isInteger(v.guests) ||
+    v.guests < 1 ||
+    v.guests > 10000 ||
+    (v.flavour !== "" && !valid(v.flavour, 100)) ||
+    !valid(v.reply, 254) ||
+    !/^\S+@[^@\s]+\.[^@\s]+$/.test(v.reply) ||
+    v.consent !== true
+  )
+    return fail(400);
+  if (!delivery(env)) return fail(503);
+  const response = await fetch(env.MAIL_RELAY_URL, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+    headers: {
+      Authorization: "Bearer " + env.MAIL_RELAY_TOKEN,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      to: "tryseakings@gmail.com",
+      replyTo: v.reply,
+      subject: "Seakings celebration enquiry",
+      text: [v.occasion, v.date, v.guests + " guests", v.flavour].join("\n"),
+    }),
+  });
+  if (!response.ok) return fail(502);
+  await record(db, "enquiry").catch(() => {});
+  return json({ accepted: true }, 202);
+}
+export default {
+  async fetch(req, env) {
+    try {
+      return await handle(req, env);
+    } catch {
+      return fail(503);
+    }
+  },
+};

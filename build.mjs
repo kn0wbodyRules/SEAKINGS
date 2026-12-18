@@ -1,0 +1,31 @@
+import fs from "node:fs";
+import vm from "node:vm";
+const files = {};
+for (const file of fs.readdirSync("public", { recursive: true })) {
+  const path = "public/" + file;
+  if (fs.statSync(path).isFile())
+    files["/" + file.replaceAll("\\", "/")] = fs
+      .readFileSync(path)
+      .toString("base64");
+}
+const products = vm.runInNewContext(
+  fs.readFileSync("public/menu.js", "utf8") +
+    ";menu.map(m=>[m.id,m.name,m.c.name])",
+);
+if (
+  products.length !== 109 ||
+  products.some(([id]) => !files["/assets/products/" + id + ".webp"])
+)
+  throw Error("Incomplete menu");
+fs.mkdirSync("dist/server", { recursive: true });
+fs.mkdirSync("dist/.openai", { recursive: true });
+fs.copyFileSync(".openai/hosting.json", "dist/.openai/hosting.json");
+fs.writeFileSync(
+  "dist/server/index.js",
+  "const files=" +
+    JSON.stringify(files) +
+    ",seed=" +
+    JSON.stringify(products) +
+    ";\n" +
+    fs.readFileSync("worker/api.js", "utf8"),
+);
