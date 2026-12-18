@@ -20,7 +20,7 @@ const intents = {
   hours:
     /\bopen(?:ing)?\b|clos(?:e|ing)|hours|திற|மூட|பூட்ட|shutters|start serving|morning.*start|காலை.*ஆரம்ப|night.*kadai iruk|moodu|thora[nk]/,
   directions:
-    /where (?:exactly )?is (?:your|the) (?:\w+ )?(?:outlet|shop|store|branch)|(?:branch|shop|kadai).*enga\b|கடை.*எங்க|directions?|location|maps? link|மேப்ஸ்|which turn|where.*turn|திரும்ப|right ah left|dhooram|maps? pin|address|landmark|which way|how far|how do i get (?:there|to)|nearest landmark|முகவரி|இருப்பிடம்|வழி|அடையாளம்|தூரம்|பக்கமா|vazhi|thooram|pakkama/,
+    /where (?:exactly )?is (?:your|the) (?:\w+ )?(?:outlet|shop|store|branch)|(?:branch|shop|kadai).*enga\b|கடை.*எங்க|directions?|location|maps? link|மேப்ஸ்|which turn|where.*turn|(?:பக்கம்|எங்க|இடது|வலது|எப்படி).{0,18}திரும்ப|right ah left|dhooram|maps? pin|address|landmark|which way|how far|how do i get (?:there|to)|nearest landmark|முகவரி|இருப்பிடம்|வழி|அடையாளம்|தூரம்|பக்கமா|vazhi|thooram|pakkama/,
   order:
     /sent home|veetukku anup|veetuku anup|வீட்டுக்கு வர|zomato|சொமேட்டோ|delivery|டெலிவரி|online|payment|ஆன்லை/,
   price:
