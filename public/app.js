@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "The menu guide runs in your browser and remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "Ask Seakings sends unresolved questions to Cloudflare Workers AI. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -314,13 +314,18 @@ $("#ask").onclick = () => {
   $("#query input").focus();
 };
 const guideIntro =
-  "<p>Search by flavour or ask about orders and directions.</p><div class=actions>" +
+  "<p>Hi! What are you craving? Try a flavour or tell me what you’re in the mood for.</p><div class=actions>" +
   link("finder", "Find my flavour", "under") +
   link("visit", "Find us", "under") +
   link("party", "Celebrations", "under") +
   "</div>";
 $("#messages").innerHTML = guideIntro;
 $("#clearGuide").onclick = () => {
+  chatRequest?.abort();
+  chatRequest = null;
+  $("#query button").disabled = false;
+  recentGuideItems = [];
+  chatLanguage = "en";
   clearGuideMemory();
   $("#messages").innerHTML = guideIntro;
   const status = document.createElement("p");
@@ -329,26 +334,31 @@ $("#clearGuide").onclick = () => {
   $("#query input").focus();
 };
 
-function guideMenuReply(query) {
+function guideMenuReply(query, allowCloud = true) {
   const { kind, items, reused, personalised } = recommendWithGuideMemory(query, menu);
-  const context = personalised ? "<p>Based on your earlier menu requests.</p>" : reused ? "<p>Using the flavours or dessert type from your earlier request.</p>" : "";
   if (kind === "match") {
-    const stockNote = items.some((item) => item.status !== "available")
-      ? "<p>Check current availability on Zomato or with the shop.</p>"
-      : "";
-    return context + items.map(itemRow).join("") + stockNote + order;
+    const intro = personalised
+      ? chatLine("Based on your earlier picks, I’d try these.", "முன்பு கேட்ட சுவைகளில் சில தேர்வுகள்.", "Neenga ketta flavours la idha try pannunga.")
+      : reused ? chatLine("Keeping your earlier choice in mind, I found these.", "நீங்கள் முன்பு சொன்னதை வைத்து இவை பொருந்தும்.", "Neenga munnadi ketta maari idhu match aagum.")
+      : chatLine("I found " + items[0].name + " for you.", items[0].name + " முயற்சி பண்ணலாமா?", items[0].name + " try pannalama?");
+    return showGuideItems(items, intro);
   }
-  if (kind === "soldOut") return context + "The matching items are marked sold out.";
+  if (kind !== "unknown") recentGuideItems = [];
+  if (kind === "soldOut") return "The matching items are marked sold out.";
   if (kind === "noMatch") {
-    return context + "I couldn’t find a menu item with that combination. " +
+    return chatLine("I couldn’t find a menu item with that combination. ", "அந்தக் கலவை மெனுவில் கிடைக்கவில்லை. ", "Indha combination menu la illa. ") +
       link("menu", "Browse the menu", "under");
   }
   if (kind === "clarify") {
     return "Tell me which flavours you want together and whether you prefer a falooda, shake, sundae or scoop.";
   }
-  return "Try “chocolate”, “mango” or “falooda”. " + link("menu", "Browse the menu", "under");
+  return allowCloud ? null : chatChoices();
 }
-$("#query").onsubmit = (e) => {
+$("#query").onsubmit = async (e) => {
+  if (chatRequest) {
+    e.preventDefault();
+    return;
+  }
   e.preventDefault();
   const input = $("#query input"),
     q = input.value.trim().toLowerCase();
@@ -360,8 +370,8 @@ $("#query").onsubmit = (e) => {
   messages.append(p);
   input.value = "";
 
-  const reply =
-    /allerg|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
+  let reply =
+    /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
       ? "Please confirm ingredients with the shop." + call
       : /party|birthday|bulk/.test(q)
         ? link("party", "Plan a celebration")
@@ -371,7 +381,22 @@ $("#query").onsubmit = (e) => {
             ? maps
             : /\b(?:hours?|open|closing)\b/.test(q)
               ? "Please call for today’s hours." + call
-              : guideMenuReply(q);
+              : chatFollowUp(q) ?? guideMenuReply(q);
+  if (reply === null) {
+    const controller = new AbortController();
+    chatRequest = controller;
+    $("#query button").disabled = true;
+    const pending = document.createElement("div");
+    pending.className = "reply";
+    pending.textContent = "Thinking…";
+    messages.append(pending);
+    messages.scrollTop = messages.scrollHeight;
+    reply = await cloudGuideReply(q, controller.signal);
+    if (controller.signal.aborted) return;
+    pending.remove();
+    chatRequest = null;
+    $("#query button").disabled = false;
+  }
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
   messages.scrollTop = messages.scrollHeight;
 };

@@ -2,6 +2,7 @@
   "$schema":"node_modules/wrangler/config-schema.json",
   "name":"seakings",
   "main":"dist/cloudflare.mjs",
+  "ai":{"binding":"AI"},
   "compatibility_date":"2026-01-15",
   "assets":{"directory":"./public"},
   "d1_databases":[{"binding":"DB","database_name":"seakings","database_id":"a4501e61-a21f-445b-ab09-520e24b06640","migrations_dir":"drizzle"}]

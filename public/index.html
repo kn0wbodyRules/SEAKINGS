@@ -36,7 +36,8 @@
     <script defer src="morph.js?v=fit"></script>
     <script defer src="guide-menu.js?v=preferences"></script>
     <script defer src="guide-memory.js?v=multilingual"></script>
-    <script defer src="app.js?v=guide-history"></script>
+    <script defer src="guide-chat.js"></script>
+    <script defer src="app.js?v=chat"></script>
   </head>
   <body>
     <header>
@@ -80,7 +81,7 @@
         <h3>Ask Seakings</h3>
         <button aria-label="Close" id="closeGuide">×</button>
       </div>
-      <p class="guide-memory-note">This browser remembers your menu preferences for 30 days.</p>
+      <p class="guide-memory-note">Preferences stay in this browser for 30 days. Cloudflare AI helps with questions the guide can’t answer. Leave out personal details.</p>
       <button type="button" class="under" id="clearGuide">Clear chat and memory</button>
       <div id="messages" aria-live="polite"></div>
       <form id="query">
@@ -104,5 +105,3 @@
     <div id="wipe"></div>
   </body>
 </html>
-
-

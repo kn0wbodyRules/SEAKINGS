@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import fs from "node:fs";
 import vm from "node:vm";
+const workerSource = ["worker/chat.js", "worker/api.js"].map(file => fs.readFileSync(file, "utf8")).join("\n");
 const files = {};
 for (const file of fs.readdirSync("public", { recursive: true })) {
   const path = "public/" + file;
@@ -29,11 +30,11 @@ fs.writeFileSync(
     ",seed=" +
     JSON.stringify(products) +
     ";\n" +
-    fs.readFileSync("worker/api.js", "utf8"),
+    workerSource,
 );
 
 // On standalone Cloudflare, static assets are delivered separately from API requests.
 if(process.argv.includes("--cloudflare")){
  fs.writeFileSync("dist/cloudflare.mjs",
- "const seed="+JSON.stringify(products)+",files={},tags={};\n"+fs.readFileSync("worker/api.js","utf8"))
+ "const seed="+JSON.stringify(products)+",files={},tags={};\n"+workerSource)
 }

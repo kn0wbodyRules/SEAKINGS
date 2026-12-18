@@ -182,3 +182,21 @@ test("daily cap and cleanup query plan", async () => {
     /limits_expiry/,
   );
 });
+
+test("chat rejects personal details and untrusted output, limits requests before inference", async () => {
+  let calls=0;
+  const message="Something refreshing for this heat";
+  env.AI={run:async()=>({response: ++calls===1 ? "en|fruity|none" : "en|menu|<script>"})};
+  try {
+    assert.equal((await call("chat",{message:"phone 9876543210"})).status,400);
+    assert.equal((await call("chat",{message},{origin:"https://test.invalid"})).status,403);
+    assert.equal((await (await call("chat",{message:"milk allergy"})).json()).action,"safety");
+    assert.equal(calls,0);
+    assert.deepEqual(await (await call("chat",{message})).json(),{language:"en",action:"fruity",terms:[]});
+    for(let i=0;i<4;i++)assert.equal((await call("chat",{message})).status,502);
+    assert.equal((await call("chat",{message})).status,429);
+    sqlite.exec("UPDATE totals SET count=200 WHERE event='chat'");
+    assert.equal((await call("chat",{message},{"cf-connecting-ip":"192.0.2.10"})).status,429);
+    assert.equal(calls,5);
+  } finally {delete env.AI;}
+});

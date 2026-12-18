@@ -199,6 +199,7 @@ test("the existing chat form renders the no-match reply and links real matches",
     const link = (path, name) => '<a href="#' + path + '">' + name + '</a>';
     const itemRow = (item) => link("item/" + item.id, item.name);
     const order = "Order on Zomato";
+    ${fs.readFileSync(new URL("./public/guide-chat.js", import.meta.url), "utf8")}
     ${formHandler}
     form.onsubmit({ preventDefault() {} });
     return messages.html;
@@ -206,7 +207,7 @@ test("the existing chat form renders the no-match reply and links real matches",
     context,
   );
   const missing = send(comboScenarios[12][3]);
-  assert.match(missing, /couldn.t find a menu item/i);
+  assert.match(missing, /indha combination menu la illa/i);
   assert.doesNotMatch(missing, /#item\//);
   const match = send(comboScenarios[4][3]);
   assert.match(match, /#item\/1-5">Cloud 9/);
