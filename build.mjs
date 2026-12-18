@@ -31,3 +31,9 @@ fs.writeFileSync(
     ";\n" +
     fs.readFileSync("worker/api.js", "utf8"),
 );
+
+// On standalone Cloudflare, static assets are delivered separately from API requests.
+if(process.argv.includes("--cloudflare")){
+ fs.writeFileSync("dist/cloudflare.mjs",
+ "const seed="+JSON.stringify(products)+",files={},tags={};\n"+fs.readFileSync("worker/api.js","utf8"))
+}

@@ -15,3 +15,38 @@ Email drafts and copy work without credentials. For direct sending configure MAI
 worker/api.js spendLock disables outbound mail even with relay credentials. There is no AI endpoint. App counters stop at 1500 per event type per India day. These are application controls only, not host account billing policies. To restore relay functionality requires deliberate code change and a redeploy in addition to verified credentials.
 Warm Workers share public catalogue snapshots for 45 seconds, then check indexed maximum updated before refreshing. Product writes must use the management API to advance the revision. Clients check every minute when visible and send ETags. Changes can take about 105 seconds across instances. No public caching of management responses.
 Hosted clients use the version field and ?v= for revalidation where the proxy strips ETags.
+
+## Standalone Cloudflare deployment (independent of ChatGPT Sites)
+
+Use a Cloudflare Workers Free account, Node 26 and the included Wrangler CLI. The public directory is served by Workers Static Assets. The Worker handles API routes. No AI key, email token, custom domain or paid plan is required.
+
+From a fresh clone in PowerShell run:
+
+```powershell
+npm ci
+node build.mjs --cloudflare
+node --test test.mjs
+npx wrangler deploy --dry-run -c wrangler.example.json
+npx wrangler d1 migrations apply DB --local -c wrangler.example.json
+npx wrangler dev -c wrangler.example.json
+```
+
+Stop the local preview before deploying. For first deployment:
+
+```powershell
+npx wrangler login
+npx wrangler d1 create seakings
+Copy-Item wrangler.example.json wrangler.local.json
+```
+
+Replace the all-zero database_id in wrangler.local.json with the new D1 ID. Keep that local file out of Git. Check that the selected account and database are correct.
+
+```powershell
+node build.mjs --cloudflare
+npx wrangler d1 migrations apply DB --remote -c wrangler.local.json
+npx wrangler deploy -c wrangler.local.json
+```
+
+Check /api/menu at the returned workers.dev URL for 109 products. The first request seeds the catalogue with unknown stock and null prices. Existing live database contents, analytics and runtime secrets are separate from this repository. Migrate any required live records separately before switching traffic. Rebuild and deploy again after source changes. No GitHub auto-deploy is configured.
+
+The public folder alone is a static preview. It cannot run the database, events or management endpoints.

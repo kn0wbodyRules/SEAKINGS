@@ -1,0 +1,8 @@
+{
+  "$schema":"node_modules/wrangler/config-schema.json",
+  "name":"seakings",
+  "main":"dist/cloudflare.mjs",
+  "compatibility_date":"2026-01-15",
+  "assets":{"directory":"./public"},
+  "d1_databases":[{"binding":"DB","database_name":"seakings","database_id":"00000000-0000-0000-0000-000000000000","migrations_dir":"drizzle"}]
+}
