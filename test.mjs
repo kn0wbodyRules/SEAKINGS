@@ -184,18 +184,24 @@ test("daily cap and cleanup query plan", async () => {
 });
 
 test("chat rejects personal details and untrusted output, limits requests before inference", async () => {
+  await call("manage/product",{id:"0-0",status:"sold_out",price:null},auth);
   let calls=0;
   const message="Something refreshing for this heat";
-  env.AI={run:async()=>({response: ++calls===1 ? "en|fruity|none" : "en|menu|<script>"})};
+  env.AI={run:async(model,options)=>{
+    calls++;
+    assert.ok(options.messages[0].content.includes("Mango Falooda"));
+    assert.ok(!options.messages[0].content.includes("0-0 Strawberry Falooda"));
+    return {response:["Try [0-9] for something fruity.","<script>","Try [0-0]","Try [99-99]","₹500"][calls-1]};
+  }};
   try {
     assert.equal((await call("chat",{message:"phone 9876543210"})).status,400);
     assert.equal((await call("chat",{message},{origin:"https://test.invalid"})).status,403);
     assert.equal((await (await call("chat",{message:"milk allergy"})).json()).action,"safety");
     assert.equal(calls,0);
-    assert.deepEqual(await (await call("chat",{message})).json(),{language:"en",action:"fruity",terms:[]});
+    assert.deepEqual(await (await call("chat",{message})).json(),{text:"Try [0-9] for something fruity.",ids:["0-9"]});
     for(let i=0;i<4;i++)assert.equal((await call("chat",{message})).status,502);
     assert.equal((await call("chat",{message})).status,429);
-    sqlite.exec("UPDATE totals SET count=200 WHERE event='chat'");
+    sqlite.exec("UPDATE totals SET count=80 WHERE event='chat'");
     assert.equal((await call("chat",{message},{"cf-connecting-ip":"192.0.2.10"})).status,429);
     assert.equal(calls,5);
   } finally {delete env.AI;}

@@ -180,7 +180,7 @@ test("a menu title alone cannot establish a multi-flavour recipe", () => {
   assert.deepEqual(names(inferred), []);
 });
 
-test("the existing chat form renders the no-match reply and links real matches", () => {
+test("the existing chat form renders the no-match reply and links real matches", async () => {
   const script = fs.readFileSync(
     new URL("./public/app.js", import.meta.url),
     "utf8",
@@ -190,26 +190,27 @@ test("the existing chat form renders the no-match reply and links real matches",
     script.indexOf("\n};", script.indexOf('$("#query").onsubmit')) + 3,
   );
   const send = vm.runInContext(
-    `(value) => {
+    `async (value) => {
     const input = { value };
-    const messages = { append() {}, insertAdjacentHTML(_, html) { this.html = html; } };
+    const AbortController = class { signal = {} };
+    const messages = { lastElementChild:{ textContent:"" }, append() {}, insertAdjacentHTML(_, html) { this.html = html; } };
     const form = {};
-    const $ = (selector) => ({ "#query": form, "#query input": input, "#messages": messages })[selector];
-    const document = { createElement: () => ({}) };
+    const $ = (selector) => ({ "#query button": {}, "#query": form, "#query input": input, "#messages": messages })[selector];
+    const document = { createElement: () => ({ remove() {} }) };
     const link = (path, name) => '<a href="#' + path + '">' + name + '</a>';
     const itemRow = (item) => link("item/" + item.id, item.name);
     const order = "Order on Zomato";
     ${fs.readFileSync(new URL("./public/guide-chat.js", import.meta.url), "utf8")}
     ${formHandler}
-    form.onsubmit({ preventDefault() {} });
+    await form.onsubmit({ preventDefault() {} });
     return messages.html;
   }`,
     context,
   );
-  const missing = send(comboScenarios[12][3]);
+  const missing = await send(comboScenarios[12][3]);
   assert.match(missing, /indha combination menu la illa/i);
   assert.doesNotMatch(missing, /#item\//);
-  const match = send(comboScenarios[4][3]);
+  const match = await send(comboScenarios[4][3]);
   assert.match(match, /#item\/1-5">Cloud 9/);
   assert.doesNotMatch(match, /Vanilla Falooda|Chocolate Falooda/);
 });

@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "Ask Seakings sends unresolved questions to Cloudflare Workers AI. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "Ask Seakings sends your question, up to three recent exchanges and matching product IDs to Cloudflare Workers AI for replies. Clearing chat or reloading removes the conversation from this page. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -321,6 +321,7 @@ const guideIntro =
   "</div>";
 $("#messages").innerHTML = guideIntro;
 $("#clearGuide").onclick = () => {
+  conversation.length = 0;
   chatRequest?.abort();
   chatRequest = null;
   $("#query button").disabled = false;
@@ -334,7 +335,7 @@ $("#clearGuide").onclick = () => {
   $("#query input").focus();
 };
 
-function guideMenuReply(query, allowCloud = true) {
+function guideMenuReply(query) {
   const { kind, items, reused, personalised } = recommendWithGuideMemory(query, menu);
   if (kind === "match") {
     const intro = personalised
@@ -352,7 +353,7 @@ function guideMenuReply(query, allowCloud = true) {
   if (kind === "clarify") {
     return "Tell me which flavours you want together and whether you prefer a falooda, shake, sundae or scoop.";
   }
-  return allowCloud ? null : chatChoices();
+  return null;
 }
 $("#query").onsubmit = async (e) => {
   if (chatRequest) {
@@ -370,7 +371,7 @@ $("#query").onsubmit = async (e) => {
   messages.append(p);
   input.value = "";
 
-  let reply =
+  const direct =
     /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
       ? "Please confirm ingredients with the shop." + call
       : /party|birthday|bulk/.test(q)
@@ -381,23 +382,36 @@ $("#query").onsubmit = async (e) => {
             ? maps
             : /\b(?:hours?|open|closing)\b/.test(q)
               ? "Please call for today’s hours." + call
-              : chatFollowUp(q) ?? guideMenuReply(q);
-  if (reply === null) {
-    const controller = new AbortController();
-    chatRequest = controller;
-    $("#query button").disabled = true;
-    const pending = document.createElement("div");
-    pending.className = "reply";
-    pending.textContent = "Thinking…";
-    messages.append(pending);
-    messages.scrollTop = messages.scrollHeight;
-    reply = await cloudGuideReply(q, controller.signal);
-    if (controller.signal.aborted) return;
-    pending.remove();
-    chatRequest = null;
-    $("#query button").disabled = false;
+              : null;
+  let reply = direct;
+  if (!direct) {
+    const previous = recentGuideItems;
+    reply = chatFollowUp(q) ?? guideMenuReply(q);
+    const refersToPicks = /\b(?:why|compare|difference|that one|those|which one|edhu|yen)\b|ஏன்|வித்தியாசம்/.test(q);
+    const picks = recentGuideItems === previous && !refersToPicks
+      ? [] : recentGuideItems.filter(item=>item.status !== "sold_out").map(item=>item.id);
+    const exactMiss = reply && !picks.length && /couldn’t find|menu la illa|கிடைக்கவில்லை|sold out/.test(reply);
+    if (!exactMiss) {
+      const controller = new AbortController();
+      chatRequest = controller;
+      $("#query button").disabled = true;
+      const pending = document.createElement("div");
+      pending.className = "reply";
+      pending.textContent = "Thinking…";
+      messages.append(pending);
+      messages.scrollTop = messages.scrollHeight;
+      reply = await cloudGuideReply(q, controller.signal, reply, picks);
+      if (controller.signal.aborted) return;
+      pending.remove();
+      chatRequest = null;
+      $("#query button").disabled = false;
+    }
   }
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
+  if (!direct) {
+    const lastReply = messages.lastElementChild;
+    rememberExchange(q, lastReply.firstElementChild?.textContent || lastReply.textContent);
+  }
   messages.scrollTop = messages.scrollHeight;
 };
 function drawer(open) {

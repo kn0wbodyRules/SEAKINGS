@@ -125,69 +125,55 @@ function anotherGuideReply() {
     : chatChoices();
 }
 
-async function cloudGuideReply(text, signal) {
-  const fallback =
-    chatLine(
-      "Could you tell me a flavour or dessert type?",
-      "என்ன சுவை அல்லது ஐஸ்கிரீம் வகை வேண்டும்?",
-      "Enna flavour illa dessert venum?",
-    ) +
-    " " +
-    link("menu", "Browse the menu", "under");
-  if (
-    /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my name is|my address|my phone|en peru)\b|என் பெயர்/i.test(
-      text,
-    )
-  )
-    return "Please leave out personal details. " + fallback;
+const conversation = [];
+const personalDetails =
+  /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my name is|my address|my phone|en peru)\b|என் பெயர்/i;
+
+function rememberExchange(question, answer) {
+  if (personalDetails.test(question) || personalDetails.test(answer)) return;
+  conversation.push([question, answer.replace(/\s+/g, " ").slice(0, 300)]);
+  if (conversation.length > 3) conversation.shift();
+}
+
+async function cloudGuideReply(text, signal, localReply, picks) {
+  const fallback = localReply || (picks.length
+    ? chatLine("Which of those picks would you like to hear more about?", "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?", "Edha pathi innum therinjukanum?")
+    : chatChoices());
+  if (personalDetails.test(text))
+    return "Please leave out personal details. " + chatChoices();
   try {
+    const history = conversation.slice();
+    const payload = { message: text, history, picks };
+    while (
+      history.length &&
+      new TextEncoder().encode(JSON.stringify(payload)).length > 1950
+    )
+      history.shift();
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8500)]),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
     });
     if (!response.ok || signal.aborted) return fallback;
-    const { action, language, terms } = await response.json();
+    const answer = await response.json();
     if (signal.aborted) return fallback;
-    chatLanguage = language;
-    switch (action) {
-      case "visit":
-        return (
-          chatLine(
-            "We’re near Montfort School in Kattur.",
-            "காட்டூரில் மான்ட்ஃபோர்ட் பள்ளி அருகில் இருக்கிறோம்.",
-            "Kattur Montfort School pakkathula irukkom.",
-          ) + maps
-        );
-      case "hours":
-        return (
-          chatLine(
-            "Call us to confirm today’s hours.",
-            "இன்றைய நேரத்தை கடையில் கேளுங்கள்.",
-            "Innaiku timings ku call pannunga.",
-          ) + call
-        );
-      case "party":
-        return link("party", "Plan a celebration");
-      case "safety":
-        return "Please confirm ingredients with the shop." + call;
-      case "price":
-      case "order":
-        return (
-          chatLine(
-            "Check prices and order on Zomato.",
-            "Zomatoவில் விலையைப் பார்த்து ஆர்டர் செய்யலாம்.",
-            "Zomato la price paathu order pannalaam.",
-          ) + order
-        );
-      case "unknown":
-        return fallback;
-      case "another":
-        return anotherGuideReply();
-    }
-    if (terms.length) return guideMenuReply(terms.join(" "), false);
-    return themedReply(action);
+    if (answer.action === "safety")
+      return "Please confirm ingredients with the shop." + call;
+    if (answer.action === "soldOut")
+      return "The matching items are marked sold out.";
+    const items = answer.ids.map((id) =>
+      menu.find((item) => item.id === id && item.status !== "sold_out"),
+    );
+    if (items.some((item) => !item)) return fallback;
+    const prose = answer.text.replace(
+      /\[(\d+-\d+)\]/g,
+      (_, id) => items.find((item) => item.id === id).name,
+    );
+    const node = document.createElement("span");
+    node.textContent = prose;
+    if (items.length) return showGuideItems(items, node.innerHTML);
+    return node.innerHTML;
   } catch {
     return fallback;
   }
