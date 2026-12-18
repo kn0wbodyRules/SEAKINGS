@@ -49,7 +49,10 @@ async function menuResponse(req, db, env) {
         delivery: delivery(env),
       });
       return {
-        body,
+        body: JSON.stringify({
+          ...JSON.parse(body),
+          version: await digest(body),
+        }),
         revision: Math.max(...results.map((row) => row.updated)),
         tag: '"' + (await digest(body)) + '"',
         until: Date.now() + 45000,
@@ -69,6 +72,8 @@ async function menuResponse(req, db, env) {
     "Cache-Control": "private,no-cache",
     ETag: snapshot.tag,
   };
+  if (new URL(req.url).searchParams.get("v") === snapshot.tag.slice(1, -1))
+    return json({ unchanged: true });
   const unchanged = req.headers.get("If-None-Match") === snapshot.tag;
   return new Response(unchanged ? null : snapshot.body, {
     status: unchanged ? 304 : 200,

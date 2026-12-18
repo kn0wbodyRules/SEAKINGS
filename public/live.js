@@ -74,14 +74,18 @@ async function refreshCatalogue() {
   lastCheck = Date.now();
   const old = menu.map(stockLabel).join("|");
   try {
-    const res = await fetch("/api/menu", {
-      cache: "no-store",
-      headers: tag ? { "If-None-Match": tag } : {},
-      signal: AbortSignal.timeout(8000),
-    });
+    const res = await fetch(
+      "/api/menu" + (tag ? "?v=" + encodeURIComponent(tag) : ""),
+      {
+        cache: "no-store",
+
+        signal: AbortSignal.timeout(8000),
+      },
+    );
     if (res.status === 304 && tag) return;
     if (!res.ok) throw Error();
     const data = await res.json();
+    if (tag && data.unchanged) return;
     const rows = new Map(data.products.map((p) => [p.id, p]));
     if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
     for (const m of menu) {
@@ -89,7 +93,7 @@ async function refreshCatalogue() {
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }
-    tag = res.headers.get("etag");
+    tag = data.version;
     directMail = data.delivery === true;
     enableMail();
   } catch {

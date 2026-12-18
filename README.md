@@ -14,3 +14,4 @@ Email drafts and copy work without credentials. For direct sending configure MAI
 ## Free-only build
 worker/api.js spendLock disables outbound mail even with relay credentials. There is no AI endpoint. App counters stop at 1500 per event type per India day. These are application controls only, not host account billing policies. To restore relay functionality requires deliberate code change and a redeploy in addition to verified credentials.
 Warm Workers share public catalogue snapshots for 45 seconds, then check indexed maximum updated before refreshing. Product writes must use the management API to advance the revision. Clients check every minute when visible and send ETags. Changes can take about 105 seconds across instances. No public caching of management responses.
+Hosted clients use the version field and ?v= for revalidation where the proxy strips ETags.

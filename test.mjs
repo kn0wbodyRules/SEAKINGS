@@ -133,6 +133,8 @@ test("cold burst coalesces, cache revalidates, stock change invalidates and TTL 
     );
     assert.equal(menuReads - before, 1);
     const tag = responses[0].headers.get("etag");
+    const rev = (await responses[1].json()).version;
+    assert.equal((await (await call("menu?v=" + rev)).json()).unchanged, true);
     const bytes = (await responses[0].arrayBuffer()).byteLength;
     const headers = { "If-None-Match": tag };
     const times = [];
