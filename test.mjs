@@ -14,7 +14,7 @@ const env = {
   MANAGEMENT_TOKEN: token,
   DB: {
     prepare(sql) {
-      if (sql.includes("FROM products ORDER BY")) menuReads++;
+      if (sql.includes("FROM products LEFT JOIN")) menuReads++;
       const stmt = sqlite.prepare(sql);
       let params = [];
       return {
@@ -189,6 +189,7 @@ test("chat rejects personal details and untrusted output, limits requests before
   const message="Something refreshing for this heat";
   env.AI={run:async(model,options)=>{
     calls++;
+    if(calls===6) return {response:"TOOL|price|1-0"};
     assert.ok(options.messages[0].content.includes("Mango Falooda"));
     assert.ok(!options.messages[0].content.includes("0-0 Strawberry Falooda"));
     return {response:["Try [0-9] for something fruity.","<script>","Try [0-0]","Try [99-99]","₹500"][calls-1]};
@@ -201,8 +202,19 @@ test("chat rejects personal details and untrusted output, limits requests before
     assert.deepEqual(await (await call("chat",{message})).json(),{text:"Try [0-9] for something fruity.",ids:["0-9"]});
     for(let i=0;i<4;i++)assert.equal((await call("chat",{message})).status,502);
     assert.equal((await call("chat",{message})).status,429);
+    const named=await (await call("chat",{message:"Tell me the going tariff for Chococino"},{"cf-connecting-ip":"192.0.2.11"})).json();
+    assert.deepEqual(named.sales.ids,["2-5"]);
     sqlite.exec("UPDATE totals SET count=80 WHERE event='chat'");
     assert.equal((await call("chat",{message},{"cf-connecting-ip":"192.0.2.10"})).status,429);
-    assert.equal(calls,5);
+    assert.equal(calls,6);
   } finally {delete env.AI;}
+});
+
+test("sales comparisons allow named nut products while dietary questions get a handoff",async()=>{
+  env.AI={run:async()=>{throw Error("Unexpected inference");}};
+  try{
+    const result=await (await call("chat",{message:"Compare Cloud 9 and Nut Corner"})).json();
+    assert.deepEqual(result.sales.ids,["1-5","1-3"]);
+    assert.equal((await (await call("chat",{message:"Nut Corner nut allergy"})).json()).action,"safety");
+  }finally{delete env.AI;}
 });

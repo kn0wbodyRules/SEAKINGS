@@ -135,15 +135,16 @@ function rememberExchange(question, answer) {
   if (conversation.length > 3) conversation.shift();
 }
 
-async function cloudGuideReply(text, signal, localReply, picks) {
-  const fallback = localReply || (picks.length
+async function cloudGuideReply(text, signal, localReply, picks, sales) {
+  const preferences = sales && ["budget","group","alternative"].includes(sales.tool) ? rankGuideProducts(readGuideMemory(),menu,null).map(item=>item.id) : [];
+  const fallback = () => sales ? salesDisplay(runSalesTool(sales,menu,preferences),menu,text) : localReply || (picks.length
     ? chatLine("Which of those picks would you like to hear more about?", "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?", "Edha pathi innum therinjukanum?")
     : chatChoices());
   if (personalDetails.test(text))
     return "Please leave out personal details. " + chatChoices();
   try {
     const history = conversation.slice();
-    const payload = { message: text, history, picks };
+    const payload = { message: text, history, picks, preferences };
     while (
       history.length &&
       new TextEncoder().encode(JSON.stringify(payload)).length > 1950
@@ -155,9 +156,10 @@ async function cloudGuideReply(text, signal, localReply, picks) {
       body: JSON.stringify(payload),
       signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
     });
-    if (!response.ok || signal.aborted) return fallback;
+    if (!response.ok || signal.aborted) return fallback();
     const answer = await response.json();
-    if (signal.aborted) return fallback;
+    if (signal.aborted) return fallback();
+    if (answer.sales) return salesDisplay(answer.sales, answer.rows, text);
     if (answer.action === "safety")
       return "Please confirm ingredients with the shop." + call;
     if (answer.action === "soldOut")
@@ -165,7 +167,7 @@ async function cloudGuideReply(text, signal, localReply, picks) {
     const items = answer.ids.map((id) =>
       menu.find((item) => item.id === id && item.status !== "sold_out"),
     );
-    if (items.some((item) => !item)) return fallback;
+    if (items.some((item) => !item)) return fallback();
     const prose = answer.text.replace(
       /\[(\d+-\d+)\]/g,
       (_, id) => items.find((item) => item.id === id).name,
@@ -175,6 +177,6 @@ async function cloudGuideReply(text, signal, localReply, picks) {
     if (items.length) return showGuideItems(items, node.innerHTML);
     return node.innerHTML;
   } catch {
-    return fallback;
+    return fallback();
   }
 }

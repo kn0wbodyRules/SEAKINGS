@@ -35,3 +35,12 @@ export const limits = sqliteTable(
   },
   (t) => [index("limits_expiry").on(t.expires)],
 );
+
+export const zomatoPrices = sqliteTable("zomato_prices", {
+  productId: text("product_id").primaryKey().references(() => products.id),
+  itemId: text("item_id").notNull().unique(),
+  listedPrice: integer("listed_price").notNull(),
+  hasOptions: integer("has_options").notNull(),
+  observed: text().notNull(),
+  source: text().notNull(),
+});

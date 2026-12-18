@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import fs from "node:fs";
 import vm from "node:vm";
-const workerSource = ["public/guide-menu.js", "worker/chat.js", "worker/api.js"].map(file => fs.readFileSync(file, "utf8")).join("\n");
+const workerSource = ["public/guide-menu.js", "public/sales.js", "worker/chat.js", "worker/api.js"].map(file => fs.readFileSync(file, "utf8")).join("\n");
 const files = {};
 for (const file of fs.readdirSync("public", { recursive: true })) {
   const path = "public/" + file;

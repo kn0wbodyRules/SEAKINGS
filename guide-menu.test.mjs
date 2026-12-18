@@ -192,6 +192,8 @@ test("the existing chat form renders the no-match reply and links real matches",
   const send = vm.runInContext(
     `async (value) => {
     const input = { value };
+    const salesQuestion = value=>value;
+    const salesRequest = ()=>null;
     const AbortController = class { signal = {} };
     const messages = { lastElementChild:{ textContent:"" }, append() {}, insertAdjacentHTML(_, html) { this.html = html; } };
     const form = {};

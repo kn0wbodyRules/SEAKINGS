@@ -314,13 +314,14 @@ $("#ask").onclick = () => {
   $("#query input").focus();
 };
 const guideIntro =
-  "<p>Hi! What are you craving? Try a flavour or tell me what you’re in the mood for.</p><div class=actions>" +
+  "<p>Hi! What are you craving? Try “Mango shake under ₹150” or “3 friends, ₹500, two chocolate and one mango”.</p><div class=actions>" +
   link("finder", "Find my flavour", "under") +
   link("visit", "Find us", "under") +
   link("party", "Celebrations", "under") +
   "</div>";
 $("#messages").innerHTML = guideIntro;
 $("#clearGuide").onclick = () => {
+  lastSalesQuestion = "";
   conversation.length = 0;
   chatRequest?.abort();
   chatRequest = null;
@@ -371,12 +372,15 @@ $("#query").onsubmit = async (e) => {
   messages.append(p);
   input.value = "";
 
+  const question=salesQuestion(q);
+  if (question === q) lastSalesQuestion = "";
+  const sales=salesRequest(question,menu,recentGuideItems);
   const direct =
     /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
       ? "Please confirm ingredients with the shop." + call
       : /party|birthday|bulk/.test(q)
         ? link("party", "Plan a celebration")
-        : /\b(?:order|zomato|price|delivery|cost|rate)\b/.test(q)
+        : sales ? null : /\b(?:order|zomato|price|delivery|cost|rate)\b/.test(q)
           ? "Check prices and order on Zomato." + order
           : /\b(?:where|location|directions?|address|enga|near)\b/.test(q)
             ? maps
@@ -386,9 +390,10 @@ $("#query").onsubmit = async (e) => {
   let reply = direct;
   if (!direct) {
     const previous = recentGuideItems;
-    reply = chatFollowUp(q) ?? guideMenuReply(q);
+    if(sales && (sales.tool==="budget"||sales.tool==="group"))lastSalesQuestion=question;
+    reply = sales ? null : chatFollowUp(q) ?? guideMenuReply(q);
     const refersToPicks = /\b(?:why|compare|difference|that one|those|which one|edhu|yen)\b|ஏன்|வித்தியாசம்/.test(q);
-    const picks = recentGuideItems === previous && !refersToPicks
+    const picks = sales ? previous.slice(0,3).map(item=>item.id) : recentGuideItems === previous && !refersToPicks
       ? [] : recentGuideItems.filter(item=>item.status !== "sold_out").map(item=>item.id);
     const exactMiss = reply && !picks.length && /couldn’t find|menu la illa|கிடைக்கவில்லை|sold out/.test(reply);
     if (!exactMiss) {
@@ -400,7 +405,7 @@ $("#query").onsubmit = async (e) => {
       pending.textContent = "Thinking…";
       messages.append(pending);
       messages.scrollTop = messages.scrollHeight;
-      reply = await cloudGuideReply(q, controller.signal, reply, picks);
+      reply = await cloudGuideReply(question, controller.signal, reply, picks, sales);
       if (controller.signal.aborted) return;
       pending.remove();
       chatRequest = null;

@@ -90,6 +90,9 @@ async function refreshCatalogue() {
     if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
     for (const m of menu) {
       const row = rows.get(m.id);
+      m.zomatoPrice = row.zomatoPrice;
+      m.hasOptions = row.hasOptions;
+      m.priceDate = row.priceDate;
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }

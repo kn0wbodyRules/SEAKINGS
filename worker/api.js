@@ -36,12 +36,12 @@ async function menuResponse(req, db, env) {
         const { revision } = await db
           .prepare("SELECT MAX(updated) AS revision FROM products")
           .first();
-        if (snapshot?.revision === revision)
+        if (snapshot?.revision === revision && Date.now() < snapshot.refreshPricesAt)
           return { ...snapshot, until: Date.now() + 45000 };
       }
       const { results } = await db
         .prepare(
-          "SELECT id,name,category,status,price,updated FROM products ORDER BY rowid",
+          "SELECT id,name,category,status,price,updated, listed_price AS zomatoPrice,has_options AS hasOptions,observed AS priceDate FROM products LEFT JOIN zomato_prices ON product_id=id ORDER BY products.rowid",
         )
         .all();
       const body = JSON.stringify({
@@ -53,6 +53,7 @@ async function menuResponse(req, db, env) {
           ...JSON.parse(body),
           version: await digest(body),
         }),
+        refreshPricesAt: Date.now() + 300000,
         revision: Math.max(...results.map((row) => row.updated)),
         tag: '"' + (await digest(body)) + '"',
         until: Date.now() + 45000,
