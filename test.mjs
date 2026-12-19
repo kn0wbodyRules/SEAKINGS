@@ -183,6 +183,63 @@ test("daily cap and cleanup query plan", async () => {
   );
 });
 
+test("sales comparisons allow named nut products while dietary questions get a handoff",async()=>{
+  let count=0;
+  env.AI={run:async(_,opts)=>{
+    count++;
+    assert.match(opts.messages[0].content,/computedPlan/);
+    return {response:"Let’s compare those two.\nTOOL|result"};
+  }};
+  try{
+    const result=await (await call("chat",{message:"Compare Cloud 9 and Nut Corner"},{"cf-connecting-ip":"192.0.2.52"})).json();
+    assert.equal(result.text,"Let’s compare those two.");
+    assert.deepEqual(result.sales.ids,["1-5","1-3"]);
+    assert.equal((await (await call("chat",{message:"Nut Corner nut allergy"})).json()).action,"safety");
+    assert.equal(count,1);
+  }finally{delete env.AI;}
+});
+
+
+test("conversation goes to the model and an old pick cannot override a correction",async()=>{
+  const headers={"cf-connecting-ip":"192.0.2.55"};
+  let response="Which flavours do you like?";
+  let messages;
+  env.AI={run:async(_,opts)=>{messages=opts.messages;return {response}}};
+  try {
+    for(const message of ["ice creams","பலூடா வேணும்","enna try pannalaam?"]){
+      const answer=await (await call("chat",{message},headers)).json();
+      assert.equal(answer.text,response);
+      assert.equal(messages.at(-1).content,message);
+    }
+    const history=[["hi","Hi"],["ice cream","What flavour?"],["mango","Mango"],["?","Mango scoop"],["no mango, strawberry instead","Strawberry"],["ok","Anything else?"]];
+    response="Which one did you mean?\nTOOL|price|3-28";
+    const body={message:"how much is that?",history,picks:["3-28"]};
+    const correction=await (await call("chat",body,headers)).json();
+    assert.equal(messages.length,14);
+    assert.equal(correction.sales,undefined);
+    response="Here you go.\nTOOL|price|3-28";
+    const result=await (await call("chat",body,headers)).json();
+    assert.equal(result.rows[0].name,"Strawberry");
+  } finally {delete env.AI;}
+});
+
+test("tools preserve group totals and reject off-category combinations",async()=>{
+  const headers={"cf-connecting-ip":"192.0.2.56"};
+  let response="Try 3-24";
+  env.AI={run:async()=>({response})};
+  const ask=message=>call("chat",{message},headers);
+  try {
+    const normalized=await (await ask("vanilla scoop")).json();
+    assert.deepEqual(normalized.ids,["3-24"]);
+    response="Try [1-3]";
+    assert.equal((await ask("chocolateum vanillavum sentha maari falooda venum")).status,502);
+    response="Here is a plan.\nTOOL|budget|300|scoop";
+    // The in-memory fixture has no current delivery prices.
+    const result=await (await ask("3 friends, budget ₹300 total")).json();
+    assert.equal(result.sales.tool,"noMatch");
+  }finally{delete env.AI;}
+});
+
 test("chat rejects personal details and untrusted output, limits requests before inference", async () => {
   await call("manage/product",{id:"0-0",status:"sold_out",price:null},auth);
   sqlite.exec("INSERT INTO printed_menu VALUES ('shop-mango','F6','falooda','Mango Falooda',190,'0-9','2026-12-19','fixture')");
@@ -215,13 +272,4 @@ test("chat rejects personal details and untrusted output, limits requests before
     assert.equal((await call("chat",{message},{"cf-connecting-ip":"192.0.2.10"})).status,429);
     assert.equal(calls,6);
   } finally {delete env.AI;}
-});
-
-test("sales comparisons allow named nut products while dietary questions get a handoff",async()=>{
-  env.AI={run:async()=>{throw Error("Unexpected inference");}};
-  try{
-    const result=await (await call("chat",{message:"Compare Cloud 9 and Nut Corner"})).json();
-    assert.deepEqual(result.sales.ids,["1-5","1-3"]);
-    assert.equal((await (await call("chat",{message:"Nut Corner nut allergy"})).json()).action,"safety");
-  }finally{delete env.AI;}
 });

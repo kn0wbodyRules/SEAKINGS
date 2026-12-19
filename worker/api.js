@@ -136,11 +136,11 @@ async function authorized(req, env) {
   for (let i = 0; i < 64; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function input(req) {
+async function input(req, limit = 2048) {
   if (
     req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
     !req.body ||
-    Number(req.headers.get("content-length")) > 2048
+    Number(req.headers.get("content-length")) > limit
   )
     return null;
   const reader = req.body.getReader(),
@@ -148,7 +148,7 @@ async function input(req) {
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (value.length + bytes.length > 2048) {
+    if (value.length + bytes.length > limit) {
       reader.cancel();
       return null;
     }
@@ -229,7 +229,7 @@ async function handle(req, env) {
   if (!["/api/events", "/api/enquiries", "/api/manage/product", "/api/chat"].includes(path))
     return fail(404);
   if (path === "/api/enquiries" && !delivery(env)) return fail(503);
-  const v = await input(req);
+  const v = await input(req, path === "/api/chat" ? 6144 : 2048);
   if (!v || typeof v !== "object" || Array.isArray(v)) return fail(400);
   if (path === "/api/chat") return handleChat(req, db, env, v);
   if (path === "/api/events") {

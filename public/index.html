@@ -26,22 +26,22 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css?v=vector1" />
-    <script defer src="menu.js"></script><script defer src="live.js?v=talk2"></script>
+    <script defer src="menu.js"></script><script defer src="live.js?v=talk4b"></script>
     <script defer src="ocean.js"></script>
     <script defer src="wordmark.js"></script>
     <script defer src="reveal.js?v=vector1"></script>
-    <link rel="stylesheet" href="customer.css?v=talk2" />
+    <link rel="stylesheet" href="customer.css?v=talk4b" />
     <script defer src="finder.js?v=gallery"></script>
     <script defer src="customer.js?v=gallery"></script>
     <script defer src="morph.js?v=fit"></script>
     <script defer src="guide-menu.js?v=preferences"></script>
     <script defer src="guide-memory.js?v=multilingual"></script>
-    <script defer src="sales.js?v=talk2"></script>
-    <script defer src="sales-ui.js?v=talk2"></script>
-    <script defer src="guide-chat.js?v=talk2"></script>
+    <script defer src="sales.js?v=talk4b"></script>
+    <script defer src="sales-ui.js?v=talk4b"></script>
+    <script defer src="guide-chat.js?v=talk4b"></script>
     <link rel="stylesheet" href="assistant.css">
     <script defer src="assistant.js"></script>
-    <script defer src="app.js?v=talk2"></script>
+    <script defer src="app.js?v=talk4b"></script>
   </head>
   <body>
     <header>
@@ -76,7 +76,7 @@
         <button aria-label="Chat options" id="guideMore" aria-expanded="false" aria-controls="guideOptions">•••</button>
         <div id="guideOptions" hidden>
           <a href="#finder">Find my flavour</a><a href="#visit">Find us</a><a href="#party">Celebrations</a>
-          <p>Preferences stay on this browser for 30 days. Matching IDs help rank picks. Cloudflare AI uses your question and up to three recent exchanges. Leave out personal details.</p>
+          <p>Preferences stay on this browser for 30 days. Matching IDs help rank picks. Cloudflare AI uses your question and up to six recent exchanges. Leave out personal details.</p>
           <button type="button" class="under" id="clearGuide">Clear chat and memory</button>
         </div>
       </div>
@@ -89,7 +89,7 @@
           <button data-mode="both" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM2 13l10 5 10-5M2 17l10 5 10-5"/></svg>Compare</button>
         </div>
         <form id="query">
-          <input placeholder="Ask about the menu" aria-label="Menu question" required maxlength="140" autocomplete="off">
+          <input placeholder="Ask about the menu" aria-label="Menu question" required maxlength="300" autocomplete="off">
           <button aria-label="Send message"><svg viewBox="0 0 24 24"><path d="M12 21V3m-8 8 8-8 8 8"/></svg></button>
         </form>
       </div>

@@ -132,73 +132,103 @@ const personalDetails =
 function rememberExchange(question, answer) {
   if (personalDetails.test(question) || personalDetails.test(answer)) return;
   conversation.push([question, answer.replace(/\s+/g, " ").slice(0, 300)]);
-  if (conversation.length > 3) conversation.shift();
+  if (conversation.length > 6) conversation.shift();
 }
 
-async function cloudGuideReply(
-  text,
-  signal,
-  localReply,
-  picks,
-  sales,
-  channel,
-  catalog,
-) {
-  const preferences =
-    sales && ["budget", "group", "alternative"].includes(sales.tool)
-      ? rankGuideProducts(readGuideMemory(), menu, null).map((item) => item.id)
-      : [];
+async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
+  if (
+    /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/i.test(
+      text,
+    )
+  )
+    return "Please confirm ingredients with the shop." + call;
   const fallback = () =>
-    sales
-      ? salesDisplay(
-          { ...runSalesTool(sales, catalog, preferences), channel },
-          catalog,
-          text,
-        )
-      : localReply ||
-        (picks.length
-          ? chatLine(
-              "Which of those picks would you like to hear more about?",
-              "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?",
-              "Edha pathi innum therinjukanum?",
-            )
-          : chatChoices());
+    signal.aborted
+      ? ""
+      : "<small>Offline guide · உள்ளூர் வழிகாட்டி</small><br>" + offline();
   if (personalDetails.test(text))
     return "Please leave out personal details. " + chatChoices();
   try {
+    const preferences = rankGuideProducts(readGuideMemory(), menu, null).map(
+      (p) => p.id,
+    );
     const history = conversation.slice();
     const payload = { message: text, history, picks, preferences, channel };
     while (
       history.length &&
-      new TextEncoder().encode(JSON.stringify(payload)).length > 1950
+      new TextEncoder().encode(JSON.stringify(payload)).length > 6000
     )
       history.shift();
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
     });
     if (!response.ok || signal.aborted) return fallback();
     const answer = await response.json();
     if (signal.aborted) return fallback();
-    if (answer.sales) return salesDisplay(answer.sales, answer.rows, text);
+
     if (answer.action === "safety")
       return "Please confirm ingredients with the shop." + call;
     if (answer.action === "soldOut")
       return "The matching items are marked sold out.";
-    const items = answer.ids.map((id) =>
+    const items = (answer.ids || []).map((id) =>
       catalog.find((item) => item.id === id && item.status !== "sold_out"),
     );
     if (items.some((item) => !item)) return fallback();
-    const prose = answer.text.replace(
-      /\[(\d+-\d+)\]/g,
-      (_, id) => items.find((item) => item.id === id).name,
+    const prose = (answer.text || "").replace(
+      /\[(\d+-\d+|shop-[a-z0-9-]{1,80})\]/g,
+      (_, id, offset, source) => {
+        const item = items.find((item) => item.id === id);
+        const before = guideText(source.slice(0, offset))
+          .split(/[.!?,;\n]/)
+          .at(-1)
+          .trim()
+          .split(/\s+/)
+          .slice(-3)
+          .join(" ");
+        const flavours = salesFlavours(item);
+        const kind = item.kind ?? id.split("-")[0];
+        if (
+          before.endsWith(guideText(item.name)) ||
+          (flavours.length === 1 &&
+            guideKeys(guideFlavours, before).includes(flavours[0]) &&
+            guideKeys(guideFormats, before).includes(kind))
+        )
+          return "";
+        return item.name;
+      },
     );
     const node = document.createElement("span");
-    node.textContent = prose;
-    if (items.length) recentGuideItems = items;
-    return node.innerHTML;
+    node.textContent = prose
+      .replace(/ +([.,?!])/g, "$1")
+      .replace(/ {2,}/g, " ")
+      .trim();
+    if (items.length) {
+      recentGuideItems = items;
+      const wanted = guideKeys(guideFlavours, guideText(text));
+      if (
+        wanted.length &&
+        wanted.every((f) => salesFlavours(items[0]).includes(f))
+      )
+        recommendWithGuideMemory(text, menu);
+    }
+    if (answer.sales) {
+      if (["budget", "group"].includes(answer.sales.tool))
+        lastSalesQuestion = salesQuestion(guideText(text));
+      return (
+        (node.innerHTML ? "<p>" + node.innerHTML + "</p>" : "") +
+        salesDisplay(answer.sales, answer.rows, text)
+      );
+    }
+    const action = {
+      map: () => maps,
+      order: () => order,
+      call: () => call,
+      party: () => link("party", "Plan a celebration"),
+    }[answer.action];
+    return node.innerHTML + (action ? action() : "");
   } catch {
     return fallback();
   }
@@ -399,11 +429,12 @@ function tasteReply(q, catalog, previous) {
   if (!chatTaste.likes.length && !surprise && !more) return ask();
   if (more && !previous.length && !chatTaste.likes.length) return ask();
   if (more) previous.forEach((p) => chatTaste.seen.add(p.id));
-  if (!catalog.length) return chatLine(
-    "I couldn’t load the shop menu. Please try again in a moment.",
-    "கடை மெனுவைத் திறக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.",
-    "Kadai menu load aagala. Konjam neram kazhichu try pannunga."
-  );
+  if (!catalog.length)
+    return chatLine(
+      "I couldn’t load the shop menu. Please try again in a moment.",
+      "கடை மெனுவைத் திறக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.",
+      "Kadai menu load aagala. Konjam neram kazhichu try pannunga.",
+    );
   const choices = catalog.filter((p) => {
     if (
       p.pack ||

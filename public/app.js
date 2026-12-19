@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "Ask Seakings sends your question, up to three recent exchanges and matching product IDs to Cloudflare Workers AI for replies. Clearing chat or reloading removes the conversation from this page. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "Ask Seakings sends your question, up to six recent exchanges and matching or preferred product IDs to Cloudflare Workers AI for replies. Clearing chat or reloading removes the conversation from this page. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -356,7 +356,7 @@ $("#query").onsubmit = async (e) => {
   }
   e.preventDefault();
   const input = $("#query input"),
-    q = input.value.trim().toLowerCase();
+    raw = input.value.trim(), q = raw.toLowerCase();
   if (!q) return;
   const messages = $("#messages"),
     p = document.createElement("p");
@@ -366,84 +366,56 @@ $("#query").onsubmit = async (e) => {
   messages.append(p);
   input.value = "";
 
-  const question=salesQuestion(q);
-  if (question === q) lastSalesQuestion = "";
-  const channel=purchaseChannel(question,$("#purchase").value);
+  const question = salesQuestion(q);
+  const channel = purchaseChannel(q, $("#purchase").value);
   choosePrices(channel);
-  if (channel !== "zomato" && !printedRows.length && initialCatalogue) {
-    const controller = new AbortController();
-    chatRequest = controller;
-    const pending = document.createElement("div");
-    const finish = waitForReply(pending, controller.signal, null, channel);
-    messages.append(pending);
-    messages.scrollTop = messages.scrollHeight;
-    try {
+  const controller = new AbortController();
+  chatRequest = controller;
+  const pending = document.createElement("div");
+  const finish = waitForReply(pending, controller.signal, null, channel);
+  messages.append(pending);
+  messages.scrollTop = messages.scrollHeight;
+  let reply;
+  try {
+    if (channel !== "zomato" && !printedRows.length && initialCatalogue)
       await initialCatalogue;
-    } finally {
-      finish();
-      pending.remove();
-      if (chatRequest === controller) {
-        chatRequest = null;
-        setSending(false);
-      }
-    }
     if (controller.signal.aborted) return;
-    initialCatalogue = null;
-  }
-  const catalog=channel==="zomato"?menu:shopCatalogue(menu,printedRows);
-  const previousRows=recentGuideItems.map(p=>catalog.find(row=>row.id===p.id)).filter(Boolean);
-  const line = tasteReply(q, catalog, previousRows);
-  const bubble = document.createElement("span");
-  if (line) bubble.textContent = line;
-  const sales = line ? null : channelRequest(question,catalog,previousRows,channel);
-  const direct =
-    /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
-      ? "Please confirm ingredients with the shop." + call
-      : /party|birthday|bulk/.test(q)
-        ? link("party", "Plan a celebration")
-        : sales || channel!=="zomato" && /price|cost|rate/.test(q) ? null : /\b(?:order|zomato|price|delivery|cost|rate)\b/.test(q)
-          ? "Check prices and order on Zomato." + order
-          : /\b(?:where|location|directions?|address|enga|near)\b/.test(q)
-            ? maps
-            : /\b(?:hours?|open|closing)\b/.test(q)
-              ? "Please call for today’s hours." + call
-              : null;
-  let reply = direct || bubble.innerHTML;
-  if (!direct && !line) {
-    const previous = recentGuideItems;
-    if(sales && (sales.tool==="budget"||sales.tool==="group"))lastSalesQuestion=question;
-    reply = sales || channel!=="zomato" ? null : chatFollowUp(q) ?? guideMenuReply(q);
-    const refersToPicks = /\b(?:why|compare|difference|that one|those|which one|it|this|that|adhu|idhu|edhu|yen)\b|ஏன்|வித்தியாசம்|அது|இது/.test(q);
-    const picks = sales ? previousRows.slice(0,3).map(item=>item.id) : recentGuideItems === previous && !refersToPicks
-      ? [] : recentGuideItems.filter(item=>item && item.status !== "sold_out").slice(0,3).map(item=>item.id);
-    const exactMiss = reply && !picks.length && /couldn’t find|menu la illa|கிடைக்கவில்லை|sold out/.test(reply);
-    if (!exactMiss) {
-      const controller = new AbortController();
-      chatRequest = controller;
-      const pending = document.createElement("div");
-      const finish = waitForReply(pending, controller.signal, sales, channel);
-      messages.append(pending);
-      messages.scrollTop = messages.scrollHeight;
-      try {
-        reply = await cloudGuideReply(question, controller.signal, reply, picks, sales, channel, catalog);
-      } catch {
-        reply = "I couldn’t load your picks. Please try again.";
-      } finally {
-        finish();
-        pending.remove();
-        if (chatRequest === controller) {
-          chatRequest = null;
-          setSending(false);
-        }
+    const catalog = channel === "zomato" ? menu : shopCatalogue(menu, printedRows);
+    const previous = recentGuideItems.filter(Boolean)
+      .map(p => catalog.find(row => row.id === p.id))
+      .filter(p => p && p.status !== "sold_out").slice(0, 3);
+    const offline = () => {
+      const line = tasteReply(q, catalog, previous);
+      if (line) {
+        const bubble = document.createElement("span");
+        bubble.textContent = line;
+        return bubble.innerHTML;
       }
-      if (controller.signal.aborted) return;
+      if (/party|birthday|bulk/.test(q)) return link("party", "Plan a celebration");
+      if (/\b(where|location|directions?|address|enga|near)\b/.test(q)) return maps;
+      if (/\b(hours?|open|closing)\b/.test(q)) return call;
+      const sales = channelRequest(question, catalog, previous, channel);
+      if (sales) {
+        if (["budget","group"].includes(sales.tool)) lastSalesQuestion = question;
+        return salesDisplay({...runSalesTool(sales,catalog,rankGuideProducts(readGuideMemory(),menu,null).map(p=>p.id)),channel},catalog,q);
+      }
+      return chatFollowUp(q) ?? guideMenuReply(q) ?? chatChoices();
+    };
+    reply = await cloudGuideReply(raw,controller.signal,offline,previous.map(p=>p.id),channel,catalog);
+  } catch {
+    reply = "I couldn’t load your picks. Please try again.";
+  } finally {
+    finish();
+    pending.remove();
+    if (chatRequest === controller) {
+      chatRequest = null;
+      setSending(false);
     }
   }
+  if (controller.signal.aborted) return;
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
-  if (!direct) {
-    const lastReply = messages.lastElementChild;
-    rememberExchange(q, lastReply.innerText || lastReply.textContent);
-  }
+  const lastReply = messages.lastElementChild;
+  rememberExchange(raw,lastReply.innerText || lastReply.textContent);
   messages.scrollTop = Math.min(messages.scrollHeight, messages.lastElementChild.offsetTop - 8);
 };
 function drawer(open) {
