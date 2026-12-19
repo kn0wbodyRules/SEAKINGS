@@ -198,6 +198,9 @@ test("the existing chat form renders the no-match reply and links real matches",
     const AbortController = class { signal = {} };
     const messages = { lastElementChild:{ textContent:"" }, append() {}, insertAdjacentHTML(_, html) { this.html = html; } };
     const form = {};
+    const choosePrices=()=>{}, waitForReply=()=>()=>{};
+    const setSending=()=>{};
+    messages.querySelector=()=>null;
     const $ = (selector) => ({ "#purchase":{}, "#query button": {}, "#query": form, "#query input": input, "#messages": messages })[selector];
     const document = { createElement: () => ({ remove() {} }) };
     const link = (path, name) => '<a href="#' + path + '">' + name + '</a>';

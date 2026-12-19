@@ -309,24 +309,15 @@ function setupDrag() {
   };
 }
 const guide = $("#guide");
-$("#ask").onclick = () => {
-  guide.showModal();
-  $("#query input").focus();
-};
-const guideIntro =
-  "<p>Hi! What are you craving? Try “Mango shake under ₹150” or “3 friends, ₹500, two chocolate and one mango”.</p><div class=actions>" +
-  link("finder", "Find my flavour", "under") +
-  link("visit", "Find us", "under") +
-  link("party", "Celebrations", "under") +
-  "</div>";
 $("#messages").innerHTML = guideIntro;
+initAssistant();
 $("#clearGuide").onclick = () => {
   lastSalesQuestion = "";
-  $("#purchase").value="zomato";
+  choosePrices("shop");
   conversation.length = 0;
   chatRequest?.abort();
   chatRequest = null;
-  $("#query button").disabled = false;
+  setSending(false);
   recentGuideItems = [];
   chatLanguage = "en";
   clearGuideMemory();
@@ -370,13 +361,14 @@ $("#query").onsubmit = async (e) => {
     p = document.createElement("p");
   p.textContent = input.value;
   p.className = "mine";
+  messages.querySelector(".welcome")?.remove();
   messages.append(p);
   input.value = "";
 
   const question=salesQuestion(q);
   if (question === q) lastSalesQuestion = "";
   const channel=purchaseChannel(question,$("#purchase").value);
-  $("#purchase").value=channel;
+  choosePrices(channel);
   const catalog=channel==="zomato"?menu:shopCatalogue(menu,printedRows);
   const previousRows=recentGuideItems.map(p=>catalog.find(row=>row.id===p.id)).filter(Boolean);
   const sales=channelRequest(question,catalog,previousRows,channel);
@@ -404,17 +396,23 @@ $("#query").onsubmit = async (e) => {
     if (!exactMiss) {
       const controller = new AbortController();
       chatRequest = controller;
-      $("#query button").disabled = true;
       const pending = document.createElement("div");
-      pending.className = "reply";
-      pending.textContent = "Thinking…";
+      const finish = waitForReply(pending, controller.signal, sales, channel);
       messages.append(pending);
       messages.scrollTop = messages.scrollHeight;
-      reply = await cloudGuideReply(question, controller.signal, reply, picks, sales, channel, catalog);
+      try {
+        reply = await cloudGuideReply(question, controller.signal, reply, picks, sales, channel, catalog);
+      } catch {
+        reply = "I couldn’t load your picks. Please try again.";
+      } finally {
+        finish();
+        pending.remove();
+        if (chatRequest === controller) {
+          chatRequest = null;
+          setSending(false);
+        }
+      }
       if (controller.signal.aborted) return;
-      pending.remove();
-      chatRequest = null;
-      $("#query button").disabled = false;
     }
   }
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
@@ -422,7 +420,7 @@ $("#query").onsubmit = async (e) => {
     const lastReply = messages.lastElementChild;
     rememberExchange(q, lastReply.firstElementChild?.textContent || lastReply.textContent);
   }
-  messages.scrollTop = messages.scrollHeight;
+  messages.scrollTop = Math.min(messages.scrollHeight, messages.lastElementChild.offsetTop - 8);
 };
 function drawer(open) {
   $("#drawer").hidden = !open;
@@ -568,5 +566,3 @@ function navigate() {
 }
 addEventListener("hashchange", navigate);
 render();
-
-$("#closeGuide").onclick = () => guide.close();

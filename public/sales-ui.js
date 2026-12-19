@@ -110,6 +110,24 @@ function salesDisplay(result, products, text) {
       : '<button class="under" data-sales-copy="' +
         encodeURIComponent([intro, ...lines, note].join("\n")) +
         '">Copy shortlist</button>';
+    if (both && choices.length === 1 && choices[0].delivery && copy && !["alternative","missing"].includes(tool)) {
+      const product = choices[0];
+      const quantity = ids.length;
+      const subtotal = product.shopPrice * quantity;
+      const balance = tool === "group" ? result.budget - subtotal : 0;
+      const photoPath = product.id === "0-0" ? "falooda" : "products/" + product.id;
+      const title = escape(product.name) + (quantity > 1 ? " × " + quantity : "");
+      const savings = balance > 0 ? say("₹"+balance+" under budget at the shop.", "கடையில் ₹"+balance+" மீதம்.", "Kadai la ₹"+balance+" balance.") : "";
+      return `<div class="comparison">
+        <h3>${title}</h3>
+        <div class="food"><img src="assets/${photoPath}.webp" alt=""></div>
+        <div class="amounts"><div>${say("Shop","கடை","Kadai")}<strong>₹${subtotal}</strong></div><div>Zomato<strong>₹${quantity * product.delivery}</strong></div></div>
+        <b>${savings}</b>
+        <small>${say("Estimated prices before fees.", "கட்டணங்களுக்கு முன் தோராய விலை.", "Fees ku munnaadi estimate.")}</small>
+        ${maps.replace("Open in Maps ↗","Get directions")}
+        <div class="more-actions">${copy}${order}</div>
+      </div>`;
+    }
     return (
       "<p>" +
       intro +

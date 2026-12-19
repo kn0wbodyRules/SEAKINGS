@@ -398,7 +398,7 @@ function salesRequest(input, products, previous = []) {
     }
     if (guests.length !== count) return { tool: "clarify" };
   } else for (let i = 0; i < count; i++) guests.push(flavours);
-  return { tool: "group", guests, budget: ceiling, format: formats[0] };
+  return { tool: "group", guests, budget: ceiling, statedBudget: budget, format: formats[0] };
 }
 
 function runSalesTool(request, products, preferences = [], now = Date.now()) {
@@ -501,5 +501,5 @@ function runSalesTool(request, products, preferences = [], now = Date.now()) {
     total += cost(choice);
     plan.push(choice);
   }
-  return { tool, ids: ids(plan), total, budget };
+  return { tool, ids: ids(plan), total, budget: request.statedBudget ?? budget };
 }

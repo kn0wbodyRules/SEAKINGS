@@ -166,3 +166,9 @@ test("shop vs delivery wording keeps the group and its total", () => {
   assert.equal(check("shop vs Zomato Blueberry Bliss", "both").prices[0], 180);
   assert.equal(check("Zomato lime juice price", "zomato").tool, "noMatch");
 });
+test("strict group threshold preserves the displayed budget",()=>{
+ const result=check("2 strawberry faloodas under ₹450","both");
+ assert.equal(result.total,440);
+ assert.equal(result.budget,450);
+ assert.equal(check("2 strawberry faloodas under ₹440","both").tool,"over");
+});
