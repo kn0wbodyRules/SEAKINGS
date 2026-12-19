@@ -399,6 +399,11 @@ function tasteReply(q, catalog, previous) {
   if (!chatTaste.likes.length && !surprise && !more) return ask();
   if (more && !previous.length && !chatTaste.likes.length) return ask();
   if (more) previous.forEach((p) => chatTaste.seen.add(p.id));
+  if (!catalog.length) return chatLine(
+    "I couldn’t load the shop menu. Please try again in a moment.",
+    "கடை மெனுவைத் திறக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.",
+    "Kadai menu load aagala. Konjam neram kazhichu try pannunga."
+  );
   const choices = catalog.filter((p) => {
     if (
       p.pack ||

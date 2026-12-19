@@ -370,6 +370,26 @@ $("#query").onsubmit = async (e) => {
   if (question === q) lastSalesQuestion = "";
   const channel=purchaseChannel(question,$("#purchase").value);
   choosePrices(channel);
+  if (channel !== "zomato" && !printedRows.length && initialCatalogue) {
+    const controller = new AbortController();
+    chatRequest = controller;
+    const pending = document.createElement("div");
+    const finish = waitForReply(pending, controller.signal, null, channel);
+    messages.append(pending);
+    messages.scrollTop = messages.scrollHeight;
+    try {
+      await initialCatalogue;
+    } finally {
+      finish();
+      pending.remove();
+      if (chatRequest === controller) {
+        chatRequest = null;
+        setSending(false);
+      }
+    }
+    if (controller.signal.aborted) return;
+    initialCatalogue = null;
+  }
   const catalog=channel==="zomato"?menu:shopCatalogue(menu,printedRows);
   const previousRows=recentGuideItems.map(p=>catalog.find(row=>row.id===p.id)).filter(Boolean);
   const line = tasteReply(q, catalog, previousRows);

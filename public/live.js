@@ -121,8 +121,9 @@ async function refreshCatalogue() {
     if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
   }
 }
+let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {
-  refreshCatalogue();
+  initialCatalogue = refreshCatalogue();
   setInterval(refreshCatalogue, 60000);
 });
 document.addEventListener("visibilitychange", refreshCatalogue);
