@@ -185,6 +185,7 @@ test("daily cap and cleanup query plan", async () => {
 
 test("chat rejects personal details and untrusted output, limits requests before inference", async () => {
   await call("manage/product",{id:"0-0",status:"sold_out",price:null},auth);
+  sqlite.exec("INSERT INTO printed_menu VALUES ('shop-mango','F6','falooda','Mango Falooda',190,'0-9','2026-12-19','fixture')");
   let calls=0;
   const message="Something refreshing for this heat";
   env.AI={run:async(model,options)=>{
@@ -204,6 +205,12 @@ test("chat rejects personal details and untrusted output, limits requests before
     assert.equal((await call("chat",{message})).status,429);
     const named=await (await call("chat",{message:"Tell me the going tariff for Chococino"},{"cf-connecting-ip":"192.0.2.11"})).json();
     assert.deepEqual(named.sales.ids,["2-5"]);
+    env.AI.run=async (_,options)=>{
+      assert.equal(options.messages.at(-2).content,"How about Mango Falooda?");
+      return {response:"I suggested [0-9] because you like mango."};
+    };
+    const followUp=await call("chat",{message:"Why that one?",channel:"shop",picks:["0-9"],history:[["mango","How about Mango Falooda?"]]},{"cf-connecting-ip":"192.0.2.12"});
+    assert.deepEqual(await followUp.json(),{text:"I suggested [0-9] because you like mango.",ids:["0-9"]});
     sqlite.exec("UPDATE totals SET count=80 WHERE event='chat'");
     assert.equal((await call("chat",{message},{"cf-connecting-ip":"192.0.2.10"})).status,429);
     assert.equal(calls,6);

@@ -135,11 +135,34 @@ function rememberExchange(question, answer) {
   if (conversation.length > 3) conversation.shift();
 }
 
-async function cloudGuideReply(text, signal, localReply, picks, sales, channel, catalog) {
-  const preferences = sales && ["budget","group","alternative"].includes(sales.tool) ? rankGuideProducts(readGuideMemory(),menu,null).map(item=>item.id) : [];
-  const fallback = () => sales ? salesDisplay({...runSalesTool(sales,catalog,preferences),channel},catalog,text) : localReply || (picks.length
-    ? chatLine("Which of those picks would you like to hear more about?", "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?", "Edha pathi innum therinjukanum?")
-    : chatChoices());
+async function cloudGuideReply(
+  text,
+  signal,
+  localReply,
+  picks,
+  sales,
+  channel,
+  catalog,
+) {
+  const preferences =
+    sales && ["budget", "group", "alternative"].includes(sales.tool)
+      ? rankGuideProducts(readGuideMemory(), menu, null).map((item) => item.id)
+      : [];
+  const fallback = () =>
+    sales
+      ? salesDisplay(
+          { ...runSalesTool(sales, catalog, preferences), channel },
+          catalog,
+          text,
+        )
+      : localReply ||
+        (picks.length
+          ? chatLine(
+              "Which of those picks would you like to hear more about?",
+              "எதைப் பற்றி இன்னும் தெரிஞ்சுக்கணும்?",
+              "Edha pathi innum therinjukanum?",
+            )
+          : chatChoices());
   if (personalDetails.test(text))
     return "Please leave out personal details. " + chatChoices();
   try {
@@ -165,7 +188,7 @@ async function cloudGuideReply(text, signal, localReply, picks, sales, channel, 
     if (answer.action === "soldOut")
       return "The matching items are marked sold out.";
     const items = answer.ids.map((id) =>
-      menu.find((item) => item.id === id && item.status !== "sold_out"),
+      catalog.find((item) => item.id === id && item.status !== "sold_out"),
     );
     if (items.some((item) => !item)) return fallback();
     const prose = answer.text.replace(
@@ -174,9 +197,264 @@ async function cloudGuideReply(text, signal, localReply, picks, sales, channel, 
     );
     const node = document.createElement("span");
     node.textContent = prose;
-    if (items.length) return showGuideItems(items, node.innerHTML);
+    if (items.length) recentGuideItems = items;
     return node.innerHTML;
   } catch {
     return fallback();
   }
+}
+
+function freshTaste() {
+  return { format: null, likes: [], avoid: [], seen: new Set(), asked: false };
+}
+let chatTaste = freshTaste();
+
+// Only retain recognised constraints for this open chat. Raw turns stay bounded.
+function tasteReply(q, catalog, previous) {
+  const t = guideText(q)
+    .replace(/[.!?\\]+$/g, "")
+    .trim();
+  if (
+    personalDetails.test(q) ||
+    /allerg|alerg|intoleran|peanut|cashew|nuts?\b|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|gluten|ingredient|egg|dairy|\bveg\b|safe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk|pregnan|party|birthday|bulk/.test(
+      q,
+    )
+  )
+    return null;
+  if (/[\u0b80-\u0bff]/.test(t)) chatLanguage = "ta";
+  else if (
+    /\b(?:venum|venda\w*|pidik\w*|pudik\w*|enak\w*|enna|edha\w*|soll\w*|pann\w*|vera|illai|illa|iruk\w*|yen|aama|seri|ah|la|vanakkam|maari|mattum|konjam|theriyala)\b/.test(
+      t,
+    )
+  )
+    chatLanguage = "mix";
+  else if (
+    /\b(?:i|want|like|what|please|hey|hello|suggest|recommend|why|instead|anything)\b/.test(
+      t,
+    )
+  )
+    chatLanguage = "en";
+  const ask = () => {
+    chatTaste.asked = true;
+    return chatTaste.format
+      ? chatLine(
+          "Which flavour would you like — chocolate, something fruity, or another favourite?",
+          "எந்தச் சுவை பிடிக்கும்? சாக்லேட்டா, பழச் சுவையா, வேற ஏதாவதா?",
+          "Endha flavour pidikkum? Chocolate ah, fruity ah, illa vera edhavatha?",
+        )
+      : chatChoices();
+  };
+  if (/^(start over|reset|new chat|முதலில் இருந்து|thirumba start)$/.test(t)) {
+    chatTaste = freshTaste();
+    recentGuideItems = [];
+    conversation.length = 0;
+    return ask();
+  }
+  if (
+    /why.*ask|didn.?t.*ask|don.?t.*(?:repeat|reply|menu|again)|stop.*(?:menu|repeat)|same menu|sam emenu|கேட்கல|திரும்ப.*மெனு|kekkal|kekkala|same.*vendam/.test(
+      t,
+    )
+  ) {
+    recentGuideItems = [];
+    chatTaste.likes = [];
+    return (
+      chatLine(
+        "Sorry, I jumped ahead. ",
+        "மன்னிக்கவும், அவசரப்பட்டுட்டேன். ",
+        "Sorry, naan avasarapattuten. ",
+      ) + ask()
+    );
+  }
+  if (/^(?:hi+|hello+|hey+|vanakkam|வணக்கம்|ஹாய்|ஹலோ|hi buddy)$/.test(t)) {
+    chatTaste.likes = [];
+    recentGuideItems = [];
+    return chatLine("Hey! ", "வணக்கம்! ", "Vanakkam! ") + ask();
+  }
+  if (/^(?:thanks|thank you|நன்றி|nandri)$/.test(t))
+    return chatLine("Anytime!", "மகிழ்ச்சி!", "Sandhosham!");
+  if (/^(?:s|yes|yeah|ok|okay|aama|seri|ஆம்|ஆமா|சரி)?$/.test(t)) {
+    if (previous.length && !chatTaste.asked)
+      return chatLine(
+        "Would you like the price, or should we try another flavour?",
+        "விலை தெரியணுமா, வேற சுவை பார்க்கலாமா?",
+        "Price venuma, illa vera flavour paakalaama?",
+      );
+    return chatTaste.asked
+      ? chatLine(
+          "Even one flavour is enough. What do you usually go for?",
+          "ஒரு சுவை சொன்னாலே போதும். வழக்கமா என்ன விரும்புவீங்க?",
+          "Oru flavour sonna podhum. Usually enna pidikkum?",
+        )
+      : ask();
+  }
+  let flavours = guideKeys(guideFlavours, t);
+  const formats = guideKeys(guideFormats, t);
+  const format =
+    formats[0] ?? (/ice[ -]?creams?|ஐஸ்\s*கிரீம்/.test(t) ? "3" : null);
+  const fruity = /fruit[y]?|பழச்|பழம்|pazham/.test(t);
+  const more =
+    /^(?:more|other options|something else|another one|vera.*|வேற.*|anything else|show more)$/.test(
+      t,
+    );
+  const surprise =
+    /surprise me|anything is fine|you (?:choose|pick)|edhuvena|எதுவும் சரி/.test(
+      t,
+    );
+  if (
+    /₹|\d|price|cost|rate|budget|compare|difference|sold out|delivery|zomato|order|shop|address|where|hours|open|location|direction|evlo|evalo|kulla|விலை|எவ்வளவு|கடை|ரூபா|எவ்ளோ|which one|second|first|last one|favourite[s]? from|usual|last time/.test(
+      t,
+    )
+  )
+    return null;
+  if (
+    catalog.some(
+      (p) =>
+        guideText(p.name) === t &&
+        (p.status === "sold_out" || !flavours.length),
+    )
+  )
+    return null;
+  if (previous.length && /^(why|why that|why this|yen|ஏன்)$/.test(t)) {
+    const matches = salesFlavours(previous[0]).filter((f) =>
+      chatTaste.likes.includes(f),
+    );
+    if (!matches.length) return null;
+    return (
+      chatLine(
+        "I picked it because it matches your preference for ",
+        "நீங்க விரும்பிய சுவை இதுல இருக்கு — ",
+        "Neenga ketta flavour idhula irukku — ",
+      ) +
+      matches.join(" + ") +
+      "."
+    );
+  }
+  // A correction is different from a request for both flavours together.
+  if (flavours.length === 2) {
+    const parts = t.split(
+      /\s*(?:,| but | instead |vendam|venam|வேண்டாம்|பிடிக்கல|வேணாம்)\s*/,
+    );
+    if (
+      parts.length === 2 &&
+      /^(?:no |not |i don.?t like )|vendam|venam|வேண்டாம்|பிடிக்கல|வேணாம்/.test(t)
+    ) {
+      const reject = guideKeys(guideFlavours, parts[0]),
+        keep = guideKeys(guideFlavours, parts[1]);
+      if (reject.length === 1 && keep.length === 1) {
+        chatTaste.avoid = [...new Set([...chatTaste.avoid, ...reject])];
+        flavours = keep;
+      }
+    }
+  }
+  if (
+    formats.length > 1 ||
+    flavours.length > 1 ||
+    /\b(?:why|how|when|describe|explain|difference|between|what is|tell me about)\b/.test(
+      t,
+    )
+  )
+    return null;
+  const negative =
+    /\b(?:no|not|without|except|hate|dislike|don.?t like|avoid|vendam|venaam|venam|pidikala|pudikala|pidikkathu|pidikadhu)\b|வேண்டாம்|வேணாம்|பிடிக்கல|பிடிக்காது|இல்லாமல்/.test(
+      t,
+    );
+  if (negative && guideKeys(guideFlavours, t).length < 2) {
+    if (flavours.length)
+      chatTaste.avoid = [...new Set([...chatTaste.avoid, ...flavours])];
+    else if (format) chatTaste.format = null;
+    else if (previous.length) previous.forEach((p) => chatTaste.seen.add(p.id));
+    chatTaste.likes = [];
+    recentGuideItems = [];
+    return chatLine(
+      "Got it. What would you prefer instead?",
+      "சரி. அதற்கு பதிலா என்ன பிடிக்கும்?",
+      "Seri, adhukku badhila enna pidikkum?",
+    );
+  }
+  if (
+    !format &&
+    !flavours.length &&
+    !fruity &&
+    !more &&
+    !surprise &&
+    !/^drinks?$/.test(t)
+  ) {
+    if (
+      /suggest|recommend|something sweet|dessert|help me choose|what should i|what can i|options|venum|enna try|sollunga|பரிந்துரை|வேணும்|வேண்டும்|என்ன சாப்பிட|என்ன வாங்க/.test(
+        t,
+      )
+    )
+      return ask();
+    return null;
+  }
+  if (format) chatTaste.format = format;
+  if (!format && /^drinks?$/.test(t)) chatTaste.format = "6";
+  if (flavours.length)
+    chatTaste.avoid = chatTaste.avoid.filter((f) => !flavours.includes(f));
+  if (flavours.length || fruity)
+    chatTaste.likes =
+      fruity && !flavours.length
+        ? ["mango", "strawberry", "lychee", "pineapple"]
+        : flavours;
+  if (!chatTaste.likes.length && !surprise && !more) return ask();
+  if (more && !previous.length && !chatTaste.likes.length) return ask();
+  if (more) previous.forEach((p) => chatTaste.seen.add(p.id));
+  const choices = catalog.filter((p) => {
+    if (
+      p.pack ||
+      p.status === "sold_out" ||
+      p.name.includes("·") ||
+      (more && chatTaste.seen.has(p.id))
+    )
+      return false;
+    if (chatTaste.format && (p.kind ?? p.id.split("-")[0]) !== chatTaste.format)
+      return false;
+    const fs = salesFlavours(p);
+    return (
+      !chatTaste.avoid.some((f) => fs.includes(f)) &&
+      (!chatTaste.likes.length || chatTaste.likes.some((f) => fs.includes(f)))
+    );
+  });
+  if (!choices.length) {
+    recentGuideItems = [];
+    chatTaste.asked = true;
+    if (more)
+      return chatLine(
+        "I couldn’t find another match. Which other flavour would you try?",
+        "மேலும் பொருத்தமானது கிடைக்கவில்லை. வேற எந்தச் சுவை பார்க்கலாம்?",
+        "Vera match kidaikala. Vera endha flavour try pannalaam?",
+      );
+    return chatLine(
+      "I couldn’t find a match on this menu. Want to change the flavour or dessert type?",
+      "இந்த மெனுவில் பொருத்தமானது கிடைக்கவில்லை. சுவையை மாற்றலாமா, வேறு வகை பார்க்கலாமா?",
+      "Indha menu la match kidaikala. Flavour maathalama, illa vera type paakalaama?",
+    );
+  }
+  const ranked = rankGuideProducts(
+    readGuideMemory(),
+    choices.map((p) => (p.c ? p : { ...p, c: { id: p.kind } })),
+    null,
+  );
+  const pick =
+    choices.find((p) => guideText(p.name) === t) ??
+    ranked[0] ??
+    choices.find((p) => chatTaste.likes.includes(guideText(p.name))) ??
+    choices[0];
+  recentGuideItems = [pick];
+  chatTaste.seen.add(pick.id);
+  chatTaste.asked = false;
+  if (flavours.length) {
+    // Never learn the rejected half of "not mango, chocolate".
+    recommendWithGuideMemory(
+      [flavours[0], guideFormatNames[chatTaste.format]]
+        .filter(Boolean)
+        .join(" "),
+      menu,
+    );
+  }
+  return chatLine(
+    "How about " + pick.name + "? Want the price or another option?",
+    pick.name + " எப்படி? விலை சொல்லவா, வேறு ஏதாவது பார்க்கலாமா?",
+    pick.name + " epdi? Price sollava, illa vera option paakalaama?",
+  );
 }

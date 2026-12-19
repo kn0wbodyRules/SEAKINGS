@@ -49,6 +49,9 @@ function shopCatalogue(products, printed) {
   });
 }
 function channelRequest(input, products, previous, channel) {
+  // Explanations and feedback need the dialogue model, even if a product is named.
+  if (/\b(?:why|describe|explain|tell me about|what is|taste like|yen|epdi)\b|ஏன்|எப்படி/.test(guideText(input)) &&
+      !/₹|\d|price|cost|budget|compare|evlo|விலை|எவ்வளவு/i.test(input)) return null;
   // Explicit quantities for a named dessert also work without a guest count.
   const qty = salesNumbers(guideText(input)).match(
     /(?:^|\s)(\d{1,2})\s+([a-z].*)/,

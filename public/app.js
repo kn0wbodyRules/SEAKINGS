@@ -315,6 +315,7 @@ $("#clearGuide").onclick = () => {
   lastSalesQuestion = "";
   choosePrices("shop");
   conversation.length = 0;
+  chatTaste = freshTaste();
   chatRequest?.abort();
   chatRequest = null;
   setSending(false);
@@ -371,7 +372,10 @@ $("#query").onsubmit = async (e) => {
   choosePrices(channel);
   const catalog=channel==="zomato"?menu:shopCatalogue(menu,printedRows);
   const previousRows=recentGuideItems.map(p=>catalog.find(row=>row.id===p.id)).filter(Boolean);
-  const sales=channelRequest(question,catalog,previousRows,channel);
+  const line = tasteReply(q, catalog, previousRows);
+  const bubble = document.createElement("span");
+  if (line) bubble.textContent = line;
+  const sales = line ? null : channelRequest(question,catalog,previousRows,channel);
   const direct =
     /allerg|alerg|intoleran|peanut|cashew|nut[ -]?free|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|nuts? free|gluten|ingredient|egg|dairy|\bveg\b|\bsafe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk/.test(q)
       ? "Please confirm ingredients with the shop." + call
@@ -384,14 +388,14 @@ $("#query").onsubmit = async (e) => {
             : /\b(?:hours?|open|closing)\b/.test(q)
               ? "Please call for today’s hours." + call
               : null;
-  let reply = direct;
-  if (!direct) {
+  let reply = direct || bubble.innerHTML;
+  if (!direct && !line) {
     const previous = recentGuideItems;
     if(sales && (sales.tool==="budget"||sales.tool==="group"))lastSalesQuestion=question;
     reply = sales || channel!=="zomato" ? null : chatFollowUp(q) ?? guideMenuReply(q);
-    const refersToPicks = /\b(?:why|compare|difference|that one|those|which one|edhu|yen)\b|ஏன்|வித்தியாசம்/.test(q);
+    const refersToPicks = /\b(?:why|compare|difference|that one|those|which one|it|this|that|adhu|idhu|edhu|yen)\b|ஏன்|வித்தியாசம்|அது|இது/.test(q);
     const picks = sales ? previousRows.slice(0,3).map(item=>item.id) : recentGuideItems === previous && !refersToPicks
-      ? [] : recentGuideItems.filter(item=>item.status !== "sold_out").map(item=>item.id);
+      ? [] : recentGuideItems.filter(item=>item && item.status !== "sold_out").slice(0,3).map(item=>item.id);
     const exactMiss = reply && !picks.length && /couldn’t find|menu la illa|கிடைக்கவில்லை|sold out/.test(reply);
     if (!exactMiss) {
       const controller = new AbortController();
@@ -418,7 +422,7 @@ $("#query").onsubmit = async (e) => {
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
   if (!direct) {
     const lastReply = messages.lastElementChild;
-    rememberExchange(q, lastReply.firstElementChild?.textContent || lastReply.textContent);
+    rememberExchange(q, lastReply.innerText || lastReply.textContent);
   }
   messages.scrollTop = Math.min(messages.scrollHeight, messages.lastElementChild.offsetTop - 8);
 };
