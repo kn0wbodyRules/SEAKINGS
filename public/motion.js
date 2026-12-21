@@ -19,7 +19,6 @@
     ".split .text > :not(h1)",
     ".local > *",
     ".hello > :not(svg):not(h2)",
-    ".menugroup .products",
     ".pickHead > :not(h2)",
     "footer > div",
   ].join(",");
@@ -117,14 +116,15 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
           invalidateOnRefresh: true,
         },
       });
-      cards.forEach((card) =>
+      // Each card sways like a boat on a swell as it crosses the screen.
+      cards.forEach((card, i) =>
         gsap.fromTo(
-          card.querySelector("img"),
-          { rotate: -9, scale: 0.88 },
+          card.parentNode,
+          { rotate: -5, y: i % 2 ? 34 : -10 },
           {
-            rotate: 7,
-            scale: 1,
-            ease: "none",
+            rotate: 5,
+            y: i % 2 ? -10 : 34,
+            ease: "sine.inOut",
             scrollTrigger: {
               trigger: card,
               containerAnimation: glide,
