@@ -1,0 +1,185 @@
+/* Motion layer styles. See motion.js. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent],
+.lenis dialog,
+.lenis #drawer {
+  overscroll-behavior: contain;
+}
+
+/* Split headlines: each word clips its letters so they rise like a wave. */
+h1 .word-mask,
+h2 .word-mask {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* ---------- Product showcase ---------- */
+.pickings {
+  position: relative;
+  background: var(--cream);
+  padding: 12svh 0 9svh;
+  display: grid;
+  gap: 4svh;
+  justify-items: center;
+  overflow: clip;
+}
+.pickHead {
+  text-align: center;
+  padding: 0 5%;
+}
+.rotator {
+  margin-top: 18px;
+  font-size: clamp(1.1rem, 1.7vw, 1.45rem);
+}
+.rot {
+  display: inline-grid;
+  overflow: clip;
+  vertical-align: bottom;
+  color: var(--orange);
+  font-weight: 800;
+  min-width: 8.5em;
+  text-align: left;
+}
+.rot span {
+  grid-area: 1 / 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rot span:not(:first-child) {
+    visibility: hidden;
+  }
+}
+.strip {
+  width: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 7%;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.track {
+  list-style: none;
+  margin: 0;
+  padding: 2svh 7% 4svh;
+  display: flex;
+  gap: clamp(16px, 2.4vw, 34px);
+  width: max-content;
+}
+.track li {
+  scroll-snap-align: start;
+}
+.pick {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  width: clamp(230px, 24vw, 330px);
+  aspect-ratio: 3 / 4;
+  padding: 0 22px 28px;
+  border-radius: 34px;
+  background: var(--tint, #f4ddbd);
+  text-align: center;
+  text-decoration: none;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    box-shadow 0.25s,
+    translate 0.25s,
+    scale 0.15s;
+}
+.pick img {
+  position: absolute;
+  inset: 6% 8% auto;
+  width: 84%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 22px #092f3530);
+}
+.pickCat {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.pick strong {
+  font:
+    700 1.6rem/1.05 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.pick:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .pick:hover {
+    translate: 0 -6px;
+    box-shadow: 0 16px 34px #092f3522;
+  }
+}
+/* Laptops: the section is pinned and the track glides sideways with scroll. */
+.pinned {
+  min-height: 100svh;
+  align-content: center;
+  padding-block: 9svh 5svh;
+}
+.pinned .strip {
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+.pinned .track {
+  will-change: transform;
+}
+@media (max-width: 759px) {
+  .pickings {
+    padding-top: 9svh;
+  }
+  .pick {
+    width: 72vw;
+  }
+}
+
+/* ---------- Tap feedback ---------- */
+.btn,
+.arrow {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    scale 0.12s;
+}
+.btn:active,
+.arrow:active,
+.pick:active {
+  scale: 0.96;
+}
+.ripple {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.22;
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
