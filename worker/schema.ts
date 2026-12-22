@@ -50,3 +50,37 @@ export const printedMenu = sqliteTable("printed_menu", {
  inr:integer().notNull(), productId:text("product_id").unique().references(()=>products.id),
  observed:text().notNull(), source:text().notNull()
 });
+
+// Ask Seakings memory (migration 0005, written by hand like 0003 and 0004).
+export const tasteNotes = sqliteTable(
+  "taste_notes",
+  {
+    id: text().primaryKey(),
+    note: text().notNull().default("{}"),
+    code: text().unique(),
+    seen: integer().notNull(),
+    created: integer().notNull(),
+  },
+  (t) => [index("taste_notes_seen").on(t.seen)],
+);
+export const visitors = sqliteTable(
+  "visitors",
+  {
+    id: text().primaryKey(),
+    noteId: text("note_id").notNull(),
+    folded: integer().notNull().default(0),
+    seen: integer().notNull(),
+  },
+  (t) => [index("visitors_note").on(t.noteId), index("visitors_seen").on(t.seen)],
+);
+export const chatTurns = sqliteTable(
+  "chat_turns",
+  {
+    visitor: text().notNull(),
+    at: integer().notNull(),
+    role: text().notNull(),
+    content: text().notNull(),
+    facts: text(),
+  },
+  (t) => [index("chat_turns_visitor").on(t.visitor, t.at), index("chat_turns_at").on(t.at)],
+);

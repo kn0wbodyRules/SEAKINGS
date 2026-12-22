@@ -160,7 +160,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "Ask Seakings sends your question, up to six recent exchanges and matching or preferred product IDs to Cloudflare Workers AI for replies. Clearing chat or reloading removes the conversation from this page. Your browser remembers up to 24 menu requests in that browser for 30 days, using only recognised flavours, dessert types and product IDs. Clear chat and memory in Ask Seakings to remove them. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "Ask Seakings remembers your ice cream tastes, not who you are. Your browser keeps a random ID. The shop\u2019s Cloudflare server keeps a short taste note for that ID (flavours you like or skip, usual group size, budget, language) and your recent chat messages, so the chat can pick up where you left off. It never saves names, phone numbers, email addresses or health details, and allergy questions are not saved. Chat messages are deleted after 30 days, and taste notes after 6 months without a visit. Your question, recent messages and taste note go to Cloudflare Workers AI to write each reply. A taste code is optional: it lets you bring the same taste note to another phone, and anyone with the code can see those tastes. Tap Forget me in Ask Seakings to delete the note, the code and the chat at once. Your browser also remembers up to 24 menu requests for 30 days to rank picks. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -311,10 +311,9 @@ function setupDrag() {
 const guide = $("#guide");
 $("#messages").innerHTML = guideIntro;
 initAssistant();
-$("#clearGuide").onclick = () => {
+function resetGuide() {
   lastSalesQuestion = "";
   choosePrices("shop");
-  conversation.length = 0;
   chatTaste = freshTaste();
   chatRequest?.abort();
   chatRequest = null;
@@ -323,11 +322,98 @@ $("#clearGuide").onclick = () => {
   chatLanguage = "en";
   clearGuideMemory();
   $("#messages").innerHTML = guideIntro;
+}
+function guideNotice(text) {
   const status = document.createElement("p");
-  status.textContent = "Chat and saved preferences cleared.";
+  status.className = "notice";
+  status.textContent = text;
   $("#messages").append(status);
+  $("#messages").scrollTop = $("#messages").scrollHeight;
+  return status;
+}
+// Forget me: deletes the taste note, the taste code and the chat on the server, then starts fresh.
+$("#clearGuide").onclick = async () => {
+  const ok = await forgetMe();
+  resetGuide();
+  guideNotice(
+    ok
+      ? "Done. I've forgotten your tastes, your taste code and our chats."
+      : "I couldn't reach the shop's server, so nothing was deleted yet. Please try Forget me again in a moment.",
+  );
   $("#query input").focus();
 };
+// Taste code: carry the taste note to another phone, or back after clearing the browser.
+$("#tasteCode").onclick = async () => {
+  if (!readVisitor()) {
+    guideNotice("Chat with me first so there's something to remember, then ask for your taste code.");
+    return;
+  }
+  let code = readTasteCode();
+  if (!code) {
+    const { status, body } = await memoryCall("code").catch(() => ({ status: 0 }));
+    if (status !== 200) {
+      guideNotice(status === 429 ? "Give it a minute and try again." : "I couldn't make a taste code right now. Please try again.");
+      return;
+    }
+    code = body.code;
+    writeTasteCode(code);
+  }
+  const box = document.createElement("div");
+  box.className = "reply tasteCard";
+  box.innerHTML = `<p>Your taste code is <strong></strong>. On another phone, open Ask Seakings, tap ••• and choose “I have a taste code”, or scan this.</p>${qrSvg(tasteLink(code))}<p class="small">It holds only your ice cream tastes. Anyone with the code can see them, so share it only with yourself.</p><button type="button" class="under" data-copy>Copy the link</button>`;
+  box.querySelector("strong").textContent = code;
+  box.querySelector("[data-copy]").onclick = async (e) => {
+    try {
+      await navigator.clipboard.writeText(tasteLink(code));
+      e.target.textContent = "Link copied";
+    } catch {
+      e.target.textContent = "Copy didn't work. Type the code instead.";
+    }
+  };
+  $("#messages").querySelector(".welcome")?.remove();
+  $("#messages").append(box);
+  box.scrollIntoView({ block: "nearest" });
+};
+function askForTasteCode(prefill = "") {
+  const box = document.createElement("form");
+  box.className = "reply tasteCard";
+  box.innerHTML = `<p>Type your taste code to bring your tastes to this phone.</p><input aria-label="Taste code" placeholder="SEA-XXXXXX" maxlength="12" autocomplete="off" autocapitalize="characters"><button class="btn dark">Bring back my tastes</button><p class="small" aria-live="polite"></p>`;
+  const input = box.querySelector("input"),
+    note = box.querySelector(".small");
+  input.value = prefill;
+  box.onsubmit = async (e) => {
+    e.preventDefault();
+    const { status, body } = await memoryCall("restore", { code: input.value }).catch(() => ({ status: 0 }));
+    if (status === 200) {
+      if (body.visitor) writeVisitor(body.visitor);
+      writeTasteCode(null);
+      box.innerHTML = "";
+      const done = document.createElement("p");
+      done.textContent = body.likes?.length
+        ? "Welcome back! I remember you like " + body.likes.join(", ") + "."
+        : "Welcome back! Your taste note is linked to this phone now.";
+      box.append(done);
+      return;
+    }
+    note.textContent =
+      status === 404 ? "I couldn't find that code. Check the letters and try again."
+      : status === 400 ? "Taste codes look like SEA- and 6 letters or numbers."
+      : status === 429 ? "Too many tries. Wait a minute, then try again."
+      : "I couldn't reach the shop's server. Please try again.";
+  };
+  $("#messages").querySelector(".welcome")?.remove();
+  $("#messages").append(box);
+  input.focus();
+}
+$("#useCode").onclick = () => askForTasteCode();
+if (pendingTasteCode) {
+  // Opened from a taste code link or QR: offer to bring the tastes back, never do it silently.
+  addEventListener("load", () => {
+    $("#ask").click();
+    askForTasteCode(pendingTasteCode);
+  }, { once: true });
+}
+$("#closeGuide").addEventListener("click", endConversation);
 
 function guideMenuReply(query) {
   const { kind, items, reused, personalised } = recommendWithGuideMemory(query, menu);
@@ -414,8 +500,6 @@ $("#query").onsubmit = async (e) => {
   }
   if (controller.signal.aborted) return;
   messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
-  const lastReply = messages.lastElementChild;
-  rememberExchange(raw,lastReply.innerText || lastReply.textContent);
   messages.scrollTop = Math.min(messages.scrollHeight, messages.lastElementChild.offsetTop - 8);
 };
 function drawer(open) {

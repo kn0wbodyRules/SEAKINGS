@@ -536,3 +536,49 @@
   width:auto;
   mask-image:linear-gradient(to right,transparent,#000 19% 81%,transparent);
 }
+
+/* Ask Seakings memory: taste code card, saved-taste line, notices */
+.reply small.remembered {
+  display: block;
+  margin-top: 8px;
+  color: #08494b;
+  font-size: 13px;
+}
+#guide .tasteCard {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+#guide .tasteCard p {
+  margin: 0;
+}
+#guide .tasteCard .small {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.tasteQr {
+  width: min(180px, 60vw);
+  height: auto;
+  border-radius: 12px;
+}
+#guide .tasteCard input {
+  width: 100%;
+  max-width: 260px;
+  font: 600 18px/1.2 "DM Sans", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 10px 12px;
+  border: 1.5px solid #08494b;
+  border-radius: 12px;
+  background: #fff;
+  color: #092f35;
+}
+#messages .notice {
+  font-size: 14px;
+  color: #08494b;
+}
+#guideOptions .under {
+  display: block;
+  margin-top: 6px;
+  text-align: start;
+}

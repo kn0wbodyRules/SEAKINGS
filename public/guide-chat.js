@@ -125,15 +125,11 @@ function anotherGuideReply() {
     : chatChoices();
 }
 
-const conversation = [];
+// Names are fine (they're only used in the current chat). Contact details stay out.
+const contactDetails =
+  /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my address|my phone)\b/i;
 const personalDetails =
   /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my name is|my address|my phone|en peru)\b|என் பெயர்/i;
-
-function rememberExchange(question, answer) {
-  if (personalDetails.test(question) || personalDetails.test(answer)) return;
-  conversation.push([question, answer.replace(/\s+/g, " ").slice(0, 300)]);
-  if (conversation.length > 6) conversation.shift();
-}
 
 async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
   if (
@@ -142,32 +138,38 @@ async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
     )
   )
     return "Please confirm ingredients with the shop." + call;
+  // The Worker is the one brain. This simple guide only answers when the shop can't be reached.
   const fallback = () =>
     signal.aborted
       ? ""
-      : "<small>Offline guide · உள்ளூர் வழிகாட்டி</small><br>" + offline();
-  if (personalDetails.test(text))
-    return "Please leave out personal details. " + chatChoices();
+      : "<small>No connection right now · simple guide</small><br>" + offline();
+  if (contactDetails.test(text))
+    return "Please leave out phone numbers, email addresses and links. " + chatChoices();
   try {
     const preferences = rankGuideProducts(readGuideMemory(), menu, null).map(
       (p) => p.id,
     );
-    const history = conversation.slice();
-    const payload = { message: text, history, picks, preferences, channel };
-    while (
-      history.length &&
-      new TextEncoder().encode(JSON.stringify(payload)).length > 6000
-    )
-      history.shift();
+    noteNickname(text);
+    // The Worker keeps the conversation, so only the visitor token is sent, never history.
+    const payload = { message: text, picks, preferences, channel, visitor: readVisitor() };
+    if (chatNickname) payload.nickname = chatNickname;
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
     });
+    if (response.status === 429 && !signal.aborted)
+      return chatLine(
+        "You're typing faster than I can scoop. Give me a few seconds and send that again.",
+        "கொஞ்சம் பொறுங்க, சில வினாடிகளில் மீண்டும் அனுப்புங்க.",
+        "Konjam wait pannunga, few seconds la thirumba anuppunga.",
+      );
     if (!response.ok || signal.aborted) return fallback();
     const answer = await response.json();
     if (signal.aborted) return fallback();
+    if (answer.visitor) writeVisitor(answer.visitor);
+    chatTouched = true;
 
     if (answer.action === "safety")
       return "Please confirm ingredients with the shop." + call;
@@ -219,7 +221,8 @@ async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
         lastSalesQuestion = salesQuestion(guideText(text));
       return (
         (node.innerHTML ? "<p>" + node.innerHTML + "</p>" : "") +
-        salesDisplay(answer.sales, answer.rows, text)
+        salesDisplay(answer.sales, answer.rows, text) +
+        rememberedNote(answer.remembered)
       );
     }
     const action = {
@@ -228,10 +231,25 @@ async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
       call: () => call,
       party: () => link("party", "Plan a celebration"),
     }[answer.action];
-    return node.innerHTML + (action ? action() : "");
+    return node.innerHTML + (action ? action() : "") + rememberedNote(answer.remembered);
   } catch {
     return fallback();
   }
+}
+
+// A quiet line that says what Ask Seakings will remember. Flavour words only.
+function rememberedNote(saved) {
+  if (!saved) return "";
+  const parts = [];
+  if (saved.likes?.length) parts.push("you like " + saved.likes.join(", "));
+  if (saved.avoid?.length) parts.push("you skip " + saved.avoid.join(", "));
+  if (saved.group) parts.push("you usually come as " + saved.group);
+  if (saved.budget) parts.push("budget around ₹" + saved.budget);
+  if (!parts.length) return "";
+  const line = document.createElement("small");
+  line.className = "remembered";
+  line.textContent = "Saved to your taste note: " + parts.join(" · ");
+  return line.outerHTML;
 }
 
 function freshTaste() {
@@ -277,7 +295,6 @@ function tasteReply(q, catalog, previous) {
   if (/^(start over|reset|new chat|முதலில் இருந்து|thirumba start)$/.test(t)) {
     chatTaste = freshTaste();
     recentGuideItems = [];
-    conversation.length = 0;
     return ask();
   }
   if (
