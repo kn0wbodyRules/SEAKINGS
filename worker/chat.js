@@ -505,7 +505,14 @@ async function handleChat(req, db, env, body) {
     action: undefined,
     remember: undefined,
     prices: new Set(
-      [plan?.total, plan?.budget, plan?.minimum, ...salesNumbers(guideText(message)).matchAll(/\d{2,5}/g)]
+      [
+        plan?.total,
+        plan?.budget,
+        plan?.minimum,
+        ...salesNumbers(guideText(message)).matchAll(/\d{2,5}/g),
+        // Prices already shown earlier in this conversation may be repeated.
+        ...history.flatMap(([, answer]) => [...answer.matchAll(/₹\s*(\d{2,5})/g)].map((m) => m[1])),
+      ]
         .flat()
         .map(Number)
         .filter((n) => n > 0),
