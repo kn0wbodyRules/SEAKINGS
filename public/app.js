@@ -559,6 +559,7 @@ function navigate() {
   cancelAnimationFrame(navTimer);
   const wipe = $("#wipe");
   wipe.getAnimations().forEach((a) => a.cancel());
+  window.SeakingsTide?.cancel();
   const previous = route;
   const nextPath = location.hash;
   guide.close();
@@ -625,6 +626,11 @@ function navigate() {
   if (fast) {
     swap();
     main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
+    return;
+  }
+  // The motion layer (motion.js) brings the tide transition. Without it, the simple wave wipe runs.
+  if (window.SeakingsTide) {
+    SeakingsTide.play(swap, previous, nextPath);
     return;
   }
   const transition = wipe.animate(

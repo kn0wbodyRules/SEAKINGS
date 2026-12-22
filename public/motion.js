@@ -32,6 +32,7 @@
     if (lenis || !window.Lenis || reduced.matches || !laptop.matches) return;
     lenis = new Lenis({
       autoRaf: false,
+      lerp: 0.09,
       allowNestedScroll: true,
       // Chat, drawer and sideways lists keep their own native scrolling.
       prevent: (node) =>
@@ -237,6 +238,93 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
     },
     { passive: true },
   );
+
+  // ---------- Page transition: the tide ----------
+  // Three waves (coral, orange, deep sea) roll across, the page changes while
+  // the sea covers it, the scoop orb bobs up with the page name, then the tide
+  // rolls out and the new page rises in. Phones: the tide rises from below.
+  // Laptops: it sweeps sideways, forward or back depending on where you go.
+  const order = ["home", "menu", "item", "finder", "story", "party", "visit", "help"];
+  const phone = matchMedia("(max-width: 759px)");
+  const tide = document.createElement("div");
+  tide.id = "tide";
+  tide.setAttribute("aria-hidden", "true");
+  tide.innerHTML =
+    '<div class="band b1"></div><div class="band b2"></div><div class="band b3"></div>' +
+    '<div class="tideMark"><img src="assets/orb.webp" alt="" decoding="async"><span></span></div>';
+  document.body.append(tide);
+  const bands = [...tide.querySelectorAll(".band")],
+    mark = tide.querySelector(".tideMark"),
+    label = tide.querySelector(".tideMark span");
+  let tideRun = null;
+  const routeOf = (hash) => hash.replace(/^#/, "").split("/")[0] || "home";
+  function placeName(hash) {
+    const [page, id] = hash.replace(/^#/, "").split("/");
+    if (page === "item") return menu.find((m) => m.id === id)?.name ?? "Seakings";
+    return pages[page] ?? "Seakings";
+  }
+  function cancelTide() {
+    if (!tideRun) return;
+    tideRun.kill();
+    tideRun = null;
+    gsap.set([...bands, mark, main], { clearProps: "all" });
+    tide.className = "";
+  }
+  function playTide(swap, previous, nextPath) {
+    cancelTide();
+    const up = phone.matches;
+    const forward = order.indexOf(routeOf(nextPath)) >= order.indexOf(previous ?? "home");
+    const axis = up ? "yPercent" : "xPercent";
+    const start = up ? 118 : forward ? -118 : 118;
+    tide.className = "on" + (up ? " up" : "");
+    label.textContent = placeName(nextPath);
+    gsap.set(bands, { xPercent: 0, yPercent: 0, [axis]: start, "--roll": "0px" });
+    gsap.set(mark, { autoAlpha: 0, scale: 0.55, y: 26, rotate: -8 });
+    tideRun = gsap
+      .timeline({
+        defaults: { ease: "power3.inOut" },
+        onComplete: () => {
+          tide.className = "";
+          tideRun = null;
+        },
+      })
+      .to(bands, { [axis]: 0, duration: 0.4, stagger: 0.05 })
+      .to(bands, { "--roll": "220px", duration: 1.15, ease: "none" }, 0)
+      .to(mark, { autoAlpha: 1, scale: 1, y: 0, rotate: 0, duration: 0.34, ease: "back.out(2.2)" }, 0.3)
+      // Swap only once the last wave fully covers the screen.
+      .add(() => {
+        // Building a page can block for a moment. Hold the tide while it does,
+        // so the waves carry on smoothly instead of jumping ahead afterwards.
+        const run = tideRun;
+        run.pause();
+        swap();
+        requestAnimationFrame(() => requestAnimationFrame(() => tideRun === run && run.resume()));
+        gsap.fromTo(
+          main,
+          up ? { y: 46, opacity: 0 } : { x: forward ? 70 : -70, opacity: 0 },
+          { x: 0, y: 0, opacity: 1, duration: 0.75, ease: "power3.out", delay: 0.2, clearProps: "all" },
+        );
+      }, 0.5)
+      .to(mark, { autoAlpha: 0, y: -18, scale: 1.06, duration: 0.22, ease: "power2.in" }, 0.64)
+      .to([...bands].reverse(), { [axis]: -start, duration: 0.44, stagger: 0.05 }, 0.66);
+  }
+  window.SeakingsTide = { play: playTide, cancel: cancelTide };
+
+  // ---------- Warm the next picture before it's needed ----------
+  // A hovered or touched dessert link decodes its photo early, so the page swap shows it at once.
+  const warmed = new Set();
+  function warm(e) {
+    const a = e.target.closest?.('a[href^="#item/"]');
+    const id = a?.hash.slice(6);
+    if (!id || warmed.has(id) || !/^\d+-\d+$/.test(id)) return;
+    warmed.add(id);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = "assets/products/" + id + ".webp";
+    img.decode?.().catch(() => {});
+  }
+  document.addEventListener("pointerover", warm, { passive: true });
+  document.addEventListener("touchstart", warm, { passive: true });
 
   startLenis();
   enhance();
