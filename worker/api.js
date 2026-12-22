@@ -226,12 +226,14 @@ async function handle(req, env) {
     );
   if (req.method !== "POST") return fail(405);
   if (!admin && req.headers.get("origin") !== url.origin) return fail(403);
-  if (!["/api/events", "/api/enquiries", "/api/manage/product", "/api/chat"].includes(path))
+  const memoryPaths = ["/api/memory/code", "/api/memory/restore", "/api/memory/forget", "/api/memory/end"];
+  if (![...memoryPaths, "/api/events", "/api/enquiries", "/api/manage/product", "/api/chat"].includes(path))
     return fail(404);
   if (path === "/api/enquiries" && !delivery(env)) return fail(503);
   const v = await input(req, path === "/api/chat" ? 6144 : 2048);
   if (!v || typeof v !== "object" || Array.isArray(v)) return fail(400);
   if (path === "/api/chat") return handleChat(req, db, env, v);
+  if (memoryPaths.includes(path)) return handleMemory(req, db, path, v);
   if (path === "/api/events") {
     if (
       !events.includes(v.event) ||

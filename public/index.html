@@ -38,10 +38,11 @@
     <script defer src="guide-memory.js?v=multilingual"></script>
     <script defer src="sales.js?v=talk4b"></script>
     <script defer src="sales-ui.js?v=talk4b"></script>
-    <script defer src="guide-chat.js?v=talk4b"></script>
+    <script defer src="taste-memory.js?v=memory1"></script>
+    <script defer src="guide-chat.js?v=memory1"></script>
     <link rel="stylesheet" href="assistant.css">
     <script defer src="assistant.js"></script>
-    <script defer src="app.js?v=talk4b"></script>
+    <script defer src="app.js?v=memory1"></script>
     <link rel="stylesheet" href="motion.css?v=motion1" />
     <script defer src="vendor/gsap.min.js?v=3.15.1"></script>
     <script defer src="vendor/ScrollTrigger.min.js?v=3.15.1"></script>
@@ -82,8 +83,10 @@
         <button aria-label="Chat options" id="guideMore" aria-expanded="false" aria-controls="guideOptions">•••</button>
         <div id="guideOptions" hidden>
           <a href="#finder">Find my flavour</a><a href="#visit">Find us</a><a href="#party">Celebrations</a>
-          <p>Preferences stay on this browser for 30 days. Matching IDs help rank picks. Cloudflare AI uses your question and up to six recent exchanges. Leave out personal details.</p>
-          <button type="button" class="under" id="clearGuide">Clear chat and memory</button>
+          <p>I remember your tastes, not who you are: no name, phone number or email. Chats are deleted after 30 days, and taste notes after 6 months without a visit.</p>
+          <button type="button" class="under" id="tasteCode">Use my tastes on another phone</button>
+          <button type="button" class="under" id="useCode">I have a taste code</button>
+          <button type="button" class="under" id="clearGuide">Forget me</button>
         </div>
       </div>
       <div id="messages" aria-live="polite" role="log"></div>
