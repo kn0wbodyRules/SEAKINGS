@@ -315,7 +315,10 @@ function rememberedLine(text, ids, sales, action, products) {
 }
 
 async function handleChat(req, db, env, body) {
-  if (!env.AI) return fail(503);
+  if (!env.AI) {
+    logProblem("AI binding missing");
+    return fail(503);
+  }
   const { message, history: sentHistory = [], picks = [], preferences = [] } = body;
   const memoryMode = Object.hasOwn(body, "visitor");
   if (
@@ -565,7 +568,8 @@ async function handleChat(req, db, env, body) {
       }
       text = "";
     }
-  } catch {
+  } catch (e) {
+    logProblem("chat model failed", e, { detail: false });
     return memoryMode ? backup() : fail(502);
   }
   let { sales, action } = state;
@@ -631,8 +635,10 @@ async function handleChat(req, db, env, body) {
     allowedPrices: state.prices,
     cut: result?.choices?.[0]?.finish_reason === "length",
   });
-  if (!checked && !(text === "" && (sales || action)))
+  if (!checked && !(text === "" && (sales || action))) {
+    logProblem("chat reply rejected");
     return memoryMode ? backup() : fail(502);
+  }
   return finish(
     { text: checked?.text ?? "", ids: checked?.ids ?? [], sales, action },
     { remember: state.remember },

@@ -23,6 +23,18 @@ const env = {
         all: () => ({ results: stmt.all(...params) }),
       };
     },
+    // Like D1: every statement in a batch is saved, or none of them are.
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const done = statements.map((s) => s.run());
+        sqlite.exec("COMMIT");
+        return done;
+      } catch (e) {
+        sqlite.exec("ROLLBACK");
+        throw e;
+      }
+    },
   },
 };
 const origin = "https://example.test";
@@ -317,6 +329,40 @@ test("older clients that send their own history still work", async () => {
   assert.equal(res.status, 200);
   assert.equal(seen[0].messages.length, 4);
   assert.equal((await res.json()).visitor, undefined);
+});
+
+// Collects what the Worker writes to its error log while a step runs.
+async function logged(step) {
+  const lines = [],
+    original = console.error;
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    await step();
+  } finally {
+    console.error = original;
+  }
+  return lines;
+}
+
+test("AI and server errors are logged without the customer's words", async () => {
+  const c = client();
+  fakeModel(new Error("5007: could not read 'my secret mango wish'"));
+  const ai = await logged(() => c.chat("my secret mango wish"));
+  assert.equal(ai.length, 1);
+  assert.deepEqual(JSON.parse(ai[0]), { problem: "chat model failed", error: "Error", code: "5007" });
+  fakeModel("Try [0-9] for ₹999, my secret mango wish!");
+  const rejected = await logged(() => c.chat("my secret mango wish"));
+  assert.deepEqual(rejected.map((l) => JSON.parse(l).problem), ["chat reply rejected"]);
+  const broken = { DB: { prepare() { throw Error("D1_ERROR: no such table: products 'my secret'"); } } };
+  const event = new Request(origin + "/api/events", {
+    method: "POST",
+    body: '{"event":"call"}',
+    headers: { origin, "content-type": "application/json" },
+  });
+  const server = await logged(async () => assert.equal((await worker.fetch(event, broken)).status, 503));
+  assert.equal(JSON.parse(server[0]).problem, "POST /api/events failed");
+  assert.match(server[0], /no such table: products/);
+  assert.doesNotMatch([...ai, ...rejected, ...server].join(), /secret/);
 });
 
 test("when the daily AI allowance is used up, memory mode still answers without calling the model", async () => {

@@ -7,6 +7,17 @@ const security = {
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: security });
 const fail = (status) => json({ error: status }, status);
+// Errors go to Workers logs. Quoted text is cut out, and AI errors keep only their
+// code, because an AI error can repeat what the customer typed.
+function logProblem(problem, error, { detail = true, ...facts } = {}) {
+  const text = String(error?.message ?? "");
+  const line = { problem, ...facts };
+  if (error) line.error = String(error.name || "Error").slice(0, 40);
+  if (error && detail) line.detail = text.replace(/(["'`]).*\1/gs, "[cut]").slice(0, 200);
+  const code = !detail && text.match(/^(?:\w+: )?(\d{3,5})\b/)?.[1];
+  if (code) line.code = code;
+  console.error(JSON.stringify(line));
+}
 const events = [
   "menu",
   "finder",
@@ -312,7 +323,10 @@ async function handle(req, env) {
       text: [v.occasion, v.date, v.guests + " guests", v.flavour].join("\n"),
     }),
   });
-  if (!response.ok) return fail(502);
+  if (!response.ok) {
+    logProblem("mail relay failed", null, { status: response.status });
+    return fail(502);
+  }
   await record(db, "enquiry").catch(() => {});
   return json({ accepted: true }, 202);
 }
@@ -320,7 +334,8 @@ export default {
   async fetch(req, env) {
     try {
       return await handle(req, env);
-    } catch {
+    } catch (e) {
+      logProblem(req.method + " " + new URL(req.url).pathname.slice(0, 40) + " failed", e);
       return fail(503);
     }
   },

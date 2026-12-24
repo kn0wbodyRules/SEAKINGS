@@ -51,7 +51,8 @@ async function memoryReady(db) {
   try {
     await db.prepare("SELECT 1 FROM visitors LIMIT 1").first();
     return true;
-  } catch {
+  } catch (e) {
+    logProblem("chat memory is off", e);
     return false;
   }
 }
