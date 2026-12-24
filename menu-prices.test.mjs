@@ -85,3 +85,14 @@ test("one renamed dessert loses only its own price, and the rename is logged", a
   assert.equal(menu.warnings.length, 1);
   assert.match(menu.warnings[0], new RegExp(renamed));
 });
+
+test("family packs show the shop's price for each size", async () => {
+  const menu = openMenu();
+  const pack = menu.products.find((p) => p.name === "Vanilla · Family Pack").id;
+  const other = menu.products.find((p) => p.name === "Pista Kishmish · 8 servings").id;
+  const row = (variant, inr, name = "Vanilla", page = "F14") => ({ sku: name + variant, page, variant, name, inr, productId: null });
+  const printed = [row("1 L", 450), row("500 ml", 230), row("1 piece", 80), row("scoop", 80, "Vanilla", "F8"), row("1 L", 600, "Pista Kishmish")];
+  await menu.load({ products: menu.products, printed, version: "1" });
+  assert.equal(menu.label(pack), "Shop menu 500 ml ₹230 · 1 L ₹450");
+  assert.equal(menu.label(other), "Ask at the shop", "a different size is not guessed");
+});

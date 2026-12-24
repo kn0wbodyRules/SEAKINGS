@@ -27,6 +27,14 @@ function priceLabel(m) {
   if (m.price) return "In shop ₹" + m.price;
   const printed = m.unmatched ? null : printedRows.find((r) => r.productId === m.id);
   if (printed) return "Shop menu ₹" + printed.inr;
+  const [name, size] = m.name.split(" · ");
+  if (size === "Family Pack" && !m.unmatched) {
+    // The printed menu lists each pack by size, on its own page. One piece is not a pack.
+    const sizes = ["500 ml", "1 L"]
+      .map((variant) => printedRows.find((r) => r.page === "F14" && r.name === name && r.variant === variant))
+      .filter(Boolean);
+    if (sizes.length) return "Shop menu " + sizes.map((r) => r.variant + " ₹" + r.inr).join(" · ");
+  }
   if (fixedPrice(m)) return "Zomato price ₹" + m.zomatoPrice;
   return "Ask at the shop";
 }
