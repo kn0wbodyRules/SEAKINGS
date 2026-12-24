@@ -329,7 +329,7 @@ function pricesAreTrue(text, { products, verified, said, formats, message }) {
 const forGroup = /\b(?:friends?|family|people|persons?|peru|kids|of us|wife|husband|son|daughter|grandma|grandpa|mom|dad|naanga|group)\b|பேர்|குடும்ப|நாங்க/i;
 // Returns the clean reply, or the reason it can't be shown. The reason is logged, the words never are.
 function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
-  let text = raw.replace(/\*\*|__|`/g, "").trim();
+  let text = raw.replace(/\*\*|__|`/g, "").replace(/^[ \t]*[*•-][ \t]+/gm, "").trim();
   if (cut) {
     const end = Math.max(...[".", "!", "?", "।"].map((c) => text.lastIndexOf(c)));
     text = end > 20 ? text.slice(0, end + 1) : "";
@@ -351,7 +351,8 @@ function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
     if (name)
       text = text
         .replaceAll(name + " [" + id + "]", "[" + id + "]")
-        .replaceAll("[" + id + "] " + name, "[" + id + "]");
+        .replaceAll("[" + id + "] " + name, "[" + id + "]")
+        .replaceAll("[" + id + "] (" + name + ")", "[" + id + "]");
   }
   // Stray brackets that aren't menu IDs are only punctuation.
   text = text.replace(/\[(?!(?:\d+-\d+|shop-[a-z0-9-]{1,80})\])([^\]]*)\]/g, "$1");
@@ -792,6 +793,8 @@ async function handleChat(req, db, env, body) {
     cut: result?.choices?.[0]?.finish_reason === "length",
     mostItems: forGroup.test(message) ? 6 : 3,
   });
+  // A plan that found nothing would only show an empty card under a good answer.
+  if (text && ["budget", "group", "browse"].includes(sales?.tool) && !sales.ids?.length) sales = undefined;
   // They asked for both prices, so show both even if the model says it can't.
   if (!sales && !action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
     sales = plan;

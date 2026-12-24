@@ -349,3 +349,10 @@ test("shop|map and other shorthand also become buttons", async () => {
   model("Hmm\nsearch|mango");
   assert.doesNotMatch((await ask("hello")).text, /\|/);
 });
+
+test("family lists read cleanly, with no empty card", async () => {
+  model("A mix for all of you:\n\n*   For you: [3-29] (Pista) - refreshing.\n*   For her: [3-25] (Chocolate) - a classic.\nTOOL|budget|600|nothing like this");
+  const family = await ask("my wife likes chocolate and I like pista, what should the family get?");
+  assert.equal(family.text, "A mix for all of you:\n\nFor you: [3-29] - refreshing.\nFor her: [3-25] - a classic.");
+  assert.ok(!family.sales || family.sales.ids.length > 0);
+});
