@@ -12,7 +12,6 @@ const formats = [
   ["Mix it up", 2],
 ];
 let taste, format;
-const picks = new Set();
 const finderShell =
   '<section id="flavour-quiz" aria-label="Flavour finder"></section>';
 const waves =
@@ -30,14 +29,6 @@ function suggestions() {
     .map((id) => options.find((m) => m.c.id === id))
     .filter(Boolean)
     .slice(0, 3);
-}
-function pickButton(m) {
-  const on = picks.has(m.id);
-  return `<button class="save" data-save="${m.id}" aria-pressed="${on}" aria-label="Save ${m.name}">${on ? "✓ Saved" : "+ Save"}</button>`;
-}
-function shortlist() {
-  const saved = menu.filter((m) => picks.has(m.id));
-  return `<div class="savedList">${saved.length ? `<h3>My picks</h3>${saved.map((m) => `<div class="row">${itemRow(m)}${pickButton(m)}</div>`).join("")}<p>Copy the names to find them on Zomato. You’ll add items there.</p><div class="actions"><button class="btn dark" data-copy>Copy my picks</button>${order}</div><div role="status"></div>` : ""}</div>`;
 }
 function choicePhoto(stage, index) {
   const ids = [
@@ -67,13 +58,12 @@ function drawFinder(interactive = false) {
     <${heading} tabindex="-1">${title}</${heading}>
     <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · Illustrative images."}</p>
     <div class="choices ${stage === 2 ? "matches" : ""}">
-    ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ↗</h3></a>${pickButton(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">↗</b></button>`).join("")}
+    ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ↗</h3></a>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">↗</b></button>`).join("")}
     </div><div class="actions">
     ${stage ? '<button class="under" data-back>← Back</button>' : ""}
     ${stage === 2 ? '<button data-reset class="under">Start again</button>' : '<button data-surprise class="under">Surprise me</button>'}
     ${link("menu", "Full menu", "under")}</div>
-    ${stage === 2 ? '<div class="actions">' + order + maps + "</div>" : ""}
-    ${shortlist()}</div>`;
+    ${stage === 2 ? '<div class="actions">' + order + maps + "</div>" : ""}</div>`;
   if (interactive) {
     host.querySelector(heading).focus({ preventScroll: true });
     host.scrollIntoView({
@@ -114,37 +104,9 @@ function drawFinder(interactive = false) {
     finderObserver.observe(host.querySelector(".choices"));
   }
 }
-document.addEventListener("click", async (e) => {
+document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.hasAttribute("data-save")) {
-    const id = b.dataset.save;
-    if (picks.has(id)) picks.delete(id);
-    else picks.add(id);
-    document.querySelectorAll("[data-save]").forEach((node) => {
-      const on = picks.has(node.dataset.save);
-      node.setAttribute("aria-pressed", on);
-      node.textContent = on ? "✓ Saved" : "+ Save";
-    });
-    document
-      .querySelectorAll(".savedList")
-      .forEach((n) => (n.outerHTML = shortlist()));
-    return;
-  }
-  if (b.hasAttribute("data-copy")) {
-    const names = menu
-      .filter((m) => picks.has(m.id))
-      .map((m) => m.name)
-      .join(", ");
-    const status = b.closest(".savedList").querySelector("[role=status]");
-    try {
-      await navigator.clipboard.writeText(names);
-      status.textContent = "Copied.";
-    } catch {
-      status.textContent = "Select and copy: " + names;
-    }
-    return;
-  }
   if (!b.closest("#flavour-quiz")) return;
   if (b.hasAttribute("data-choice")) {
     if (taste == null) taste = Number(b.dataset.choice);

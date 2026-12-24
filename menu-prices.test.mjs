@@ -18,11 +18,12 @@ function openMenu() {
     navigator: {},
     document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
     addEventListener() {},
+    setInterval() {},
     console: { warn: (...args) => warnings.push(args.join(" ")) },
   });
-  for (const file of ["menu", "live", "guide-menu", "sales"])
+  for (const file of ["menu", "live", "guide-menu", "sales", "order"])
     vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), page);
-  vm.runInContext("let format = null", page);
+  vm.runInContext("let format = null; drawBar = () => {}", page);
   const run = (code) => vm.runInContext(code, page);
   const products = JSON.parse(run("JSON.stringify(menu.map((m) => ({ id: m.id, name: m.name, status: 'unknown', price: null })))"));
   return {
@@ -93,6 +94,6 @@ test("family packs show the shop's price for each size", async () => {
   const row = (variant, inr, name = "Vanilla", page = "F14") => ({ sku: name + variant, page, variant, name, inr, productId: null });
   const printed = [row("1 L", 450), row("500 ml", 230), row("1 piece", 80), row("scoop", 80, "Vanilla", "F8"), row("1 L", 600, "Pista Kishmish")];
   await menu.load({ products: menu.products, printed, version: "1" });
-  assert.equal(menu.label(pack), "Shop menu 500 ml ₹230 · 1 L ₹450");
+  assert.equal(menu.label(pack), "Shop menu 500\u00a0ml\u00a0₹230 · 1\u00a0L\u00a0₹450", "a size never splits from its price");
   assert.equal(menu.label(other), "Ask at the shop", "a different size is not guessed");
 });

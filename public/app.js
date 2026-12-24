@@ -146,10 +146,12 @@ function showcase(next, dir = 1) {
   const sel = node.querySelector("[aria-pressed=true]");
   sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 15;
 }
-const placeAsk = () =>
-  ($("#ask").hidden =
+const placeAsk = () => {
+  $("#ask").hidden =
     route === "home" &&
-    scrollY < $(".journey").offsetHeight - innerHeight * 0.5);
+    scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
+  placeBar();
+};
 function scrollUpdate() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
@@ -230,7 +232,7 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
@@ -268,7 +270,11 @@ function info(page) {
       "Where do I order?",
       "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
     ],
-    ["Where is my order?", "Open your order in Zomato for status and support."],
+    [
+      "What is My order?",
+      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order.",
+    ],
+    ["Where is my Zomato order?", "Open your order in Zomato for status and support."],
     [
       "What about allergies?",
       "Call the shop to confirm ingredients and cross-contact before ordering.",
@@ -658,6 +664,8 @@ document.addEventListener("click", (e) => {
     showcase(slide + Number(target.dataset.move), Number(target.dataset.move));
   if (target.dataset.cat) {
     const n = Number(target.dataset.cat);
+    // "Family Pack" is filled in for them on that page. All keeps it, like any other text.
+    if (n < 0 && currentPath === "#menu/3/family") currentPath = "#menu/3";
     if (route === "home") showcase(n, n < slide ? -1 : 1);
     else location.hash = n < 0 ? "menu" : "menu/" + n;
   }
@@ -700,13 +708,10 @@ function navigate() {
   function swap() {
     if (nextPath !== location.hash) return;
     scrollTo(0, 0);
+    if (restore?.search) searchText = restore.search;
     render();
     currentPath = nextPath;
     if (restore) {
-      if (restore.search && $("#search")) {
-        $("#search").value = restore.search;
-        $("#search").dispatchEvent(new Event("input"));
-      }
       scrollTo(0, restore.scroll);
       motion();
     }
@@ -791,3 +796,4 @@ let swipedBack;
 addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
 addEventListener("hashchange", navigate);
 render();
+refreshOrder();

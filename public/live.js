@@ -22,20 +22,28 @@ document.addEventListener("click", (e) => {
 // Without one, a single fixed Zomato price under 7 days old (fixedPrice in sales.js).
 // Otherwise say so. Never guess.
 let pricesChecked = false;
+const packSizes = ["500 ml", "1 L"];
+const isPack = (m) => m.name.endsWith(" · Family Pack");
+// One price for one dessert, or for one size of a Family Pack. The menu and My order both use this.
+function priceOf(m, size = "") {
+  if (!pricesChecked) return null;
+  // The owner's price has no size, so it can't be the price of one size.
+  if (m.price) return size ? null : { from: "In shop", inr: m.price };
+  // The printed menu lists each pack by size, on its own page. One piece is not a pack.
+  const printed = m.unmatched
+    ? null
+    : printedRows.find((r) =>
+        size ? r.page === "F14" && r.name + " · Family Pack" === m.name && r.variant === size : r.productId === m.id,
+      );
+  if (printed) return { from: "Shop menu", inr: printed.inr };
+  return !size && fixedPrice(m) ? { from: "Zomato price", inr: m.zomatoPrice } : null;
+}
 function priceLabel(m) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
-  if (m.price) return "In shop ₹" + m.price;
-  const printed = m.unmatched ? null : printedRows.find((r) => r.productId === m.id);
-  if (printed) return "Shop menu ₹" + printed.inr;
-  const [name, size] = m.name.split(" · ");
-  if (size === "Family Pack" && !m.unmatched) {
-    // The printed menu lists each pack by size, on its own page. One piece is not a pack.
-    const sizes = ["500 ml", "1 L"]
-      .map((variant) => printedRows.find((r) => r.page === "F14" && r.name === name && r.variant === variant))
-      .filter(Boolean);
-    if (sizes.length) return "Shop menu " + sizes.map((r) => r.variant + " ₹" + r.inr).join(" · ");
-  }
-  if (fixedPrice(m)) return "Zomato price ₹" + m.zomatoPrice;
+  const price = priceOf(m);
+  if (price) return price.from + " ₹" + price.inr;
+  const sizes = isPack(m) ? packSizes.filter((size) => priceOf(m, size)) : [];
+  if (sizes.length) return "Shop menu " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
   return "Ask at the shop";
 }
 function stockLabel(m) {
@@ -146,6 +154,7 @@ function showLabels() {
     .querySelectorAll("[data-stock]")
     .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
   if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
+  refreshOrder();
 }
 let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {

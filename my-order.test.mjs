@@ -1,0 +1,242 @@
+// "My order": what is kept on the phone, for how long, and what it adds up to.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const read = (file) => fs.readFileSync("public/" + file, "utf8").replaceAll("\r\n", "\n");
+const hour = 3600000;
+// The real menu, prices and order code in a small fake browser. "phone" is its storage.
+function openPage({ phone = new Map(), now = Date.parse("2026-12-26T10:00:00+05:30"), prices = {}, printed = [], blocked = false } = {}) {
+  const clock = { now };
+  class FakeDate extends Date {
+    static now() {
+      return clock.now;
+    }
+  }
+  const store = (use) => (...args) => {
+    if (blocked) throw Error("storage is off");
+    return use(...args);
+  };
+  const page = vm.createContext({
+    Date: FakeDate, AbortSignal, navigator: {}, console, structuredClone,
+    localStorage: {
+      getItem: store((k) => phone.get(k) ?? null),
+      setItem: store((k, v) => phone.set(k, v)),
+      removeItem: store((k) => phone.delete(k)),
+    },
+    document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
+    addEventListener() {}, setInterval() {},
+  });
+  for (const file of ["menu.js", "live.js", "guide-menu.js", "sales.js", "order.js"]) vm.runInContext(read(file), page);
+  Object.assign(page, { testPrices: prices, testPrinted: printed });
+  vm.runInContext("pricesChecked = true; printedRows = testPrinted; for (const m of menu) { m.status = 'unknown'; Object.assign(m, testPrices[m.id]); }", page);
+  const run = (code) => vm.runInContext(code, page);
+  return { phone, clock, run, set: (id, size, qty) => run(`setQty(${JSON.stringify(id)}, ${JSON.stringify(size)}, ${qty})`), lines: () => JSON.parse(run("JSON.stringify(orderLines().map(({ m, ...line }) => ({ name: m.name, ...line })))")), sum: () => JSON.parse(run("JSON.stringify(orderSum())")) };
+}
+const cassata = "3-33"; // Cassata · Family Pack
+const packRows = [
+  { page: "F14", name: "Cassata", variant: "500 ml", inr: 450, productId: null },
+  { page: "F14", name: "Cassata", variant: "1 L", inr: 900, productId: null },
+];
+
+test("the order stays on the phone through a reload, in the menu's order", () => {
+  const first = openPage({ printed: [{ productId: "0-9", inr: 190 }, ...packRows] });
+  first.set(cassata, "1 L", 1);
+  first.set("0-9", "", 2);
+  first.set("0-0", "", 1);
+  first.set(cassata, "500 ml", 1);
+  first.set("0-0", "", 0);
+  const again = openPage({ phone: first.phone, printed: [{ productId: "0-9", inr: 190 }, ...packRows] });
+  assert.deepEqual(again.lines().map((l) => [l.qty, l.name, l.size, l.price?.inr]), [
+    [2, "Mango Falooda", "", 190],
+    [1, "Cassata · Family Pack", "500 ml", 450],
+    [1, "Cassata · Family Pack", "1 L", 900],
+  ]);
+  assert.deepEqual(again.sum(), { count: 4, total: 1730, noPrice: 0, soldOut: 0 });
+  assert.deepEqual([...first.phone.keys()], ["seakings.order.v1"]);
+});
+
+test("prices follow the menu's rules, and items without one stay out of the total", () => {
+  const page = openPage({
+    printed: [{ productId: "0-0", inr: 220 }, { productId: "0-1", inr: 240 }, ...packRows],
+    prices: {
+      "0-0": { price: 200 },
+      "0-2": { zomatoPrice: 248, priceDate: "2026-12-24", hasOptions: 0 },
+      "0-3": { zomatoPrice: 248, priceDate: "2026-12-10", hasOptions: 0 },
+      "0-4": { status: "sold_out", price: 100 },
+    },
+  });
+  for (const id of ["0-0", "0-1", "0-2", "0-3", "0-4"]) page.set(id, "", 1);
+  page.set("3-34", "1 L", 2);
+  const label = (l) => (l.price ? l.price.from + " ₹" + l.price.inr : "Ask at the shop");
+  for (const line of page.lines().filter((l) => !l.size && !l.soldOut))
+    assert.equal(label(line), page.run(`priceLabel(menu.find((m) => m.id === "${line.id}"))`), line.name);
+  assert.deepEqual(page.lines().map(label).slice(0, 4), ["In shop ₹200", "Shop menu ₹240", "Zomato price ₹248", "Ask at the shop"]);
+  assert.deepEqual(page.sum(), { count: 7, total: 688, noPrice: 3, soldOut: 1 });
+});
+
+test("a list of 20 different desserts adds up", () => {
+  const ids = JSON.parse(openPage().run("JSON.stringify(menu.slice(0, 20).map((m) => m.id))"));
+  const page = openPage({ prices: Object.fromEntries(ids.map((id, i) => [id, { price: 100 + i }])) });
+  for (const id of ids.toReversed()) page.set(id, "", 3);
+  assert.deepEqual(page.lines().map((l) => l.id), ids);
+  assert.deepEqual(page.sum(), { count: 60, total: 3 * (2000 + 190), noPrice: 0, soldOut: 0 });
+});
+
+test("the order clears after 24 hours without a change, and bad data is ignored", () => {
+  const page = openPage();
+  page.set("0-9", "", 1);
+  page.clock.now += 23 * hour;
+  page.set("0-9", "", 2);
+  page.clock.now += 23 * hour;
+  assert.equal(page.lines().length, 1, "a change starts the 24 hours again");
+  page.clock.now += hour;
+  assert.equal(page.lines().length, 0);
+  assert.equal(page.phone.size, 0, "it is removed from the phone, not only hidden");
+  const at = page.clock.now;
+  const items = [{ id: "0-9", size: "", qty: 2 }, { id: "9-9", size: "", qty: 1 }, { id: "0-8", size: "", qty: -4 }, { id: "0-7", size: "", qty: "<b>" }, { id: cassata, size: "", qty: 1 }, { id: "0-6", size: "1 L", qty: 1 }, null];
+  for (const [bad, left] of [["{oops", 0], ["5", 0], ["null", 0], [JSON.stringify({ at: at + 5 * hour, items }), 0], [JSON.stringify({ at, items: "x" }), 0], [JSON.stringify({ at, items }), 1]])
+    assert.equal(openPage({ phone: new Map([["seakings.order.v1", bad]]), now: at }).lines().length, left, bad);
+});
+
+test("amounts stay between 1 and 20, ticks are kept until the amount changes, and private mode still works", () => {
+  const page = openPage({ blocked: true });
+  page.set("0-9", "", 50);
+  assert.equal(page.lines()[0].qty, 20);
+  page.run('tickLine("0-9", "", true)');
+  assert.equal(page.lines()[0].ticked, true);
+  page.set("0-8", "", 1);
+  assert.deepEqual(page.lines().map((l) => l.ticked), [false, true]);
+  page.set("0-9", "", 3);
+  assert.equal(page.lines()[1].ticked, false, "it needs changing on Zomato again");
+  page.set(cassata, "", 1);
+  assert.equal(page.lines().length, 2, "a Family Pack needs a size");
+  page.run("clearOrder()");
+  assert.equal(page.lines().length, 0);
+});
+
+test("every card and dessert page has one + that becomes − 1 +", () => {
+  const page = openPage({ prices: { "0-4": { status: "sold_out" } }, printed: packRows });
+  const control = (id) => page.run(`orderControl(menu.find((m) => m.id === "${id}"))`);
+  assert.match(control("0-9"), /<button class="qtyAdd" data-step="1" [^>]*aria-label="Add Mango Falooda to my order">\+<\/button>/);
+  page.set("0-9", "", 1);
+  const one = control("0-9");
+  assert.match(one, /role="group" aria-label="Mango Falooda in my order"/);
+  assert.deepEqual([...one.matchAll(/data-step="(-?1)"/g)].map((m) => m[1]), ["-1", "1"]);
+  assert.match(one, /<b>1<\/b>/);
+  assert.match(one, /aria-label="One less Mango Falooda"/);
+  page.set("0-9", "", 20);
+  assert.match(control("0-9"), /data-step="1"[^>]* disabled/);
+  assert.match(control("0-4"), /<button class="qtyAdd" disabled>Sold out<\/button>/);
+  page.set("0-4", "", 1);
+  assert.match(control("0-4"), /data-step="-1"/, "a sold-out dessert can still be taken off");
+  assert.match(control("0-4"), /data-step="1"[^>]* disabled/);
+  // The old Save button and list are gone, so there is only one list.
+  for (const file of ["finder.js", "customer.js", "customer.css"]) assert.doesNotMatch(read(file), /data-save|savedList|shortlist|\.save\b/, file);
+  assert.match(read("app.js"), /orderControl\(m\)/);
+  assert.match(read("customer.js"), /orderControl\(m\)/);
+});
+
+test("Family Packs ask for 500 ml or 1 L before anything is added", () => {
+  const page = openPage({ printed: packRows });
+  const control = () => page.run(`orderControl(menu.find((m) => m.id === "${cassata}"))`);
+  assert.match(control(), /data-sizes="3-33" aria-expanded="false" aria-label="Add Cassata · Family Pack to my order: choose a size"/);
+  assert.doesNotMatch(control(), /data-step/);
+  page.run(`openSizes.add("${cassata}")`);
+  assert.match(control(), /Which size\?/);
+  assert.match(control(), /aria-label="Add Cassata · Family Pack, 500 ml to my order"/);
+  assert.match(control(), /aria-label="Add Cassata · Family Pack, 1 L to my order"/);
+  page.set(cassata, "1 L", 2);
+  assert.match(control(), /<b>2<\/b>/);
+});
+
+test("the bar says how many and about how much, and stays out of the way", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 200 }], prices: { "0-5": { status: "sold_out" } } });
+  const bar = () => JSON.parse(page.run("JSON.stringify(barText(orderSum()))"));
+  page.set("0-9", "", 1);
+  assert.deepEqual(bar(), ["1 item · about ₹200", ""]);
+  page.set("0-9", "", 3);
+  assert.deepEqual(bar(), ["3 items · about ₹600", ""]);
+  page.set("0-8", "", 2);
+  assert.deepEqual(bar(), ["5 items · about ₹600", "2 not in the total"]);
+  page.set("0-9", "", 0);
+  assert.deepEqual(bar(), ["2 items", "Ask at the shop for the price"]);
+  const css = read("order.css");
+  assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) footer \{\s*padding-bottom/, "the page grows, so the footer clears the bar");
+  assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) #ask/, "the chat button moves up");
+  assert.match(read("index.html"), /<div id="orderBar" [^>]*hidden>/);
+});
+
+test("the sheet lists each dessert with size, amount, price, remove and a tick, plus an honest total", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 190 }, ...packRows], prices: { "0-4": { status: "sold_out", price: 100 } } });
+  const sheet = () => page.run("sheetInside(orderLines())");
+  assert.match(sheet(), /Your order is empty/);
+  page.set(cassata, "1 L", 1);
+  page.set("0-9", "", 2);
+  page.set("0-7", "", 1); // no price
+  page.set("0-4", "", 1); // sold out
+  page.run('tickLine("0-9", "", true)');
+  const html = sheet();
+  assert.deepEqual([...html.matchAll(/data-line="([^"]+)"/g)].map((m) => m[1]), ["0-4|", "0-7|", "0-9|", "3-33|1 L"]);
+  const row = (id) => html.slice(html.indexOf(`data-line="${id}`), html.indexOf("</li>", html.indexOf(`data-line="${id}`)));
+  assert.match(row("0-9"), /type="checkbox"[^>]* checked/);
+  assert.match(row("0-9"), /<strong>Mango Falooda<\/strong>/);
+  assert.match(row("0-9"), /Shop menu ₹190 each/);
+  assert.match(row("0-9"), /class="lineTotal">₹380</);
+  assert.match(row("0-9"), /aria-label="Remove Mango Falooda"/);
+  assert.match(row("3-33"), /<strong>Cassata · Family Pack<\/strong><small>1 L · Shop menu ₹900/);
+  assert.match(row("0-7"), /Ask at the shop/);
+  assert.doesNotMatch(row("0-7"), /₹/);
+  assert.match(row("0-4"), /Sold out in shop/);
+  assert.match(html, /Estimated total<\/span><strong>₹1280</);
+  assert.match(html, /1 item has no price yet, so it isn’t in the total\. Ask at the shop\./);
+  assert.match(html, /1 sold-out item isn’t in the total\./);
+  assert.match(html, /Estimated\. Zomato prices can be different\./);
+  assert.match(html, /Tick each one/);
+  assert.equal(page.run("orderAsText()"), "1 × Blackcurrant Falooda\n1 × Chocolate Falooda\n2 × Mango Falooda\n1 × Cassata · Family Pack, 1 L");
+  assert.match(read("index.html"), /<dialog id="myOrder" aria-labelledby="orderTitle"/);
+});
+
+test("Order on Zomato waits under a second, then opens the shop's page in a way phones allow", async () => {
+  const go = (blocked) => {
+    const page = openPage();
+    page.set("0-9", "", 1);
+    const opened = [], waits = [], counted = [], said = [], button = { textContent: "", setAttribute(k, v) { this[k] = v; } }, where = {};
+    const tab = { opener: "us" };
+    Object.assign(page.run("globalThis"), {
+      setTimeout: (fn, ms) => waits.push([fn, ms]),
+      open: (url, target) => (opened.push([url, target]), blocked ? null : tab),
+      location: where, spy: { counted, said, button },
+    });
+    page.run(`countAction = (x) => spy.counted.push(x); sayOrder = (x) => spy.said.push(x); drawSheet = () => {};
+      document.querySelector = (s) => (s === ".order" ? { href: "https://zomato.example/shop" } : s === "#goZomato" ? spy.button : null); goToZomato(); goToZomato();`);
+    assert.equal(waits.length, 1, "a double tap opens one page");
+    assert.equal(button.textContent, "Getting your order ready…");
+    assert.equal(opened.length, 0);
+    assert.ok(waits[0][1] >= 400 && waits[0][1] < 1000);
+    waits[0][0]();
+    return { page, opened, counted, said, button, where, tab };
+  };
+  const ok = go(false);
+  assert.deepEqual(ok.opened, [["https://zomato.example/shop", "_blank"]]);
+  assert.equal(ok.tab.opener, null, "Zomato's page can't reach back into ours");
+  assert.equal(ok.where.href, undefined);
+  assert.equal(ok.button.textContent, "Order on Zomato ↗");
+  assert.deepEqual(ok.counted, ["zomato"]);
+  assert.equal(ok.page.lines().length, 1, "the list stays");
+  const blocked = go(true);
+  assert.equal(blocked.where.href, "https://zomato.example/shop", "a blocked pop-up opens in the same tab instead");
+  const html = ok.page.run("sheetInside(orderLines())");
+  assert.ok(html.indexOf("Your list stays here. Tap Add on Zomato for each one.") < html.indexOf('id="goZomato"'));
+  assert.match(html, /<a class="under" href="tel:\+914314976731">Picking up\? Call the shop<\/a>/);
+  assert.ok(read("app.js").includes("tel:+914314976731"), "the landline already on the site");
+  assert.doesNotMatch(read("order.js"), /(?:items|order) (?:were|was|have been|are) (?:added|sent)/i);
+});
+
+test("the Help page says where the order is kept and for how long", () => {
+  const help = read("app.js");
+  assert.match(help, /My order is kept on this phone only, never on our server/);
+  assert.match(help, /24 hours after your last change, or when you tap Clear order/);
+  assert.doesNotMatch(read("order.js"), /fetch\(|sendJSON|sendBeacon|XMLHttpRequest/, "nothing is sent");
+});

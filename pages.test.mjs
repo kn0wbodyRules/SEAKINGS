@@ -9,6 +9,7 @@ const page = vm.createContext({ Date });
 vm.runInContext(read("menu.js"), page);
 vm.runInContext(read("customer.js"), page);
 const run = (code) => vm.runInContext(code, page);
+const piece2 = (file, from, to) => read(file).slice(read(file).indexOf(from), read(file).indexOf(to, read(file).indexOf(from)));
 // One top-level piece of app.js, which can't be loaded whole without a browser.
 const piece = (from, to) => {
   const app = read("app.js");
@@ -72,4 +73,54 @@ test("Home fetches only the photo each main page opens with, not sixteen", async
   const code = piece("function firstPhotos(", "const readyLink") + piece("const readyPages =", "\n};") + "\n};readyPages()";
   await vm.runInNewContext(run("({ menu })") && code, { menu: run("menu"), getReady: async (ids) => asked.push(...ids) });
   assert.deepEqual(asked, ["products/0-0", "products/0-1", "products/story", "products/party"]);
+});
+
+test("typing searches the whole menu, and All keeps the text", () => {
+  const menuPageAt = (hash, text = "") => {
+    const search = {}, shown = [];
+    const buttons = [-1, 0, 1, 2, 3, 4, 5, 6].map((n) => ({
+      dataset: { cat: String(n) }, offsetLeft: 0, parentElement: {}, setAttribute(_, v) { this.pressed = v; },
+    }));
+    const at = { hash };
+    const scope = vm.createContext({
+      location: at, main: {}, shown, search, buttons,
+      history: { state: null, replaceState: (_, __, to) => (at.hash = to) },
+      $: (s) => (s === "#search" ? search : buttons[0]),
+      document: { querySelectorAll: () => buttons },
+      tabs: () => "", link: () => "",
+      results: (category, query) => shown.push([category, query]),
+    });
+    vm.runInContext(read("menu.js") + read("customer.js") + `;var currentPath = location.hash;
+      searchText = ${JSON.stringify(text)}; menuPage(categories.find((c) => String(c.id) === location.hash.split("/")[1]))`, scope);
+    return { scope, search, shown, at, buttons, type(value) { search.value = value; search.oninput(); } };
+  };
+  for (const start of ["#menu/3", "#menu/3/family"]) {
+    const page = menuPageAt(start);
+    assert.equal(page.shown.at(-1)[0], 3, "opens on its own category");
+    page.type("falooda mango");
+    assert.deepEqual([...page.shown.at(-1)], [-1, "falooda mango"]);
+    assert.equal(page.at.hash, "#menu");
+    assert.equal(vm.runInContext("currentPath", page.scope), "#menu");
+    assert.deepEqual(page.buttons.filter((b) => b.pressed === "true").map((b) => b.dataset.cat), ["-1"]);
+  }
+  const narrowed = menuPageAt("#menu/0", "mango");
+  assert.deepEqual([...narrowed.shown.at(-1)], [0, "mango"], "a category tapped afterwards still narrows the search");
+  narrowed.type("");
+  assert.equal(narrowed.at.hash, "#menu/0", "clearing the box stays where you are");
+});
+
+test("headlines leave room for the tails of g, y and p", () => {
+  // The library names each word's clipping box after this class: "word" becomes "word-mask".
+  assert.match(piece2("motion.js", "SplitText.create(el, {", "onSplit"), /wordsClass: "word"/);
+  const [, room, pull] = read("motion.css").match(/h1 \.word-mask,\s*h2 \.word-mask \{\s*padding-bottom: ([\d.]+)em;\s*margin-bottom: -([\d.]+)em;/);
+  assert.ok(Number(room) >= 0.2, "enough for the longest tail in Fraunces");
+  assert.equal(room, pull, "the lines stay the same distance apart");
+  const [, side, back] = read("motion.css").match(/padding-right: ([\d.]+)em;\s*margin-right: -([\d.]+)em;/);
+  assert.ok(Number(side) >= 0.06, "the last letter's right edge fits too");
+  assert.equal(side, back, "the words stay the same distance apart");
+});
+
+test("on phones there is a small gap between a dessert's title and its price", () => {
+  const phone = read("customer.css").match(/@media \(max-width: 759px\) \{\s*\.text h1 \+ \[data-stock\] \{([^}]*)\}/);
+  assert.match(phone[1], /display: block;\s*margin-top: 10px;/);
 });

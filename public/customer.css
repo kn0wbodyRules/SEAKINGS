@@ -132,39 +132,6 @@
   padding: 8px 12px 18px;
   font-size: clamp(21px, 1.75vw, 28px);
 }
-.save {
-  border-radius: 30px;
-  border: 1px solid var(--line);
-  padding: 10px 17px;
-  white-space: nowrap;
-  font-size: 15px;
-  min-height: 44px;
-}
-.save[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--cream);
-}
-.savedList:not(:empty) {
-  margin: 38px auto 0;
-  border-top: 1px solid var(--line);
-  padding: 24px 0;
-  text-align: left;
-  max-width: 670px;
-}
-.savedList .itemrow {
-  flex: 1;
-  gap: 5px;
-}
-.savedList .row {
-  margin: 8px 0;
-}
-.savedList p {
-  font-size: 1rem;
-  margin: 18px 0;
-}
-.savedList h3 {
-  margin-top: 0;
-}
 .local {
   background: var(--ink);
   color: var(--cream);
@@ -253,6 +220,12 @@ footer > div:last-child {
 /* The gap between rows is part of each link, so there's more to tap and the look stays the same. */
 footer > div:last-child a {
   padding: 6px 0;
+}
+@media (max-width: 759px) {
+  .text h1 + [data-stock] {
+    display: block;
+    margin-top: 10px;
+  }
 }
 /* For keyboards: hidden until Tab reaches it. */
 .skip {
@@ -364,10 +337,6 @@ body:has(dialog[open]) {
     align-self: start;
     font-size: 18px;
   }
-  .save {
-    font-size: 13px;
-    padding: 8px 10px;
-  }
   .local {
     display: block;
     padding: 70px 7% 95px;
@@ -401,9 +370,6 @@ body:has(dialog[open]) {
   }
 }
 
-.row .save {
-  font-size: 14px;
-}
 .groupMatch {
   display: flex;
   align-items: center;
@@ -437,9 +403,6 @@ body:has(dialog[open]) {
   }
   .groupMatch .row {
     gap: 12px;
-  }
-  .row .save {
-    font-size: 13px;
   }
 }
 @media (min-width: 760px) and (max-height: 780px) {
@@ -548,9 +511,6 @@ img[src^="assets/products/"] {
   flex: none;
   width: 60px;
   border-radius: 13px;
-}
-.savedList .row {
-  gap: 10px;
 }
 .picture img[src^="assets/products/"] {
   object-fit: contain;
