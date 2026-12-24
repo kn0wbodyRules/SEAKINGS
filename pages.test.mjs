@@ -66,3 +66,10 @@ test("Home keeps the shop's full name and place as its title", () => {
   assert.equal(title("finder", undefined), "Seakings Ice Creams");
   assert.match(piece("document.title =", ";"), /pageTitle\(route/);
 });
+
+test("Home fetches only the photo each main page opens with, not sixteen", async () => {
+  const asked = [];
+  const code = piece("function firstPhotos(", "const readyLink") + piece("const readyPages =", "\n};") + "\n};readyPages()";
+  await vm.runInNewContext(run("({ menu })") && code, { menu: run("menu"), getReady: async (ids) => asked.push(...ids) });
+  assert.deepEqual(asked, ["products/0-0", "products/0-1", "products/story", "products/party"]);
+});

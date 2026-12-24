@@ -58,8 +58,9 @@ const readyLink = (e) => {
   if (a) getReady(firstPhotos(a.hash), "high");
 };
 const readyPages = async () => {
-  for (const page of ["#menu", "#story", "#party", "#finder"])
-    await getReady(firstPhotos(page));
+  // Two at most: the rest load as soon as someone reaches for the link.
+  for (const page of ["#menu", "#story", "#party"])
+    await getReady(firstPhotos(page).slice(0, 2));
 };
 ["pointerover", "touchstart", "focusin"].forEach((type) =>
   addEventListener(type, readyLink, { passive: true }),
