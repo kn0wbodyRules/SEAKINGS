@@ -292,3 +292,19 @@ test("Gemma's own control marks are cleaned up instead of losing the answer", as
   assert.equal(results.length, 2);
   assert.equal(new Set(results.map((m) => m.tool_call_id)).size, 2);
 });
+
+test("cheapest on the whole menu isn't mixed up with what they talked about before", async () => {
+  model("Faloodas are lovely.");
+  const { visitor } = await ask("mango falooda");
+  const wrong = [tool("show_prices", { ids: ["0-9"] }), "The cheapest option is our [0-9]. Want to see more?"];
+  model(...wrong);
+  const whole = await ask("what's the cheapest thing on the menu?", { visitor });
+  assert.match(whole.text, /₹40/);
+  assert.ok(!whole.sales?.ids?.includes("0-9"), "the wrong price card goes too");
+  model("The cheapest falooda is [0-9].");
+  assert.equal((await ask("cheapest falooda?")).backup, undefined, "true for faloodas");
+  model("The cheapest scoops are [3-24] and [3-25].");
+  assert.equal((await ask("cheapest scoop?")).backup, undefined);
+  model("The cheapest scoops are [3-24] and [3-1].");
+  assert.equal((await ask("cheapest scoop?")).backup, true);
+});

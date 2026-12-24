@@ -281,7 +281,8 @@ function pricesAreTrue(text, { products, verified, said, formats, message }) {
     const amounts = [
       ...prose.matchAll(/(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:₹|\brs\b|rupees?|ரூபா)|(?:\bcosts?|\bpriced? (?:at|is)|விலை)\s+(?:only |just )?(\d[\d,]*)/gi),
     ].map((m) => ({ n: Number((m[1] ?? m[2] ?? m[3]).replaceAll(",", "")), before: prose.slice(0, m.index), after: prose.slice(m.index + m[0].length) }));
-    if (!amounts.length) continue;
+    const lowest = /\bstart(?:s|ing)?\s+(?:at|from)|cheapest|lowest/i.test(prose);
+    if (!amounts.length && !lowest) continue;
     const items = [
       ...[...sentence.matchAll(/\[(\d+-\d+|shop-[a-z0-9-]{1,80})\]/g)].map((m) => products.find((p) => p.id === m[1])),
       ...namedProducts(guideText(prose), products.filter((p) => p.name.includes(" "))),
@@ -289,8 +290,12 @@ function pricesAreTrue(text, { products, verified, said, formats, message }) {
     const isBudget = ({ before, after }) =>
       /\b(?:under|within|below|budget(?: of| is)?|up ?to|around|your|for)\s*$/i.test(before) ||
       /^\s*(?:budget|kulla|க்குள்|பட்ஜெட்|or less|limit|to spend)/i.test(after);
-    const lowest = /\bstart(?:s|ing)?\s+(?:at|from)|cheapest|lowest/i.test(prose);
     const kinds = guideKeys(guideFormats, guideText(prose));
+    if (lowest && items.length) {
+      // "The cheapest is [0-9]" has to be true even without a number.
+      const least = cheapestItems(products, kinds.length ? kinds : formats)[0];
+      if (!least || !items.every((p) => itemPrices(p).includes(itemPrice(least)))) return false;
+    }
     for (const amount of amounts) {
       const { n } = amount;
       if (said.has(n) && isBudget(amount)) {
@@ -579,7 +584,8 @@ async function handleChat(req, db, env, body) {
     : products;
   const note = visitor?.note ?? {};
   const askedFormats = guideKeys(guideFormats, guideText(message));
-  if (!askedFormats.length && focus?.format) askedFormats.push(focus.format);
+  const wholeMenu = /\b(?:menu|anything|thing|everything|overall|all|item)\b|மெனு/i.test(message);
+  if (!askedFormats.length && focus?.format && !wholeMenu) askedFormats.push(focus.format);
   const cheapest = wantsCheapest.test(message)
     ? cheapestItems(products, askedFormats).slice(0, 3).map((p) => ({ id: p.id, name: p.name, price: itemPrice(p) }))
     : undefined;
@@ -781,6 +787,10 @@ async function handleChat(req, db, env, body) {
   if (!sales && ["group", "budget"].includes(plan?.tool) && plan.ids?.length) {
     sales = plan;
     if (/\bover\b|exceed|not enough|too (?:much|low|small)|மீற|அதிகம்/i.test(text)) checked.reason ??= "plan ignored";
+  }
+  if (cheapest?.length && sales?.tool === "price" && !sales.ids.some((id) => itemPrice(products.find((p) => p.id === id) ?? {}) === cheapest[0].price)) {
+    sales = undefined;
+    checked.reason ??= "price";
   }
   if (checked.reason && !(text === "" && (sales || action))) {
     logProblem("chat reply rejected", null, { reason: checked.reason });
