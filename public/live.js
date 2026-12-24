@@ -43,7 +43,7 @@ function priceLabel(m) {
   const price = priceOf(m);
   if (price) return price.from + " ₹" + price.inr;
   const sizes = isPack(m) ? packSizes.filter((size) => priceOf(m, size)) : [];
-  if (sizes.length) return "Shop menu " + sizes.map((size) => size + " ₹" + priceOf(m, size).inr).join(" · ");
+  if (sizes.length) return "Shop menu " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
   return "Ask at the shop";
 }
 function stockLabel(m) {
