@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 test("the release build makes a fresh copy, runs every test file and stops if one fails", () => {
   const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -47,4 +48,30 @@ test("security headers match the page, and only files with a version in their na
   for (const [, file] of page.matchAll(/(?:src|href)="([\w./-]+)(?:\?[^"]*)?"/g)) assert.ok(fs.existsSync("public/" + file), file);
   const { default: worker } = await import("./dist/server/index.js");
   assert.equal((await worker.fetch(new Request("https://example.test/_headers"), {})).status, 404);
+});
+
+test("pages opened from a link hold their space and ask for their first photo early", () => {
+  const css = fs.readFileSync("public/style.css", "utf8").replace(/\s+/g, " ");
+  assert.match(css, /\.inner main:has\(> \.opening\) \{ min-height: 100svh; \}/);
+  const run = (hash) => {
+    const asked = [];
+    vm.runInNewContext(fs.readFileSync("public/route.js", "utf8"), {
+      location: { hash },
+      document: {
+        documentElement: { classList: { add() {} } },
+        createElement: () => ({}),
+        head: { append: (link) => asked.push(link) },
+      },
+    });
+    for (const { rel, as, href } of asked) {
+      assert.deepEqual([rel, as], ["preload", "image"]);
+      assert.ok(fs.existsSync("public/" + href), href);
+    }
+    return asked.map((l) => l.href.split("/").pop()).join();
+  };
+  assert.equal(run("#menu"), "0-0.webp");
+  assert.equal(run("#menu/3/family"), "3-0.webp");
+  assert.equal(run("#item/6-3"), "6-3.webp");
+  assert.equal(run("#story"), "story.webp");
+  for (const hash of ["", "#home", "#help", "#item/<x>", "#menu/99", "#item/../../x"]) assert.equal(run(hash), hash === "#menu/99" ? "0-0.webp" : "", hash);
 });

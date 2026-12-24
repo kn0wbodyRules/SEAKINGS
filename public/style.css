@@ -247,6 +247,10 @@ footer a:hover {
 .inner .opening {
   display: none;
 }
+/* Until the page is drawn, keep the empty footer below the screen so nothing jumps. */
+.inner main:has(> .opening) {
+  min-height: 100svh;
+}
 html:not(.inner) header:has(~ main > .opening),
 html:not(.inner) main:has(> .opening) ~ #ask {
   visibility: hidden;
