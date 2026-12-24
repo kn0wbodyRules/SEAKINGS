@@ -30,3 +30,9 @@ test("keyboard users can skip the header and filters", () => {
   assert.ok($.results.focused, "on the menu it goes to the desserts");
   assert.match(read("customer.css"), /\.skip:not\(:focus\) \{[^}]*clip-path/, "it only shows when reached by keyboard");
 });
+
+test("footer links are easy to tap without moving them apart", () => {
+  const css = read("customer.css");
+  assert.match(css, /footer > div:last-child \{[^}]*row-gap: 0;/);
+  assert.match(css, /footer > div:last-child a \{\s*padding: 6px 0;/);
+});

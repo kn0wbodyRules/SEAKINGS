@@ -248,7 +248,11 @@ address {
 }
 footer > div:last-child {
   max-width: 540px;
-  row-gap: 12px;
+  row-gap: 0;
+}
+/* The gap between rows is part of each link, so there's more to tap and the look stays the same. */
+footer > div:last-child a {
+  padding: 6px 0;
 }
 /* For keyboards: hidden until Tab reaches it. */
 .skip {
