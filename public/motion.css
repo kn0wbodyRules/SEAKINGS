@@ -188,92 +188,46 @@ h2 .word-mask {
   }
 }
 
-/* ---------- Page transition: the tide (motion.js) ---------- */
-#tide {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+/* ---------- Page change (movePage in app.js) ---------- */
+/* The new page opens in a circle from the spot that was tapped. */
+/* The header and the chat button stay still. Taps go straight through to the new page. */
+::view-transition {
   pointer-events: none;
-  visibility: hidden;
-  overflow: hidden;
 }
-#tide.on {
-  visibility: visible;
+html[data-way]::view-transition {
+  background: var(--ink);
 }
-#tide .band {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
+html[data-way] header {
+  view-transition-name: top;
 }
-#tide .b1 {
-  background: var(--coral, #ff9b84);
+html[data-way] #ask {
+  view-transition-name: ask;
 }
-#tide .b2 {
-  background: var(--orange, #ff6b00);
+html[data-way]::view-transition-group(*) {
+  animation-duration: 0.45s;
 }
-#tide .b3 {
-  background: #092f35;
+html[data-way]::view-transition-old(root),
+html[data-way]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: 0.45s cubic-bezier(0.35, 0.6, 0.2, 1) both;
 }
-/* Wavy edges on both sides of each wave; --roll makes the crest travel. */
-#tide .band::before,
-#tide .band::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 72px;
-  background: inherit;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 160'%3E%3Cpath d='M0 0H36C56 0 72 20 72 40S56 80 36 80 0 100 0 120 16 160 36 160H0Z'/%3E%3C/svg%3E")
-    0 var(--roll, 0px) / 72px 160px repeat-y;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 160'%3E%3Cpath d='M0 0H36C56 0 72 20 72 40S56 80 36 80 0 100 0 120 16 160 36 160H0Z'/%3E%3C/svg%3E")
-    0 var(--roll, 0px) / 72px 160px repeat-y;
+html[data-way]::view-transition-old(root) {
+  animation-name: page-away;
 }
-#tide .band::before {
-  left: calc(100% - 1px);
+html[data-way]::view-transition-new(root) {
+  animation-name: page-open;
 }
-#tide .band::after {
-  right: calc(100% - 1px);
-  transform: scaleX(-1);
+@keyframes page-away {
+  to {
+    transform: scale(0.96);
+    opacity: 0.6;
+  }
 }
-#tide.up .band::before,
-#tide.up .band::after {
-  top: auto;
-  bottom: auto;
-  left: 0;
-  right: 0;
-  width: auto;
-  height: 72px;
-  transform: none;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 72'%3E%3Cpath d='M0 72V36C0 16 20 0 40 0S80 16 80 36 100 72 120 72 160 56 160 36V72Z'/%3E%3C/svg%3E")
-    var(--roll, 0px) 0 / 160px 72px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 72'%3E%3Cpath d='M0 72V36C0 16 20 0 40 0S80 16 80 36 100 72 120 72 160 56 160 36V72Z'/%3E%3C/svg%3E")
-    var(--roll, 0px) 0 / 160px 72px repeat-x;
-}
-#tide.up .band::before {
-  bottom: calc(100% - 1px);
-}
-#tide.up .band::after {
-  top: calc(100% - 1px);
-  transform: scaleY(-1);
-}
-#tide .tideMark {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  visibility: hidden;
-}
-#tide .tideMark img {
-  width: clamp(86px, 13vw, 138px);
-  height: auto;
-  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.35));
-}
-#tide .tideMark span {
-  font: 700 clamp(1.9rem, 5vw, 3.4rem) / 1.05 Fraunces, Georgia, serif;
-  color: #fff2db;
-  text-align: center;
-  padding: 0 8%;
-  max-width: 18ch;
+@keyframes page-open {
+  from {
+    clip-path: circle(24px at var(--tapX) var(--tapY));
+  }
+  to {
+    clip-path: circle(var(--tapR) at var(--tapX) var(--tapY));
+  }
 }

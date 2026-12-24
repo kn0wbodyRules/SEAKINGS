@@ -87,10 +87,9 @@ function drawFinder(interactive = false) {
       node.animate(
         [
           {
-            opacity: 0,
             transform: `translateY(26px) rotate(${i % 2 ? 4 : -4}deg) scale(.94)`,
           },
-          { opacity: 1, transform: "none" },
+          { transform: "none" },
         ],
         {
           duration: 460,

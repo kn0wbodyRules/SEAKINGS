@@ -23,8 +23,71 @@ function linkToPage(path, label) {
 }
 $("nav").innerHTML = $("#drawer").innerHTML = pageLinks;
 function productImage(id, alt = "", eager = false) {
-  return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? 'eager" fetchpriority="high' : "lazy"}" decoding="async" width="310" height="310">`;
+  return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? 'eager" fetchpriority="high' : "lazy"}" decoding="sync" width="310" height="310">`;
 }
+
+// ---------- Photos ready before they're needed ----------
+// Keeping each Image means the browser reuses it at once, without asking the server again.
+const readyPhotos = new Map();
+function getReady(ids, priority = "low") {
+  return Promise.all(
+    ids.map((id) => {
+      if (!readyPhotos.has(id)) {
+        const img = new Image();
+        img.fetchPriority = priority;
+        img.src = `assets/${id}.webp`;
+        readyPhotos.set(id, img);
+      }
+      return readyPhotos.get(id).decode().catch(() => readyPhotos.delete(id));
+    }),
+  );
+}
+// The photos someone sees first on a page.
+function firstPhotos(hash) {
+  const [page, id] = hash.slice(1).split("/");
+  const ids =
+    page === "menu"
+      ? menu.filter((m) => !id || String(m.c.id) === id).slice(0, 4).map((m) => m.id)
+      : page === "item" && menu.some((m) => m.id === id)
+        ? [id]
+        : ({ story: ["story"], party: ["party"], finder: ["1-0", "berries", "tropical", "classics"] })[page] || [];
+  return ids.map((id) => "products/" + id);
+}
+const readyLink = (e) => {
+  const a = e.target.closest?.('a[href^="#"]');
+  if (a) getReady(firstPhotos(a.hash), "high");
+};
+const readyPages = async () => {
+  for (const page of ["#menu", "#story", "#party", "#finder"])
+    await getReady(firstPhotos(page));
+};
+["pointerover", "touchstart", "focusin"].forEach((type) =>
+  addEventListener(type, readyLink, { passive: true }),
+);
+// Scrolling: fetch photos three screens before they're reached.
+const nearPhotos = new IntersectionObserver(
+  (entries) =>
+    entries.forEach(({ target, isIntersecting }) => {
+      if (!isIntersecting) return;
+      nearPhotos.unobserve(target);
+      const imgs = target.matches("img") ? [target] : target.querySelectorAll("img");
+      imgs.forEach((img) => (img.loading = "eager"));
+    }),
+  { root: document, rootMargin: "50% 0px 300%" },
+);
+function watchPhotos() {
+  if (document.readyState !== "complete") return; // The opening photo goes first.
+  main
+    .querySelectorAll('img[loading="lazy"]:not(.rmc-slide)')
+    .forEach((img) => nearPhotos.observe(img.closest(".strip") || img));
+}
+addEventListener("load", () => {
+  watchPhotos();
+  // Then the first photos of the other pages, one page at a time. Not on data saver or a
+  // slow connection: there it waits until someone opens the page list.
+  const net = navigator.connection;
+  if (!net?.saveData && !/2g|3g/.test(net?.effectiveType)) setTimeout(readyPages, 800);
+});
 const photo = (c) =>
   `<img src="assets/${c.image}.webp" alt="${c.feature}" loading="lazy">`;
 const link = (path, name, cls = "btn dark") =>
@@ -39,8 +102,7 @@ const tabs = (active, all = false) =>
     .join("")}</div>`;
 let slide = 0,
   frame,
-  route,
-  navTimer;
+  route;
 const address =
   "Shop 1–2, Plot 5–6, L.K. Complex, Montfort School Road, Singaram Nagar, Kattur, Trichy";
 const home = () => `<section class="journey"><div class="hero">
@@ -60,6 +122,7 @@ function showcase(next, dir = 1) {
   node.innerHTML = `<div class="description" aria-live="polite"><div class="k">Collection 0${slide + 1} of 07 · ${c.name}</div><h2>${c.id === 4 ? "Fruit Salad with Ice Cream" : c.feature}</h2><p>${c.description}</p><div class="actions">${link("menu/" + slide, "Explore " + c.name.toLowerCase())}${link("menu", "Full menu", "under")}</div></div>
 <div class="deck"><a href="#item/${slide}-0">${photo(c)}</a><button data-move="1" aria-label="Next collection">${photo(categories[(slide + 1) % 7])}</button></div>
 <div class="controls">${tabs(c.name)}<div class="actions"><button class="arrow" aria-label="Previous collection" data-move="-1">←</button><button class="arrow" aria-label="Next collection" data-move="1">→</button></div></div>`;
+  getReady([2, 6].map((n) => categories[(slide + n) % 7].image));
   if (!reduced.matches) {
     $(".deck a").animate(
       [
@@ -82,13 +145,15 @@ function showcase(next, dir = 1) {
   const sel = node.querySelector("[aria-pressed=true]");
   sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 15;
 }
+const placeAsk = () =>
+  ($("#ask").hidden =
+    route === "home" &&
+    scrollY < $(".journey").offsetHeight - innerHeight * 0.5);
 function scrollUpdate() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
     motion();
-    $("#ask").hidden =
-      route === "home" &&
-      scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
+    placeAsk();
   });
 }
 addEventListener("scroll", scrollUpdate, { passive: true });
@@ -102,7 +167,7 @@ const itemRow = (m) =>
   );
 // The menu's photo cards run on React (morph.js, by far the biggest script), and
 // only the menu page needs them. So they load when someone reaches for the menu.
-// Until they arrive, cardFace shows each dessert as a plain link that looks the same.
+// Until a card has its photo, cardFace shows the dessert as a plain link that looks the same.
 const menuCards = (() => {
   let ready, shown;
   const load = () =>
@@ -134,9 +199,22 @@ const menuCards = (() => {
     },
   };
 })();
+// Swap to the live card only once its photo can be drawn, so the photo never blinks.
+main.addEventListener(
+  "load",
+  ({ target }) => {
+    if (!target.matches(".rmc-slide")) return;
+    target.decoding = "sync";
+    target
+      .decode()
+      .catch(() => {})
+      .then(() => target.closest(".morphSlot")?.classList.add("live"));
+  },
+  true,
+);
 function cardFace(m, first) {
   const [name, size] = m.name.split(" · ");
-  return `<a class="cardFace" href="#item/${m.id}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
+  return `<a class="cardFace" href="#item/${m.id}" style="--tint:${m.c.color}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
 }
 function results(category, query = "") {
   const matches = menu.filter(
@@ -154,11 +232,12 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot" data-product="${m.id}">${cardFace(m, matches.indexOf(m) < 2)}</div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
   menuCards.mount(matches);
+  watchPhotos();
 }
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
@@ -307,7 +386,9 @@ function render() {
   document.title =
     (main.querySelector("h1")?.innerText.replace(/\n/g, " ") || "Seakings") +
     " · Seakings Ice Creams";
+  placeAsk();
   scrollUpdate();
+  watchPhotos();
 }
 function setupDrag() {
   const node = $(".carousel");
@@ -545,6 +626,7 @@ $("#query").onsubmit = async (e) => {
 function drawer(open) {
   $("#drawer").hidden = !open;
   $("#toggle").setAttribute("aria-expanded", open);
+  if (open) readyPages();
   header.classList.toggle("open", open);
 }
 $("#toggle").onclick = () => drawer($("#drawer").hidden);
@@ -596,10 +678,6 @@ history.scrollRestoration = "manual";
 let currentPath = location.hash;
 let returnPoint;
 function navigate() {
-  cancelAnimationFrame(navTimer);
-  const wipe = $("#wipe");
-  wipe.getAnimations().forEach((a) => a.cancel());
-  window.SeakingsTide?.cancel();
   const previous = route;
   const nextPath = location.hash;
   guide.close();
@@ -659,36 +737,65 @@ function navigate() {
       return;
     }
   }
-  if (reduced.matches) {
+  if (reduced.matches || fast || swipedBack || !document.startViewTransition) {
     swap();
+    if (!swipedBack) main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
     return;
   }
-  if (fast) {
-    swap();
-    main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
-    return;
-  }
-  // The motion layer (motion.js) brings the tide transition. Without it, the simple wave wipe runs.
-  if (window.SeakingsTide) {
-    SeakingsTide.play(swap, previous, nextPath);
-    return;
-  }
-  const transition = wipe.animate(
-    [
-      { transform: "translateX(-105%)" },
-      { transform: "translateX(0)", offset: 0.46 },
-      { transform: "translateX(0)", offset: 0.54 },
-      { transform: "translateX(105%)" },
-    ],
-    { duration: 650, easing: "ease-in-out" },
+  movePage(swap, previous);
+}
+// The page change itself is drawn in motion.css (::view-transition). This tells it where
+// the tap was and which way to go, and never makes anyone wait: a new tap cuts it short.
+const pageOrder = ["home", "menu", "item", "finder", "story", "party", "visit", "help"];
+let lastTap, pageMove, swipedBack;
+addEventListener(
+  "pointerdown",
+  (e) => (lastTap = { x: e.clientX, y: e.clientY, at: performance.now() }),
+  { capture: true, passive: true },
+);
+// While a page moves, the browser gives taps to the whole page. End the move and pass the tap on.
+let earlyTap = false;
+addEventListener("pointerdown", () => (earlyTap = !!pageMove) && pageMove.skipTransition(), true);
+addEventListener(
+  "click",
+  (e) => {
+    if (!earlyTap || !e.isTrusted || e.target !== document.documentElement) return;
+    earlyTap = false;
+    e.stopPropagation();
+    document.elementFromPoint(e.clientX, e.clientY)?.closest("a,button,input,summary")?.click();
+  },
+  true,
+);
+// A swipe back on some phones already animates, so a second animation would be too much.
+addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
+function movePage(swap, previous) {
+  const root = document.documentElement;
+  const page = location.hash.slice(1).split("/")[0];
+  const place = (name) => Math.max(0, pageOrder.indexOf(name));
+  const { x, y } =
+    lastTap && performance.now() - lastTap.at < 1500
+      ? lastTap
+      : { x: innerWidth / 2, y: innerHeight / 2 };
+  root.style.setProperty("--tapX", x + "px");
+  root.style.setProperty("--tapY", y + "px");
+  root.style.setProperty(
+    "--tapR",
+    Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + "px",
   );
-  // Swap only while the wave fully covers the viewport.
-  function waitForCover() {
-    if (transition.playState === "idle" || nextPath !== location.hash) return;
-    if (transition.currentTime >= 315) swap();
-    else navTimer = requestAnimationFrame(waitForCover);
-  }
-  navTimer = requestAnimationFrame(waitForCover);
+  root.dataset.way = place(page) >= place(previous) ? "forward" : "back";
+  ocean?.stop(); // The sea is about to go, so leave the phone free to animate.
+  let changed = false;
+  const move = (pageMove = document.startViewTransition(() => {
+    changed = true;
+    swap();
+  }));
+  setTimeout(() => changed || move.skipTransition(), 300); // Busy phone? Just change the page.
+  move.ready.catch(() => {}); // Cut short by the next tap: the page still changes.
+  move.finished.finally(() => {
+    if (pageMove !== move) return;
+    pageMove = null;
+    delete root.dataset.way;
+  });
 }
 addEventListener("hashchange", navigate);
 render();
