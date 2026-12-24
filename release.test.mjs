@@ -99,3 +99,10 @@ test("search engines and shared links get the shop's real details", async () => 
   assert.match(await type("sitemap.xml"), /xml/);
   assert.match(await type("robots.txt"), /text\/plain/);
 });
+
+test("the README says how to back up, undo a release and restore, and backups stay out of Git", () => {
+  const readme = fs.readFileSync("README.md", "utf8");
+  for (const command of ["wrangler d1 export DB --remote --output .wrangler/backup-", "wrangler deployments list", "wrangler rollback", "wrangler d1 time-travel restore DB --timestamp"])
+    assert.ok(readme.includes(command), command);
+  assert.match(fs.readFileSync(".gitignore", "utf8"), /^\.wrangler\/\r?$/m);
+});

@@ -50,5 +50,27 @@ Check /api/menu at the returned workers.dev URL for 109 products. The first requ
 
 The public folder alone is a static preview. It cannot run the database, events or management endpoints.
 
+## Backup and undo
+**Before each release, back up the live database.** The file goes in .wrangler, which Git ignores. It holds customer chats, so delete it when you no longer need it.
+
+```powershell
+npx wrangler d1 export DB --remote --output .wrangler/backup-YYYY-MM-DD.sql
+```
+
+**If a release goes wrong, undo the site first.** Find the version that worked, then go back to it. This changes the code and pages only, not the database. Then revert the commit on main too, or the next build brings the problem back.
+
+```powershell
+npx wrangler deployments list
+npx wrangler rollback VERSION-ID
+```
+
+**Only if the data itself is damaged,** put the database back to a time before the problem. Everything saved after that time is lost, so back up first. Cloudflare keeps this history for 7 days on the free plan.
+
+```powershell
+npx wrangler d1 time-travel restore DB --timestamp=2026-12-25T10:00:00+05:30
+```
+
+To check a backup, load it into an empty local database: `npx wrangler d1 execute DB --local --persist-to .wrangler/check --file .wrangler/backup-YYYY-MM-DD.sql`
+
 ## Current Worker and continuous deployment
 The standalone production Worker is seakings. The tracked wrangler.jsonc contains the production D1 binding identifier, not an access credential. For a separate installation use your own database and config as explained above. In Workers Builds connect kn0wbodyRules/SEAKINGS, branch main, root directory, build command npm run build:cloudflare, deploy command npx wrangler deploy. Use Node 26 (NODE_VERSION=26). Disable non-production builds unless you have an isolated preview database. Review and apply future D1 migrations separately before releasing dependent code. The build runs tests against in-memory SQLite only.
