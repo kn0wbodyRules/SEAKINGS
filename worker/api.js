@@ -7,6 +7,17 @@ const security = {
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: security });
 const fail = (status) => json({ error: status }, status);
+// Errors go to Workers logs. Quoted text is cut out, and AI errors keep only their
+// code, because an AI error can repeat what the customer typed.
+function logProblem(problem, error, { detail = true, ...facts } = {}) {
+  const text = String(error?.message ?? "");
+  const line = { problem, ...facts };
+  if (error) line.error = String(error.name || "Error").slice(0, 40);
+  if (error && detail) line.detail = text.replace(/(["'`]).*\1/gs, "[cut]").slice(0, 200);
+  const code = !detail && text.match(/^(?:\w+: )?(\d{3,5})\b/)?.[1];
+  if (code) line.code = code;
+  console.error(JSON.stringify(line));
+}
 const events = [
   "menu",
   "finder",
@@ -44,6 +55,9 @@ async function menuResponse(req, db, env) {
           "SELECT id,name,category,status,price,updated, listed_price AS zomatoPrice,has_options AS hasOptions,observed AS priceDate FROM products LEFT JOIN zomato_prices ON product_id=id ORDER BY products.rowid",
         )
         .all();
+      const names = new Map(results.map((row) => [row.id, row.name]));
+      const renamed = seed.filter(([id, name]) => names.get(id) !== name).map(([id]) => id);
+      if (renamed.length) logProblem("menu name does not match", null, { ids: renamed.slice(0, 20) });
       const { results: printed } = await db.prepare(
         "SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid"
       ).all();
@@ -101,14 +115,21 @@ async function init(db) {
       .run();
   }
 }
+async function networkKey(req, kind, now) {
+  return kind + ":" + (await digest((req.headers.get("cf-connecting-ip") || "shared") + ":" + now));
+}
+// Counts wrong owner tokens. After 10 in a minute that network waits, right token or not.
+async function ownerCheck(req, db, env) {
+  const key = await networkKey(req, "owner", Math.floor(Date.now() / 60000));
+  const tries = await db.prepare("SELECT hits FROM limits WHERE key=?").bind(key).first();
+  if (tries?.hits >= 10) return 429;
+  if (await authorized(req, env)) return 200;
+  await allowed(req, db, "owner", 10);
+  return 403;
+}
 async function allowed(req, db, kind, max) {
   const now = Math.floor(Date.now() / 60000);
-  const key =
-    kind +
-    ":" +
-    (await digest(
-      (req.headers.get("cf-connecting-ip") || "shared") + ":" + now,
-    ));
+  const key = await networkKey(req, kind, now);
   const hit = await db
     .prepare(
       "INSERT INTO limits(key,expires,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits",
@@ -189,6 +210,8 @@ async function handle(req, env) {
       webp: "image/webp",
       png: "image/png",
       woff2: "font/woff2",
+      xml: "application/xml",
+      txt: "text/plain; charset=utf-8",
     }[file.split(".").pop()];
     const headers = {
       ...security,
@@ -215,7 +238,10 @@ async function handle(req, env) {
     return menuResponse(req, db, env);
   }
   const admin = path.startsWith("/api/manage/");
-  if (admin && !(await authorized(req, env))) return fail(403);
+  if (admin) {
+    const status = await ownerCheck(req, db, env);
+    if (status !== 200) return fail(status);
+  }
   if (path === "/api/manage/totals" && req.method === "GET")
     return json(
       (
@@ -312,7 +338,10 @@ async function handle(req, env) {
       text: [v.occasion, v.date, v.guests + " guests", v.flavour].join("\n"),
     }),
   });
-  if (!response.ok) return fail(502);
+  if (!response.ok) {
+    logProblem("mail relay failed", null, { status: response.status });
+    return fail(502);
+  }
   await record(db, "enquiry").catch(() => {});
   return json({ accepted: true }, 202);
 }
@@ -320,8 +349,20 @@ export default {
   async fetch(req, env) {
     try {
       return await handle(req, env);
-    } catch {
+    } catch (e) {
+      logProblem(req.method + " " + new URL(req.url).pathname.slice(0, 40) + " failed", e);
       return fail(503);
+    }
+  },
+  // Keeps the promise on the Help page: chats go after 30 days, even in a quiet month.
+  async scheduled(event, env) {
+    try {
+      const now = Date.now();
+      await env.DB.prepare("DELETE FROM limits WHERE expires<=?").bind(Math.floor(now / 60000)).run();
+      if (await memoryReady(env.DB)) await cleanMemory(env.DB, now, true);
+    } catch (e) {
+      logProblem("nightly cleanup failed", e);
+      throw e; // Cloudflare then shows the run as failed.
     }
   },
 };

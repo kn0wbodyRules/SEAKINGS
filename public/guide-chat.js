@@ -264,7 +264,7 @@ function tasteReply(q, catalog, previous) {
     .trim();
   if (
     personalDetails.test(q) ||
-    /allerg|alerg|intoleran|peanut|cashew|nuts?\b|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|gluten|ingredient|egg|dairy|\bveg\b|safe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk|pregnan|party|birthday|bulk/.test(
+    /allerg|alerg|intoleran|peanut|cashew|(?<![a-z])(?:pea|wal|hazel|chest|ground)?nuts?\b|diabet|அலர்ஜ|முந்திரி|வேர்க்கடலை|gluten|ingredient|egg|dairy|\bveg\b|safe\b|sugar|lactose|ஒவ்வாம|முட்டை|muttai|othuk|pregnan|party|birthday|bulk/.test(
       q,
     )
   )

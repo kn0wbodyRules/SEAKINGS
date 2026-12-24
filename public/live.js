@@ -18,6 +18,26 @@ document.addEventListener("click", (e) => {
     countAction("maps");
   else if (a.id === "ask") countAction("guide");
 });
+// The shop's own price first: what the owner entered, then the printed shop menu.
+// Without one, a single fixed Zomato price under 7 days old (fixedPrice in sales.js).
+// Otherwise say so. Never guess.
+let pricesChecked = false;
+function priceLabel(m) {
+  if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
+  if (m.price) return "In shop ₹" + m.price;
+  const printed = m.unmatched ? null : printedRows.find((r) => r.productId === m.id);
+  if (printed) return "Shop menu ₹" + printed.inr;
+  const [name, size] = m.name.split(" · ");
+  if (size === "Family Pack" && !m.unmatched) {
+    // The printed menu lists each pack by size, on its own page. One piece is not a pack.
+    const sizes = ["500 ml", "1 L"]
+      .map((variant) => printedRows.find((r) => r.page === "F14" && r.name === name && r.variant === variant))
+      .filter(Boolean);
+    if (sizes.length) return "Shop menu " + sizes.map((r) => r.variant + " ₹" + r.inr).join(" · ");
+  }
+  if (fixedPrice(m)) return "Zomato price ₹" + m.zomatoPrice;
+  return "Ask at the shop";
+}
 function stockLabel(m) {
   return [
     m.status === "sold_out"
@@ -25,7 +45,7 @@ function stockLabel(m) {
       : m.status === "available"
         ? "Available in shop"
         : "",
-    m.price ? "In shop ₹" + m.price : "",
+    priceLabel(m),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -87,9 +107,17 @@ async function refreshCatalogue() {
     const data = await res.json();
     if (tag && data.unchanged) return;
     const rows = new Map(data.products.map((p) => [p.id, p]));
-    if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
     for (const m of menu) {
       const row = rows.get(m.id);
+      // A dessert renamed on one side only: its price may belong to something else, so skip just this one.
+      if (row?.name !== m.name) {
+        console.warn("Menu name does not match, price skipped: " + m.id);
+        m.zomatoPrice = m.priceDate = m.price = null;
+        m.status = "unknown";
+        m.unmatched = true;
+        continue;
+      }
+      m.unmatched = false;
       m.zomatoPrice = row.zomatoPrice;
       m.hasOptions = row.hasOptions;
       m.priceDate = row.priceDate;
@@ -103,23 +131,21 @@ async function refreshCatalogue() {
   } catch {
     tag = null;
     for (const m of menu) {
+      // Stock can change any minute. Prices already loaded on this visit can stay.
       if (m.status !== "sold_out") m.status = "unknown";
-      m.price = null;
     }
   } finally {
     busy = false;
+    pricesChecked = true;
+    // Also when nothing new arrived, because a Zomato price can turn 7 days old on an open page.
+    if (old !== menu.map(stockLabel).join("|")) showLabels();
   }
-  if (old !== menu.map(stockLabel).join("|")) {
-    document
-      .querySelectorAll("[data-stock]")
-      .forEach(
-        (el) =>
-          (el.textContent = stockLabel(
-            menu.find((m) => m.id === el.dataset.stock),
-          )),
-      );
-    if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
-  }
+}
+function showLabels() {
+  document
+    .querySelectorAll("[data-stock]")
+    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
+  if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
 }
 let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {

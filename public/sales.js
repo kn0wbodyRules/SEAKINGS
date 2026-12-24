@@ -291,6 +291,10 @@ function salesNumbers(text) {
         String(i + 1),
       );
   }
+  // "six hundred rupees", "for eight of us"
+  for (const [i, word] of ["six", "seven", "eight", "nine", "ten"].entries())
+    text = text.replaceAll(new RegExp("\\b" + word + "(?= (?:hundred|of us|people|friends))", "g"), String(i + 6));
+  text = text.replace(/\b(\d{1,2}) hundred\b/g, (_, n) => String(n * 100));
   return text;
 }
 

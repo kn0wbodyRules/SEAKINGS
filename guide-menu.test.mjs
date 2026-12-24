@@ -221,6 +221,26 @@ test("the existing chat form renders the no-match reply and links real matches",
   assert.doesNotMatch(match, /Vanilla Falooda|Chocolate Falooda/);
 });
 
+test("names are recognised, ordinary words are not", () => {
+  const found = (text) => {
+    context.said = text;
+    return vm.runInContext("spokenNames(said).map((n) => n.name).join()", context);
+  };
+  for (const [text, name] of [
+    ["I'm Ravi", "Ravi"], ["im ravi", "ravi"], ["I am Mohammed Ismail", "Mohammed Ismail"], ["I’m Priya, one mango shake", "Priya"],
+    ["my name is ravi kumar", "ravi kumar"], ["my name is Ravi and I like pista", "Ravi"], ["I'm S. Ravi", "S. Ravi"],
+    ["This is Divya", "Divya"], ["Karthik here", "Karthik"], ["naan Priya", "Priya"], ["en peru Selvi", "Selvi"],
+    ["நான் ரவி", "ரவி"], ["என் பெயர் ரவி", "ரவி"], ["call me Anu", "Anu"],
+  ])
+    assert.equal(found(text), name, text);
+  for (const text of [
+    "I'm hungry", "i am looking for a mango shake", "I'm not sure", "im in the mood for chocolate", "I'm a chocolate person",
+    "I'm vegetarian", "This is good", "it's too sweet", "It's for my son", "is anyone here", "I'm here", "call me later", "i'm very thirsty",
+    "I'm from Trichy", "naan varen", "naan mango saapten", "நான் மாம்பழம் சாப்பிடணும்", "I'm allergic", "I am with 3 friends", "mango falooda",
+  ])
+    assert.equal(found(text), "", text);
+});
+
 function openGuideBrowser(storage = new Map(), now = () => Date.now()) {
   const browser = vm.createContext({
     Date: { now },

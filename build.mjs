@@ -5,7 +5,8 @@ const workerSource = ["public/guide-menu.js", "public/sales.js", "worker/memory.
 const files = {};
 for (const file of fs.readdirSync("public", { recursive: true })) {
   const path = "public/" + file;
-  if (fs.statSync(path).isFile())
+  // _headers is an instruction for Cloudflare, not a page to serve.
+  if (file !== "_headers" && fs.statSync(path).isFile())
     files["/" + file.replaceAll("\\", "/")] = fs
       .readFileSync(path)
       .toString("base64");

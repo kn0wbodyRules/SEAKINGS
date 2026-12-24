@@ -248,7 +248,32 @@ address {
 }
 footer > div:last-child {
   max-width: 540px;
-  row-gap: 12px;
+  row-gap: 0;
+}
+/* The gap between rows is part of each link, so there's more to tap and the look stays the same. */
+footer > div:last-child a {
+  padding: 6px 0;
+}
+/* For keyboards: hidden until Tab reaches it. */
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 12px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 700 1rem DM, sans-serif;
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+#results {
+  outline: none;
+  scroll-margin-top: 110px;
 }
 #drawer {
   max-height: calc(100dvh - 100px);

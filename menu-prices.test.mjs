@@ -1,0 +1,98 @@
+// The menu page's prices: what each dessert shows, using the real live.js in a small fake browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const now = Date.parse("2026-12-25T10:00:00+05:30");
+class FakeDate extends Date {
+  static now() {
+    return now;
+  }
+}
+function openMenu() {
+  const warnings = [];
+  const page = vm.createContext({
+    Date: FakeDate,
+    AbortSignal,
+    navigator: {},
+    document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
+    addEventListener() {},
+    console: { warn: (...args) => warnings.push(args.join(" ")) },
+  });
+  for (const file of ["menu", "live", "guide-menu", "sales"])
+    vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), page);
+  vm.runInContext("let format = null", page);
+  const run = (code) => vm.runInContext(code, page);
+  const products = JSON.parse(run("JSON.stringify(menu.map((m) => ({ id: m.id, name: m.name, status: 'unknown', price: null })))"));
+  return {
+    warnings,
+    products,
+    async load(data) {
+      page.fetch = async () => {
+        if (data instanceof Error) throw data;
+        return { ok: true, status: 200, json: async () => structuredClone(data) };
+      };
+      run("lastCheck = 0");
+      await run("refreshCatalogue()");
+    },
+    label: (id) => run(`stockLabel(menu.find((m) => m.id === "${id}"))`),
+  };
+}
+
+test("prices: the shop's own first, then a fresh Zomato price, then ask at the shop", async () => {
+  const menu = openMenu();
+  assert.doesNotMatch(menu.label("0-0"), /Ask|₹/, "no wrong answer while prices load");
+  const zomato = (id, zomatoPrice, priceDate, hasOptions = 0) =>
+    Object.assign(menu.products.find((p) => p.id === id), { zomatoPrice, priceDate, hasOptions });
+  zomato("0-0", 248, "2026-12-24");
+  menu.products.find((p) => p.id === "0-0").price = 200;
+  zomato("0-1", 267, "2026-12-24");
+  zomato("0-2", 248, "2026-12-19"); // 6 days old
+  zomato("0-3", 248, "2026-12-18"); // 7 days old
+  zomato("0-4", 248, "2026-12-26"); // a date in the future is a mistake
+  zomato("0-5", 248, "2026-12-24", 1); // has sizes to choose, so one price would mislead
+  const printed = [
+    { sku: "a", productId: "0-0", inr: 220 },
+    { sku: "b", productId: "0-1", inr: 240 },
+    { sku: "c", productId: null, inr: 90 },
+  ];
+  await menu.load({ products: menu.products, printed, version: "1" });
+  assert.equal(menu.label("0-0"), "In shop ₹200");
+  assert.equal(menu.label("0-1"), "Shop menu ₹240");
+  assert.equal(menu.label("0-2"), "Zomato price ₹248");
+  for (const id of ["0-3", "0-4", "0-5", "0-6"]) assert.equal(menu.label(id), "Ask at the shop", id);
+  menu.products[0].status = "sold_out";
+  await menu.load({ products: menu.products, printed, version: "2" });
+  assert.equal(menu.label("0-0"), "Sold out in shop · In shop ₹200");
+  // A dropped connection keeps the prices already loaded, never swaps in another one.
+  await menu.load(new Error("offline"));
+  assert.match(menu.label("0-0"), /In shop ₹200/);
+  const offline = openMenu();
+  await offline.load(new Error("offline"));
+  assert.equal(offline.label("0-0"), "Ask at the shop");
+});
+
+test("one renamed dessert loses only its own price, and the rename is logged", async () => {
+  const menu = openMenu();
+  for (const p of menu.products) p.price = 150;
+  menu.products[3].name = "Old Name";
+  const renamed = menu.products[3].id;
+  await menu.load({ products: menu.products, printed: [], version: "1" });
+  for (const { id } of menu.products)
+    if (id !== renamed) assert.equal(menu.label(id), "In shop ₹150", id);
+  assert.doesNotMatch(menu.label(renamed), /₹/);
+  assert.equal(menu.warnings.length, 1);
+  assert.match(menu.warnings[0], new RegExp(renamed));
+});
+
+test("family packs show the shop's price for each size", async () => {
+  const menu = openMenu();
+  const pack = menu.products.find((p) => p.name === "Vanilla · Family Pack").id;
+  const other = menu.products.find((p) => p.name === "Pista Kishmish · 8 servings").id;
+  const row = (variant, inr, name = "Vanilla", page = "F14") => ({ sku: name + variant, page, variant, name, inr, productId: null });
+  const printed = [row("1 L", 450), row("500 ml", 230), row("1 piece", 80), row("scoop", 80, "Vanilla", "F8"), row("1 L", 600, "Pista Kishmish")];
+  await menu.load({ products: menu.products, printed, version: "1" });
+  assert.equal(menu.label(pack), "Shop menu 500 ml ₹230 · 1 L ₹450");
+  assert.equal(menu.label(other), "Ask at the shop", "a different size is not guessed");
+});

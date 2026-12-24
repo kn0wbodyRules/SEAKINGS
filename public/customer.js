@@ -31,7 +31,7 @@ function detailsPage(m) {
     link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
   <div class="actions">${order}${pickButton(m)}</div>
-  <p class="small">Illustrative image · Check today’s prices and availability on Zomato.</p>
+  <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
   <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}${shortlist()}`,
   );
@@ -47,10 +47,25 @@ function showMap() {
   $(".map").innerHTML =
     '<iframe title="Seakings, Montfort School Road" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy&output=embed" allowfullscreen></iframe>';
 }
+function pageTitle(route, heading) {
+  if (route === "home") return "Seakings Ice Creams · Kattur, Trichy"; // The same as in index.html.
+  return heading ? heading.replace(/\s+/g, " ").trim() + " · Seakings Ice Creams" : "Seakings Ice Creams";
+}
+// Which page an address opens. Old or mistyped dessert links go to the menu, anything else unknown to Home.
+function pageFor(hash, known) {
+  const [page, id = ""] = hash.slice(1).split("/");
+  if (page === "item") return menu.some((m) => m.id === id) ? ["item", id] : ["menu", ""];
+  return known.includes(page) ? [page, id] : ["home", ""];
+}
+// Every word has to be there, in any order.
+function menuMatches(m, query) {
+  const text = (m.name + " " + m.c.name).toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Check prices and availability on Zomato.</small>${shortlist()}<div id="results"></div></section>`;
+ ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small>${shortlist()}<div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;

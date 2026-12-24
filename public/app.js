@@ -58,8 +58,9 @@ const readyLink = (e) => {
   if (a) getReady(firstPhotos(a.hash), "high");
 };
 const readyPages = async () => {
-  for (const page of ["#menu", "#story", "#party", "#finder"])
-    await getReady(firstPhotos(page));
+  // Two at most: the rest load as soon as someone reaches for the link.
+  for (const page of ["#menu", "#story", "#party"])
+    await getReady(firstPhotos(page).slice(0, 2));
 };
 ["pointerover", "touchstart", "focusin"].forEach((type) =>
   addEventListener(type, readyLink, { passive: true }),
@@ -219,10 +220,7 @@ function cardFace(m, first) {
 function results(category, query = "") {
   const matches = menu.filter(
     (m) =>
-      (category < 0 || m.c.id === category) &&
-      (m.name + " " + m.c.name)
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
+      (category < 0 || m.c.id === category) && menuMatches(m, query),
   );
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
@@ -268,7 +266,7 @@ function info(page) {
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
       "Where do I order?",
-      "Choose items, check prices and complete your order on Zomato.",
+      "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
     ],
     ["Where is my order?", "Open your order in Zomato for status and support."],
     [
@@ -277,7 +275,7 @@ function info(page) {
     ],
     [
       "How is my information used?",
-      "Ask Seakings remembers your ice cream tastes, not who you are. Your browser keeps a random ID. The shop\u2019s Cloudflare server keeps a short taste note for that ID (flavours you like or skip, usual group size, budget, language) and your recent chat messages, so the chat can pick up where you left off. It never saves names, phone numbers, email addresses or health details, and allergy questions are not saved. Chat messages are deleted after 30 days, and taste notes after 6 months without a visit. Your question, recent messages and taste note go to Cloudflare Workers AI to write each reply. A taste code is optional: it lets you bring the same taste note to another phone, and anyone with the code can see those tastes. Tap Forget me in Ask Seakings to delete the note, the code and the chat at once. Your browser also remembers up to 24 menu requests for 30 days to rank picks. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "Ask Seakings remembers your ice cream tastes, not who you are. Your browser keeps a random ID. The shop\u2019s Cloudflare server keeps a short taste note for that ID (flavours you like or skip, usual group size, budget, language) and your recent chat messages, so the chat can pick up where you left off. When you introduce yourself or someone with you, the name is taken out before anything is saved. Messages with phone numbers, email addresses or links are not accepted. Allergy questions, and messages that mention an illness, are answered but not saved. Chat messages are deleted after 30 days, and taste notes after 6 months without a visit. Your question, recent messages and taste note go to Cloudflare Workers AI to write each reply. A taste code is optional: it lets you bring the same taste note to another phone, and anyone with the code can see those tastes. Tap Forget me in Ask Seakings to delete the note, the code and the chat at once. Your browser also remembers up to 24 menu requests for 30 days to rank picks. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint, and a count of your chat messages that is cleared after a day, for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
     ],
     [
       "Do the photos show the actual items?",
@@ -292,8 +290,8 @@ function render() {
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
-  let [page = "home", id] = location.hash.slice(1).split("/");
-  route = Object.hasOwn(pages, page) || page === "item" ? page : "home";
+  const [page, id] = pageFor(location.hash, Object.keys(pages));
+  route = page;
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
   brand.removeAttribute("style");
@@ -383,9 +381,7 @@ function render() {
       a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  document.title =
-    (main.querySelector("h1")?.innerText.replace(/\n/g, " ") || "Seakings") +
-    " · Seakings Ice Creams";
+  document.title = pageTitle(route, main.querySelector("h1")?.innerText);
   placeAsk();
   scrollUpdate();
   watchPhotos();
@@ -429,6 +425,12 @@ function setupDrag() {
     dragged = false;
   };
 }
+$("#skip").onclick = () => {
+  const target = $("#results") || main;
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView();
+};
 const guide = $("#guide");
 $("#messages").innerHTML = guideIntro;
 initAssistant();

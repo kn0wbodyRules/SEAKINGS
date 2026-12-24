@@ -3,6 +3,10 @@
   "name":"seakings",
   "main":"dist/cloudflare.mjs",
   "ai":{"binding":"AI"},
+  // 2 a.m. in India: deletes old chats and taste notes.
+  "triggers":{"crons":["30 20 * * *"]},
+  // Keeps only the lines the Worker writes itself, not a record of every visitor's request.
+  "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":false}},
   "compatibility_date":"2026-01-15",
   "assets":{"directory":"./public"},
   "d1_databases":[{"binding":"DB","database_name":"seakings","database_id":"a4501e61-a21f-445b-ab09-520e24b06640","migrations_dir":"drizzle"}]

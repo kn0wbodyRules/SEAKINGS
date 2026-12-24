@@ -1,12 +1,16 @@
 const privateText =
   /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my address|my phone)\b|[\x00-\x1f]/i;
 const dietaryQuestion =
-  /allerg|alerg|intoleran|ingredient|safe\b|nuts?\b|lactose|gluten|diabet|pregnan|milk protein|ஒவ்வாம|அலர்ஜ|முட்டை|muttai|othuk/i;
+  /allerg|alerg|intoleran|ingredient|safe\b|(?<![a-z])(?:pea|wal|hazel|chest|ground)?nuts?\b|lactose|gluten|diabet|pregnan|milk protein|ஒவ்வாம|அலர்ஜ|முட்டை|muttai|othuk/i;
+
+// Answered, but not written down.
+const healthMessage =
+  /\b(?:fever|asthma|wheez\w*|cough\w*|sore throat|throat pain|tonsil\w*|sinus|migraine|headache|stomach ache|stomach pain|vomit\w*|ulcer|rash|rashes|cancer|chemo|surgery|operation|hospital|doctor|medicine|tablets?|blood pressure|heart (?:patient|problem|attack)|sugar patient|thyroid|cholesterol|disease|illness|sick|unwell|depress\w*|kaa?ch+al|irumal|sali pidi\w*|udambu sari\w*|noi)\b|காய்ச்சல்|இருமல்|சளி|நோய்|மருந்து|உடம்பு சரி|ஆஸ்துமா|வயிற்று வலி/i;
 
 function responseLanguage(text) {
   if (/[\u0b80-\u0bff]/.test(text)) return "colloquial Tamil in Tamil script";
   if (
-    /\b(?:romba|iruk\w*|venum|saap\w*|edh\w*|pann\w*|enna|enaku|enakku|soll\w*|ah|la|vera|illa|epdi|vanakkam|konjam|pola|adhu|adhe|nalla|pidik\w*|theriy\w*)\b/i.test(
+    /\b(?:evlo|evalo|kulla|peru|kadai|eppo|enga|vaang\w*|romba|iruk\w*|venum|saap\w*|edh\w*|pann\w*|enna|enaku|enakku|soll\w*|ah|la|vera|illa|epdi|vanakkam|konjam|pola|adhu|adhe|nalla|pidik\w*|theriy\w*)\b/i.test(
       text,
     )
   )
@@ -60,18 +64,31 @@ function dialoguePrompt(message, products, context, memory = {}) {
       (memory.nickname
         ? " In this chat they told you their name is " + memory.nickname + ". You may use it now; it is never saved."
         : ""),
-    "Tools: search_menu looks up items by flavour, type, name or price. show_prices puts a price card on screen for up to three IDs (compare=true for side by side). plan_budget works out a budget or group order. find_alternative finds something similar. shop_link gives directions (map), the Zomato order button (order), the shop's phone (call) or the celebrations form (party). Read tool results before you answer. Only mention a rupee amount that a tool returned in this turn; otherwise let the price card show it.",
-    "Only recommend items from the menu below or from tool results. Put square brackets around every menu ID; the app shows the full name, so never also write the name next to an ID. For combinations require every requested flavour in one item; if none exists say so. Use no more than three IDs. Never promise stock, ingredients, customisation, health, discounts, opening times or a completed order, and never say you made or prepared their order. Dietary and allergy questions go to the shop staff. No URLs or markdown.",
+    "Tools: search_menu looks up items by flavour, type, name or price. show_prices puts a price card on screen for up to three IDs (compare=true for side by side). plan_budget works out a budget or group order. find_alternative finds something similar. shop_link gives directions (map), the Zomato order button (order), the shop's phone (call) or the celebrations form (party). Read tool results before you answer. Only mention a rupee amount that a tool returned in this turn; otherwise let the price card show it. Never repeat or agree to a price the customer states; look it up. For the cheapest item use context.cheapest.",
+    "Only recommend items from the menu below or from tool results. Put square brackets around every menu ID; the app shows the full name, so never also write the name next to an ID. For combinations require every requested flavour in one item; if none exists say so. Use no more than three IDs, or one for each person when they ask for a group (six at most). Never promise stock, ingredients, customisation, health, discounts, opening times or a completed order, and never say you made or prepared their order. Dietary and allergy questions go to the shop staff. No URLs or markdown.",
     "If you can't call tools, end with one final line instead: TOOL|price|0-9, TOOL|compare|0-9,0-1, TOOL|alternative|0-9, TOOL|budget|150|mango shake, TOOL|result for context.computedPlan, or TOOL|map, TOOL|order, TOOL|call, TOOL|party. No tool line while asking which item they mean.",
     "Context (taste note, last picks and browser preferences are hints only): " +
       JSON.stringify(context),
     "Menu by first digit: 0 falooda, 1 specials, 2 sundae, 3 scoop, 4 dessert, 5 novelties, 6 drinks.",
+    ...(["group", "budget"].includes(context.computedPlan?.tool) && context.computedPlan.ids?.length
+      ? ["A plan that fits is ready in context.computedPlan and its card is shown under your reply. Introduce it in a sentence or two. Don't say it is over budget."]
+      : []),
     ...(rows.length
       ? rows
       : [
           "No product matches this combination in the requested category. Explain that directly in the customer language. Ask which constraint to change. No tools or product names.",
         ]),
   ].join("\n");
+}
+
+// All rounds together. The page itself gives up after 25 seconds.
+const chatTimeLimit = 12000;
+function beforeDeadline(work, deadline) {
+  let timer;
+  const late = new Promise((_, stop) => {
+    timer = setTimeout(() => stop(Object.assign(Error(), { name: "AITimeout" })), Math.max(0, deadline - Date.now()));
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 const chatModel = "@cf/google/gemma-4-26b-a4b-it";
@@ -97,21 +114,24 @@ function readToolCalls(result) {
   const calls = result?.choices?.[0]?.message?.tool_calls ?? result?.tool_calls ?? [];
   if (!Array.isArray(calls)) return [];
   return calls
-    .map((call, i) => {
+    .flatMap((call, i) => {
       const fn = call?.function ?? call ?? {};
-      let args = fn.arguments ?? {};
-      if (typeof args === "string") {
-        try {
-          args = JSON.parse(args);
-        } catch {
-          args = {};
+      // Gemma sometimes glues several requests together: {"query":"a"}{"query":"b"}
+      const parts = typeof fn.arguments === "string" ? fn.arguments.split(/(?<=\})\s*(?=\{)/) : [fn.arguments ?? {}];
+      return parts.map((args, part) => {
+        if (typeof args === "string") {
+          try {
+            args = JSON.parse(args);
+          } catch {
+            args = {};
+          }
         }
-      }
-      return {
-        id: String(call?.id ?? "call_" + i),
-        name: String(fn.name ?? ""),
-        args: args && typeof args === "object" && !Array.isArray(args) ? args : {},
-      };
+        return {
+          id: String(call?.id ?? "call_" + i) + (part ? "_" + part : ""),
+          name: String(fn.name ?? ""),
+          args: args && typeof args === "object" && !Array.isArray(args) ? args : {},
+        };
+      });
     })
     .filter((c) => c.name)
     .slice(0, 4);
@@ -119,6 +139,10 @@ function readToolCalls(result) {
 const modelText = (result) =>
   String(result?.choices?.[0]?.message?.content ?? result?.response ?? "")
     .replace(/<think>[\s\S]*?<\/think>/g, "")
+    // Gemma's own marks. Everything before <channel|> is private thinking.
+    .replace(/^[\s\S]*<channel\|>/, "")
+    .replaceAll('<|"|>', '"')
+    .replace(/<\|?(?:tool_call|tool_response|turn|channel|think)\|?>/g, "")
     .trim();
 
 function itemPrice(p) {
@@ -165,11 +189,18 @@ function runAgentTool(call, ctx) {
     const people = Math.round(Number(a.people));
     const text =
       "₹" + budget + " " + (people > 1 ? people + " friends " : "") + String(a.wants ?? "").slice(0, 70);
-    const request = channelRequest(text, listed, [], channel);
+    let request = channelRequest(text, listed, [], channel);
+    if ((!request || request.tool === "clarify") && people > 1 && people <= 12) {
+      // Fewer favourites than people: one each for those named, and anything that fits for the rest.
+      const group = channelRequest("₹" + budget + " " + people + " friends", listed, [], channel);
+      const wants = guideKeys(guideFlavours, guideText(String(a.wants ?? ""))).slice(0, people);
+      if (group?.tool === "group")
+        request = { ...group, guests: Array.from({ length: people }, (_, i) => (wants[i] ? [wants[i]] : [])) };
+    }
     if (!request || !["budget", "group"].includes(request.tool))
       return { planned: false, hint: "Ask which flavours or dessert type they want" };
     const plan = runSalesTool(request, catalog, preferences);
-    state.prices.add(budget);
+    state.said.add(budget);
     if (plan.total) state.prices.add(plan.total);
     if (plan.minimum) state.prices.add(plan.minimum);
     if (!plan.ids?.length) return { planned: false, result: plan.tool, minimum: plan.minimum };
@@ -207,10 +238,102 @@ function runAgentTool(call, ctx) {
   throw Error("Unknown tool");
 }
 
+// Sometimes the model writes a tool call as words, like shop_link{kind: "call"}. Run it if it
+// can be read, and take it out of the sentence either way. checkReply rejects any that are left.
+const toolNames = "(?:search_menu|show_prices|plan_budget|find_alternative|shop_link|remember)";
+const writtenTool = new RegExp("(?:\\bcall:)?\\b(" + toolNames + ")\\s*(?:\\(\\s*\\{?|\\{)([^{}()]*)(?:\\}?\\s*\\)|\\})", "g");
+function readWrittenTools(text) {
+  return [...text.matchAll(writtenTool)].flatMap(([, name, inside], i) => {
+    try {
+      const json = inside
+        .replaceAll("'", '"')
+        .replace(/(^|,)\s*"?(\w+)"?\s*[:=]/g, '$1"$2":');
+      return [{ id: "written_" + i, name, args: JSON.parse("{" + json + "}") }];
+    } catch {
+      return []; // Not readable, so it only gets removed.
+    }
+  });
+}
+function runWrittenTools(text, ctx) {
+  for (const call of readWrittenTools(text)) {
+    try {
+      runAgentTool(call, ctx);
+    } catch {
+      // A bad request changes nothing on screen.
+    }
+  }
+  return text
+    .replace(writtenTool, "")
+    .replace(/<\/?tool_call>/g, "")
+    .trim();
+}
+
 // Keep good replies. Only reject what would mislead: made-up prices, unknown or
 // sold-out items, links, HTML and promises about stock or orders.
-function checkReply(raw, { candidates, products, allowedPrices, cut }) {
-  let text = raw.replace(/\*\*|__|`/g, "").trim();
+// Prices the customer could really pay for one item: shop, Zomato or both.
+const itemPrices = (p) => [itemPrice(p), p.delivery, fixedPrice(p) ? p.zomatoPrice : null].filter((n) => n > 0);
+const wantsCheapest = /cheap|lowest|least expensive|low price|kammi|kuraiv|kuranja|மலிவ|குறைந்த|கம்மி/i;
+function cheapestItems(products, formats) {
+  return products
+    .filter((p) => !p.pack && p.variant !== "extra" && itemPrice(p) && (!formats.length || formats.includes(p.kind ?? p.id.split("-")[0])))
+    .sort((a, b) => itemPrice(a) - itemPrice(b));
+}
+
+// Every rupee amount must be true. "verified" came from the menu, a tool or a plan. "said" is what the
+// customer typed: fine as their budget, never as a price.
+function pricesAreTrue(text, { products, verified, said, formats, message }) {
+  const counts = new Set([...salesNumbers(guideText(message + " " + text)).matchAll(/(?<!\d)\d{1,2}(?!\d)/g)].map((m) => Number(m[0])));
+  for (const sentence of text.split(/[!?।\n]+|\.(?=\s+\D)/)) {
+    const prose = sentence.replace(/\[(?:\d+-\d+|shop-[a-z0-9-]{1,80})\]/g, (id) => "#".repeat(id.length));
+    const amounts = [
+      ...prose.matchAll(/(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:₹|\brs\b|rupees?|ரூபா)|(?:\bcosts?|\bpriced? (?:at|is)|விலை)\s+(?:only |just )?(\d[\d,]*)/gi),
+    ].map((m) => ({ n: Number((m[1] ?? m[2] ?? m[3]).replaceAll(",", "")), before: prose.slice(0, m.index), after: prose.slice(m.index + m[0].length) }));
+    const lowest = /\bstart(?:s|ing)?\s+(?:at|from)|cheapest|lowest/i.test(prose);
+    if (!amounts.length && !lowest) continue;
+    const items = [
+      ...[...sentence.matchAll(/\[(\d+-\d+|shop-[a-z0-9-]{1,80})\]/g)].map((m) => products.find((p) => p.id === m[1])),
+      ...namedProducts(guideText(prose), products.filter((p) => p.name.includes(" "))),
+    ].filter(Boolean);
+    const isBudget = ({ before, after }) =>
+      /\b(?:under|within|below|budget(?: of| is)?|up ?to|around|your|for)\s*$/i.test(before) ||
+      /^\s*(?:budget|kulla|க்குள்|பட்ஜெட்|or less|limit|to spend)/i.test(after);
+    const kinds = guideKeys(guideFormats, guideText(prose));
+    if (lowest && items.length) {
+      // "The cheapest is [0-9]" has to be true even without a number.
+      const least = cheapestItems(products, kinds.length ? kinds : formats)[0];
+      if (!least || !items.every((p) => itemPrices(p).includes(itemPrice(least)))) return false;
+    }
+    for (const amount of amounts) {
+      const { n } = amount;
+      if (said.has(n) && isBudget(amount)) {
+        // "[0-9] is under ₹50" is only true if it is.
+        if (items.some((p) => !itemPrices(p).some((x) => x <= n))) return false;
+        continue;
+      }
+      if (lowest) {
+        const least = cheapestItems(products, kinds.length ? kinds : formats)[0];
+        if (!least || itemPrice(least) !== n) return false;
+        continue;
+      }
+      if (items.some((p) => itemPrices(p).includes(n))) continue;
+      // "Two of them come to ₹380": right only if that many were mentioned.
+      if (items.length === 1 && itemPrices(items[0]).some((x) => n % x === 0 && counts.has(n / x))) continue;
+      if (!verified.has(n)) return false;
+      const alone = items.length === 1 && amounts.filter((a) => !isBudget(a)).length === 1;
+      if (alone && itemPrices(items[0]).length && !itemPrices(items[0]).some((x) => n % x === 0)) return false;
+    }
+  }
+  return true;
+}
+
+const forGroup = /\b(?:friends?|family|people|persons?|peru|kids|of us|wife|husband|son|daughter|grandma|grandpa|mom|dad|naanga|group)\b|பேர்|குடும்ப|நாங்க/i;
+// Returns the clean reply, or the reason it can't be shown. The reason is logged, the words never are.
+function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
+  let text = raw.replace(/\*\*|__|`/g, "").replace(/^[ \t]*[*•-][ \t]+/gm, "")
+    // Tables: drop the heading and its line of dashes, and turn each row into "item: price".
+    .replace(/^[ \t]*\|.*\|[ \t]*\n[ \t]*\|[ :|-]+\|[ \t]*(?:\n|$)/gm, "")
+    .replace(/^[ \t]*\|[ \t]*(.*?)[ \t]*\|[ \t]*$/gm, (_, row) => row.split(/\s*\|\s*/).filter(Boolean).join(": "))
+    .trim();
   if (cut) {
     const end = Math.max(...[".", "!", "?", "।"].map((c) => text.lastIndexOf(c)));
     text = end > 20 ? text.slice(0, end + 1) : "";
@@ -232,7 +355,8 @@ function checkReply(raw, { candidates, products, allowedPrices, cut }) {
     if (name)
       text = text
         .replaceAll(name + " [" + id + "]", "[" + id + "]")
-        .replaceAll("[" + id + "] " + name, "[" + id + "]");
+        .replaceAll("[" + id + "] " + name, "[" + id + "]")
+        .replaceAll("[" + id + "] (" + name + ")", "[" + id + "]");
   }
   // Stray brackets that aren't menu IDs are only punctuation.
   text = text.replace(/\[(?!(?:\d+-\d+|shop-[a-z0-9-]{1,80})\])([^\]]*)\]/g, "$1");
@@ -241,23 +365,20 @@ function checkReply(raw, { candidates, products, allowedPrices, cut }) {
     text = text.slice(0, end > 200 ? end + 1 : 900);
   }
   const prose = text.replace(/\[(?:\d+-\d+|shop-[a-z0-9-]{1,80})\]/g, "");
-  const amounts = [
-    ...prose.matchAll(/(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:₹|\brs\b|rupees?|ரூபா)/gi),
-  ].map((m) => Number((m[1] ?? m[2]).replaceAll(",", "")));
-  const ok =
-    text &&
-    !text.includes("TOOL|") &&
-    ids.length <= 3 &&
-    ids.every((id) => candidates.some((p) => p.id === id)) &&
-    !/<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) &&
-    !/₹\s*(?!\d)/.test(prose) &&
-    amounts.every((n) => allowedPrices.has(n));
-  return ok ? { text, ids } : null;
+  const reason =
+    !text ? "empty"
+    : /\w\|\w/.test(text) || new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) ? "tool text"
+    : ids.length > mostItems ? "too many items"
+    : !ids.every((id) => candidates.some((p) => p.id === id)) ? "unknown item"
+    : /<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) ? "promise or link"
+    : /₹\s*(?!\d)/.test(prose) || !pricesAreTrue(text, { products, ...priceFacts }) ? "price"
+    : null;
+  return reason ? { reason } : { text, ids };
 }
 
 // The backup answer when the AI can't answer. Same memory, same tools, shorter words.
 function backupReply(message, ctx) {
-  const { products, plan, focus, note, channel } = ctx;
+  const { products, plan, focus, note, channel, cheapest } = ctx;
   const language = responseLanguage(message);
   const say = (en, ta, mix) =>
     language.startsWith("colloquial Tamil") ? ta : language.startsWith("casual") ? mix : en;
@@ -266,7 +387,7 @@ function backupReply(message, ctx) {
     /\b(?:where|location|directions?|address|enga|route|map)\b|எங்க|வழி/.test(t) ? "map"
     : /\b(?:open|close|closing|hours|timing|timings|call)\b|நேரம்/.test(t) ? "call"
     : /\b(?:party|birthday|celebration|bulk)\b|பிறந்தநாள்/.test(t) ? "party"
-    : /\b(?:zomato|delivery|order)\b/.test(t) ? "order"
+    : /\b(?:zomato|delivery|order)\b/.test(t) && !plan?.ids?.length ? "order"
     : null;
   if (action) {
     const lines = {
@@ -276,6 +397,13 @@ function backupReply(message, ctx) {
       order: say("You can order on Zomato here.", "Zomatoவில் இங்கே ஆர்டர் செய்யலாம்.", "Zomato la inga order pannalaam."),
     };
     return { text: lines[action], ids: [], action };
+  }
+  if (cheapest?.length) {
+    const [{ id, price }] = cheapest;
+    return {
+      text: say("The lowest price is [" + id + "] at ₹" + price + ".", "குறைந்த விலை [" + id + "], ₹" + price + ".", "Kammi vilai [" + id + "], ₹" + price + "."),
+      ids: [id],
+    };
   }
   if (plan?.ids?.length && !["browse", "clarify"].includes(plan.tool))
     return {
@@ -314,8 +442,23 @@ function rememberedLine(text, ids, sales, action, products) {
   return line;
 }
 
+// One visitor's share of the site's daily total, so nobody uses up everyone's chat.
+const visitorDailyCap = 30;
+function dailyLimitReply(message) {
+  const language = responseLanguage(message);
+  const text = language.startsWith("colloquial Tamil")
+    ? "இன்னைக்கு நம்ம 30 மெசேஜ் முடிஞ்சது! நாளைக்கு மீண்டும் பேசலாம். மெனு எப்பவும் திறந்திருக்கும், இல்லன்னா கடைக்கு கூப்பிடுங்க."
+    : language.startsWith("casual")
+      ? "Innaiku namma 30 messages mudinjiduchu! Thirumba naalaiku pesalaam. Menu eppavum open, illa shop ku call pannunga."
+      : "That's our 30 messages for today! Come back tomorrow and we'll pick another scoop. The menu is still open, or you can call the shop.";
+  return { text, ids: [], action: "call", limit: "day" };
+}
+
 async function handleChat(req, db, env, body) {
-  if (!env.AI) return fail(503);
+  if (!env.AI) {
+    logProblem("AI binding missing");
+    return fail(503);
+  }
   const { message, history: sentHistory = [], picks = [], preferences = [] } = body;
   const memoryMode = Object.hasOwn(body, "visitor");
   if (
@@ -380,6 +523,8 @@ async function handleChat(req, db, env, body) {
       }
       if (!(await limitKey(db, "chatv:" + visitor.id + ":" + Math.floor(now / 60000), 8)))
         return fail(429);
+      if (!(await limitKey(db, "chatday:" + visitor.id + ":" + today(), visitorDailyCap, 1440)))
+        return json(dailyLimitReply(message));
       await foldConversation(db, visitor, now);
       ({ history, lastIds } = await recentExchanges(db, visitor, now));
     } else history = [];
@@ -439,7 +584,9 @@ async function handleChat(req, db, env, body) {
       !guideKeys(guideFlavours, guideText(p.name)).length ||
       guideCombinations.has(p.name),
   );
+  // For one person, "chocolate and pista scoop" means both in one. For a group it means one of each.
   const combo =
+    !forGroup.test(message) &&
     focus?.format &&
     focus.flavours.length > 1 &&
     guideKeys(guideFlavours, guideText(message)).length > 1 &&
@@ -450,8 +597,15 @@ async function handleChat(req, db, env, body) {
     ? products.filter((p) => saleMatches(p, focus.flavours, focus.format))
     : products;
   const note = visitor?.note ?? {};
+  const askedFormats = guideKeys(guideFormats, guideText(message));
+  const wholeMenu = /\b(?:menu|anything|thing|everything|overall|all|item)\b|மெனு/i.test(message);
+  if (!askedFormats.length && focus?.format && !wholeMenu) askedFormats.push(focus.format);
+  const cheapest = wantsCheapest.test(message)
+    ? cheapestItems(products, askedFormats).slice(0, 3).map((p) => ({ id: p.id, name: p.name, price: itemPrice(p) }))
+    : undefined;
   const context = {
     channel,
+    cheapest,
     lastPicks: references.map((p) => p.id),
     preferences,
     focus,
@@ -467,24 +621,28 @@ async function handleChat(req, db, env, body) {
       out.rows = catalog.filter((p) => sales.ids?.includes(p.id) || sales.base === p.id);
     }
     if (action) out.action = action;
-    if (visitor) {
+    if (visitor?.created) out.visitor = visitor.token;
+    if (visitor && !healthMessage.test(message)) {
       const facts = { ids };
       const stated = purchaseChannel(message, "");
       if (stated) facts.channel = stated;
       if (sales?.ids?.length) facts.ids = [...new Set([...ids, ...sales.ids])].slice(0, 3);
       if (extra.remember) facts.remember = extra.remember;
-      await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now);
-      if (visitor.created) {
-        out.visitor = visitor.token;
-        await cleanMemory(db, now);
+      // The customer gets the reply even when it can't be saved.
+      try {
+        await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now, body.nickname);
+        if (extra.remember) out.remembered = extra.remember;
+      } catch (e) {
+        logProblem("chat not saved", e);
       }
-      if (extra.remember) out.remembered = extra.remember;
-      if (extra.backup) out.backup = true;
+      if (visitor.created)
+        await cleanMemory(db, now).catch((e) => logProblem("chat cleanup failed", e));
     }
+    if (visitor && extra.backup) out.backup = true;
     return json(out);
   };
   const backup = () =>
-    finish(backupReply(message, { products: candidates, plan, focus, note, channel }), { backup: true });
+    finish(backupReply(message, { products: candidates, plan, focus, note, channel, cheapest }), { backup: true });
 
   const day = today();
   const cap = Number(env.CHAT_DAILY_CAP) || 80;
@@ -507,9 +665,8 @@ async function handleChat(req, db, env, body) {
     prices: new Set(
       [
         plan?.total,
-        plan?.budget,
         plan?.minimum,
-        ...salesNumbers(guideText(message)).matchAll(/\d{2,5}/g),
+        ...(cheapest || []).map((x) => x.price),
         // Prices already shown earlier in this conversation may be repeated.
         ...history.flatMap(([, answer]) => [...answer.matchAll(/₹\s*(\d{2,5})/g)].map((m) => m[1])),
       ]
@@ -518,6 +675,7 @@ async function handleChat(req, db, env, body) {
         .filter((n) => n > 0),
     ),
     toolIds: new Set(),
+    said: new Set([plan?.budget, ...[...salesNumbers(guideText(message)).matchAll(/\d{2,5}/g)].map((m) => Number(m[0]))].filter((n) => n > 0)),
   };
   const toolContext = { products, catalog, listed, channel, preferences, state };
   const messages = [
@@ -532,22 +690,27 @@ async function handleChat(req, db, env, body) {
     { role: "user", content: message },
   ];
   let result, text = "";
+  const deadline = Date.now() + chatTimeLimit;
   try {
     // Up to three rounds: the model can look something up, read the result, then answer.
     for (let round = 0; round < 3; round++) {
-      result = await env.AI.run(chatModel, {
+      const work = env.AI.run(chatModel, {
         messages,
         ...(round < 2 ? { tools: agentTools } : {}),
         chat_template_kwargs: { enable_thinking: false },
         temperature: 0.5,
         max_tokens: 400,
       });
+      result = await beforeDeadline(work, deadline);
       text = modelText(result);
-      const calls = readToolCalls(result);
+      let calls = readToolCalls(result);
+      // It asked to look something up, but as text. Look it up, so it can answer.
+      if (!calls.length)
+        calls = readWrittenTools(text).filter((c) => /search_menu|plan_budget|find_alternative/.test(c.name));
       if (!calls.length || round === 2) break;
       messages.push({
         role: "assistant",
-        content: text,
+        content: text.replace(writtenTool, "").trim(),
         tool_calls: calls.map((c) => ({
           id: c.id,
           type: "function",
@@ -565,12 +728,16 @@ async function handleChat(req, db, env, body) {
       }
       text = "";
     }
-  } catch {
+  } catch (e) {
+    logProblem("chat model failed", e, { detail: false });
     return memoryMode ? backup() : fail(502);
   }
+  text = runWrittenTools(text, toolContext);
   let { sales, action } = state;
   if (combo && !candidates.length && /TOOL\||\[|\d+-\d+/.test(text))
     return memoryMode ? backup() : fail(502);
+  // Shorthand for the buttons: "shop|map", "shop_link|map".
+  text = text.replace(/(?:^|\n)\s*(?:TOOL\|)?shop(?:_link)?\|(map|order|call|party)\s*$/, "\nTOOL|$1").trim();
   // Older single-line tools, still understood.
   const command = text.match(/(?:^|\n)\s*TOOL\|([^\n]+)$/);
   if (command) {
@@ -628,13 +795,37 @@ async function handleChat(req, db, env, body) {
   const checked = checkReply(text, {
     candidates: [...candidates, ...products.filter((p) => state.toolIds.has(p.id))],
     products,
-    allowedPrices: state.prices,
+    priceFacts: { verified: state.prices, said: state.said, formats: askedFormats, message },
     cut: result?.choices?.[0]?.finish_reason === "length",
+    mostItems: forGroup.test(message) ? 6 : 3,
   });
-  if (!checked && !(text === "" && (sales || action)))
+  // A plan that found nothing would only show an empty card under a good answer.
+  if (text && ["budget", "group", "browse"].includes(sales?.tool) && !sales.ids?.length) sales = undefined;
+  // They asked for both prices, so show both even if the model says it can't.
+  if (!action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
+    sales = plan;
+    if (!/\d/.test(text.replace(/\[[\w-]+\]/g, ""))) checked.reason ??= "plan ignored";
+  }
+  // They named a dessert, so the price has to be for that one.
+  if (named.length && plan?.tool === "price" && plan.ids?.length && sales?.tool === "price" && !plan.ids.some((id) => sales.ids?.includes(id))) {
+    sales = plan;
+    checked.reason ??= "wrong item";
+  }
+  // They gave a budget and a plan fits, so show it even if the model forgot to.
+  if (!sales && ["group", "budget"].includes(plan?.tool) && plan.ids?.length) {
+    sales = plan;
+    if (/\bover\b|exceed|not enough|too (?:much|low|small)|மீற|அதிகம்/i.test(text)) checked.reason ??= "plan ignored";
+  }
+  if (cheapest?.length && sales?.tool === "price" && !sales.ids.some((id) => itemPrice(products.find((p) => p.id === id) ?? {}) === cheapest[0].price)) {
+    sales = undefined;
+    checked.reason ??= "price";
+  }
+  if (checked.reason && !(text === "" && (sales || action))) {
+    logProblem("chat reply rejected", null, { reason: checked.reason });
     return memoryMode ? backup() : fail(502);
+  }
   return finish(
-    { text: checked?.text ?? "", ids: checked?.ids ?? [], sales, action },
+    { text: checked.reason ? "" : checked.text, ids: checked.ids ?? [], sales, action },
     { remember: state.remember },
   );
 }

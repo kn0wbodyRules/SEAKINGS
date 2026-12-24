@@ -12,16 +12,26 @@ const env = {
   DB: {
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
-      let params = [];
-      return {
-        bind(...a) {
-          params = a;
-          return this;
-        },
+      // Like D1: each bind makes its own statement, so one can be used twice in a batch.
+      const bound = (...params) => ({
+        bind: bound,
         first: () => stmt.get(...params),
         run: () => stmt.run(...params),
         all: () => ({ results: stmt.all(...params) }),
-      };
+      });
+      return bound();
+    },
+    // Like D1: every statement in a batch is saved, or none of them are.
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const done = statements.map((s) => s.run());
+        sqlite.exec("COMMIT");
+        return done;
+      } catch (e) {
+        sqlite.exec("ROLLBACK");
+        throw e;
+      }
     },
   },
 };
@@ -286,6 +296,20 @@ test("names can be used in the chat but are never saved", async () => {
   assert.ok(!(await turnsFor(c)).some((t) => /nut free/.test(t.content)), "allergy questions are not saved");
 });
 
+test("I'm Ravi: the name is not saved in the question or in the answer", async () => {
+  const c = client();
+  fakeModel("Hi Ravi! Mango or chocolate, Ravi?");
+  await c.chat("Hi, I'm Ravi and I like mango");
+  await c.chat("naan ravi");
+  fakeModel("Sure, Ravi. Mango it is.");
+  await c.chat("mango then", { nickname: "Ravi" });
+  const stored = await turnsFor(c);
+  assert.equal(stored.length, 6);
+  assert.doesNotMatch(stored.map((t) => t.content).join(), /ravi/i);
+  assert.equal(stored[0].content, "Hi, I'm [name] and I like mango");
+  assert.equal(stored[1].content, "Hi [name]! Mango or chocolate, [name]?");
+});
+
 test("auto-delete: chat turns after 30 days, notes after 6 months with no visits", async () => {
   const start = realNow() + 10 * 3600000; // past the hourly cleanup window of earlier tests
   at(start);
@@ -317,6 +341,94 @@ test("older clients that send their own history still work", async () => {
   assert.equal(res.status, 200);
   assert.equal(seen[0].messages.length, 4);
   assert.equal((await res.json()).visitor, undefined);
+});
+
+// Collects what the Worker writes to its error log while a step runs.
+async function logged(step) {
+  const lines = [],
+    original = console.error;
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    await step();
+  } finally {
+    console.error = original;
+  }
+  return lines;
+}
+
+test("AI and server errors are logged without the customer's words", async () => {
+  const c = client();
+  fakeModel(new Error("5007: could not read 'my secret mango wish'"));
+  const ai = await logged(() => c.chat("my secret mango wish"));
+  assert.equal(ai.length, 1);
+  assert.deepEqual(JSON.parse(ai[0]), { problem: "chat model failed", error: "Error", code: "5007" });
+  fakeModel("Try [0-9] for ₹999, my secret mango wish!");
+  const rejected = await logged(() => c.chat("my secret mango wish"));
+  assert.deepEqual(rejected.map((l) => JSON.parse(l).problem), ["chat reply rejected"]);
+  const broken = { DB: { prepare() { throw Error("D1_ERROR: no such table: products 'my secret'"); } } };
+  const event = new Request(origin + "/api/events", {
+    method: "POST",
+    body: '{"event":"call"}',
+    headers: { origin, "content-type": "application/json" },
+  });
+  const server = await logged(async () => assert.equal((await worker.fetch(event, broken)).status, 503));
+  assert.equal(JSON.parse(server[0]).problem, "POST /api/events failed");
+  assert.match(server[0], /no such table: products/);
+  assert.doesNotMatch([...ai, ...rejected, ...server].join(), /secret/);
+});
+
+test("the Worker logs a dessert whose name no longer matches the menu", async () => {
+  await worker.fetch(new Request(origin + "/api/menu"), env);
+  sqlite.exec("UPDATE products SET name='Old Name', updated=updated+1 WHERE id='6-3'");
+  at(realNow() + 300 * 86400000); // past the menu snapshot
+  const log = await logged(async () => {
+    assert.equal((await worker.fetch(new Request(origin + "/api/menu"), env)).status, 200);
+  });
+  sqlite.exec("UPDATE products SET name='Blackcurrant Milkshake', updated=updated+1 WHERE id='6-3'");
+  assert.deepEqual(JSON.parse(log[0]), { problem: "menu name does not match", ids: ["6-3"] });
+});
+
+test("a question and its answer are saved together, and a failed save never costs the reply", async () => {
+  const c = client();
+  fakeModel("Mango it is!");
+  await c.chat("mango please");
+  const before = (await turnsFor(c)).length;
+  sqlite.exec("CREATE TRIGGER broken_save BEFORE INSERT ON chat_turns WHEN NEW.role='assistant' BEGIN SELECT RAISE(ABORT,'disk full'); END");
+  let r;
+  const log = await logged(async () => (r = await c.chat("strawberry instead")));
+  sqlite.exec("DROP TRIGGER broken_save");
+  assert.equal((await turnsFor(c)).length, before, "no question is left without its answer");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.text, "Mango it is!");
+  assert.equal(JSON.parse(log[0]).problem, "chat not saved");
+  await c.chat("strawberry again");
+  assert.equal((await turnsFor(c)).length, before + 2);
+});
+
+test("one visitor gets 30 messages a day, then a friendly note, without using the site's 80", async () => {
+  // A quiet day of its own, so other tests don't share the site's total.
+  const start = Math.floor((realNow() + 400 * 86400000) / 86400000) * 86400000 + 6 * 3600000;
+  const day = new Date(start + 19800000).toISOString().slice(0, 10);
+  const used = () => sqlite.prepare("SELECT count FROM totals WHERE event='chat' AND day=?").get(day)?.count;
+  const seen = fakeModel("Mango it is!");
+  const c = client();
+  for (let i = 0; i < 30; i++) {
+    at(start + i * 60000);
+    const r = await c.chat("mango please");
+    assert.equal(r.body.text, "Mango it is!", "message " + (i + 1));
+  }
+  at(start + 31 * 60000);
+  const limited = await c.chat("one more mango");
+  assert.equal(limited.status, 200);
+  assert.match(limited.body.text, /30 messages for today/);
+  assert.equal(limited.body.action, "call");
+  assert.equal(seen.length, 30, "the model is not called");
+  assert.equal(used(), 30, "the site's total is not used up");
+  assert.equal((await turnsFor(c)).length, 60, "the extra message is not saved");
+  assert.match((await c.chat("innum onnu venum")).body.text, /naalaiku/);
+  assert.equal((await client().chat("hello")).body.text, "Mango it is!", "other visitors carry on");
+  at(start + 24 * 3600000);
+  assert.equal((await c.chat("mango please")).body.text, "Mango it is!", "a new day starts fresh");
 });
 
 test("when the daily AI allowance is used up, memory mode still answers without calling the model", async () => {

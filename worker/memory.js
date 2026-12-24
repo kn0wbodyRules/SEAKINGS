@@ -51,7 +51,8 @@ async function memoryReady(db) {
   try {
     await db.prepare("SELECT 1 FROM visitors LIMIT 1").first();
     return true;
-  } catch {
+  } catch (e) {
+    logProblem("chat memory is off", e);
     return false;
   }
 }
@@ -107,28 +108,39 @@ async function recentExchanges(db, visitor, now) {
 }
 
 // Names are fine in the chat itself, but only "[name]" is ever written down.
-function scrubForMemory(text) {
-  return String(text)
-    .replace(/\b(my name is|my name's|call me|en peru|en per)\s+[\p{L}\p{M}]{2,20}/giu, "$1 [name]")
-    .replace(/(என் பெயர்)\s*\S+/gu, "$1 [name]")
-    .replace(/\s+/g, " ")
-    .slice(0, 400);
+// The answer often repeats the name, so both sides are cleaned with the same list.
+function scrubForMemory(text, names) {
+  let clean = String(text);
+  for (const name of names)
+    clean = clean.replace(
+      new RegExp("(?<![\\p{L}\\p{M}])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{M}])", "giu"),
+      "[name]",
+    );
+  return clean.replace(/\s+/g, " ").slice(0, 400);
+}
+function namesToHide(message, nickname) {
+  const said = [...spokenNames(message).map((n) => n.name), nickname?.trim()].filter((n) => n?.length > 1);
+  // Longest first, then each part, because an answer may use only the first name.
+  return [...new Set(said.flatMap((n) => [n, ...n.split(/[\s.]+/)]))]
+    .filter((n) => n.length > 1)
+    .sort((a, b) => b.length - a.length);
 }
 
-async function saveExchange(db, visitor, user, assistant, facts, now) {
-  await db
-    .prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,NULL)")
-    .bind(visitor.id, now, "user", scrubForMemory(user))
-    .run();
-  await db
-    .prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,?)")
-    .bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant), JSON.stringify(facts))
-    .run();
+// One batch: D1 saves the question and the answer together, or neither.
+async function saveExchange(db, visitor, user, assistant, facts, now, nickname) {
+  const names = namesToHide(user, nickname);
+  const turn = db.prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,?)");
+  const writes = [
+    turn.bind(visitor.id, now, "user", scrubForMemory(user, names), null),
+    turn.bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant, names), JSON.stringify(facts)),
+  ];
   // Visit times only need hour precision for the 6-month rule. That keeps writes low.
-  if (now - visitor.seen > 3600000) {
-    await db.prepare("UPDATE visitors SET seen=? WHERE id=?").bind(now, visitor.id).run();
-    await db.prepare("UPDATE taste_notes SET seen=? WHERE id=?").bind(now, visitor.noteId).run();
-  }
+  if (now - visitor.seen > 3600000)
+    writes.push(
+      db.prepare("UPDATE visitors SET seen=? WHERE id=?").bind(now, visitor.id),
+      db.prepare("UPDATE taste_notes SET seen=? WHERE id=?").bind(now, visitor.noteId),
+    );
+  await db.batch(writes);
 }
 
 // Read a finished conversation and fold what it says about tastes into the note.
@@ -213,8 +225,11 @@ async function foldConversation(db, visitor, now, force = false) {
   const fresh = await db.prepare("SELECT note FROM taste_notes WHERE id=?").bind(visitor.noteId).first();
   const note = learnTastes(readNote(fresh?.note), results);
   // Folding is housekeeping, not a visit, so it leaves the visit times alone.
-  await db.prepare("UPDATE taste_notes SET note=? WHERE id=?").bind(JSON.stringify(note), visitor.noteId).run();
-  await db.prepare("UPDATE visitors SET folded=? WHERE id=?").bind(last, visitor.id).run();
+  // Together, so the same chat can't be counted again if one of them fails.
+  await db.batch([
+    db.prepare("UPDATE taste_notes SET note=? WHERE id=?").bind(JSON.stringify(note), visitor.noteId),
+    db.prepare("UPDATE visitors SET folded=? WHERE id=?").bind(last, visitor.id),
+  ]);
   visitor.note = note;
   visitor.folded = last;
   return note;
@@ -243,10 +258,12 @@ function noteSummary(note, products) {
 const guideFormatLabels = { 0: "faloodas", 1: "specials", 2: "sundaes", 3: "scoops", 6: "shakes" };
 
 async function forgetPerson(db, visitor) {
-  const { results } = await db.prepare("SELECT id FROM visitors WHERE note_id=?").bind(visitor.noteId).all();
-  for (const { id } of results) await db.prepare("DELETE FROM chat_turns WHERE visitor=?").bind(id).run();
-  await db.prepare("DELETE FROM visitors WHERE note_id=?").bind(visitor.noteId).run();
-  await db.prepare("DELETE FROM taste_notes WHERE id=?").bind(visitor.noteId).run();
+  // One batch: all of it goes, or none of it does and the page asks them to try again.
+  await db.batch([
+    db.prepare("DELETE FROM chat_turns WHERE visitor IN (SELECT id FROM visitors WHERE note_id=?)").bind(visitor.noteId),
+    db.prepare("DELETE FROM visitors WHERE note_id=?").bind(visitor.noteId),
+    db.prepare("DELETE FROM taste_notes WHERE id=?").bind(visitor.noteId),
+  ]);
 }
 
 async function issueTasteCode(db, visitor) {
@@ -299,17 +316,21 @@ async function restoreTasteCode(db, visitor, code, now) {
 }
 
 // Auto-delete: chat turns after 30 days, notes after 6 months with no visits.
-async function cleanMemory(db, now) {
-  if (now - lastMemoryCleanup < 3600000) return;
+// Runs every night (see "triggers" in wrangler.jsonc), and at most hourly when someone new chats.
+async function cleanMemory(db, now, nightly = false) {
+  if (!nightly && now - lastMemoryCleanup < 3600000) return;
   lastMemoryCleanup = now;
   // Fold conversations that ended but were never folded, so their tastes aren't lost.
-  const { results } = await db
-    .prepare(
-      "SELECT visitors.id AS id, note_id AS noteId, folded, visitors.seen AS seen, note FROM visitors JOIN taste_notes ON taste_notes.id=note_id WHERE EXISTS (SELECT 1 FROM chat_turns WHERE visitor=visitors.id AND at>folded) AND visitors.seen<? LIMIT 20",
-    )
-    .bind(now - memoryRules.conversationGap)
-    .all();
-  for (const row of results) await foldConversation(db, { ...row, note: readNote(row.note) }, now, true);
+  for (let round = 0; round < (nightly ? 10 : 1); round++) {
+    const { results } = await db
+      .prepare(
+        "SELECT visitors.id AS id, note_id AS noteId, folded, visitors.seen AS seen, note FROM visitors JOIN taste_notes ON taste_notes.id=note_id WHERE EXISTS (SELECT 1 FROM chat_turns WHERE visitor=visitors.id AND at>folded) AND visitors.seen<? LIMIT 20",
+      )
+      .bind(now - memoryRules.conversationGap)
+      .all();
+    for (const row of results) await foldConversation(db, { ...row, note: readNote(row.note) }, now, true);
+    if (results.length < 20) break;
+  }
   await db.prepare("DELETE FROM chat_turns WHERE at<?").bind(now - memoryRules.turnsKept).run();
   await db.prepare("DELETE FROM taste_notes WHERE seen<?").bind(now - memoryRules.noteKept).run();
   await db
@@ -319,13 +340,13 @@ async function cleanMemory(db, now) {
   await db.prepare("DELETE FROM chat_turns WHERE visitor NOT IN (SELECT id FROM visitors)").run();
 }
 
-async function limitKey(db, key, max) {
+async function limitKey(db, key, max, minutes = 1) {
   const now = Math.floor(Date.now() / 60000);
   const hit = await db
     .prepare(
       "INSERT INTO limits(key,expires,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits",
     )
-    .bind(key, now + 1, max)
+    .bind(key, now + minutes, max)
     .first();
   return !!hit;
 }
