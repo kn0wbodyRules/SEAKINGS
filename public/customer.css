@@ -283,6 +283,11 @@ footer > div:last-child {
 body:has(dialog[open]) {
   overflow: hidden;
 }
+#wipe {
+  inset: 0 -35%;
+  border-radius: 0;
+  clip-path: url(#waveShape);
+}
 @media (max-width: 759px) {
   #flavour-quiz {
     padding: 100px 5% 78px;

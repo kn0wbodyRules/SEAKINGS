@@ -678,6 +678,7 @@ history.scrollRestoration = "manual";
 let currentPath = location.hash;
 let returnPoint;
 function navigate() {
+  stopWave();
   const previous = route;
   const nextPath = location.hash;
   guide.close();
@@ -737,65 +738,54 @@ function navigate() {
       return;
     }
   }
-  if (reduced.matches || fast || swipedBack || !document.startViewTransition) {
+  if (reduced.matches || fast || swipedBack) {
     swap();
     if (!swipedBack) main.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
     return;
   }
-  movePage(swap, previous);
+  playWave(swap);
 }
-// The page change itself is drawn in motion.css (::view-transition). This tells it where
-// the tap was and which way to go, and never makes anyone wait: a new tap cuts it short.
-const pageOrder = ["home", "menu", "item", "finder", "story", "party", "visit", "help"];
-let lastTap, pageMove, swipedBack;
-addEventListener(
-  "pointerdown",
-  (e) => (lastTap = { x: e.clientX, y: e.clientY, at: performance.now() }),
-  { capture: true, passive: true },
-);
-// While a page moves, the browser gives taps to the whole page. End the move and pass the tap on.
-let earlyTap = false;
-addEventListener("pointerdown", () => (earlyTap = !!pageMove) && pageMove.skipTransition(), true);
-addEventListener(
-  "click",
-  (e) => {
-    if (!earlyTap || !e.isTrusted || e.target !== document.documentElement) return;
-    earlyTap = false;
-    e.stopPropagation();
-    document.elementFromPoint(e.clientX, e.clientY)?.closest("a,button,input,summary")?.click();
-  },
-  true,
-);
-// A swipe back on some phones already animates, so a second animation would be too much.
-addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
-function movePage(swap, previous) {
-  const root = document.documentElement;
-  const page = location.hash.slice(1).split("/")[0];
-  const place = (name) => Math.max(0, pageOrder.indexOf(name));
-  const { x, y } =
-    lastTap && performance.now() - lastTap.at < 1500
-      ? lastTap
-      : { x: innerWidth / 2, y: innerHeight / 2 };
-  root.style.setProperty("--tapX", x + "px");
-  root.style.setProperty("--tapY", y + "px");
-  root.style.setProperty(
-    "--tapR",
-    Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + "px",
-  );
-  root.dataset.way = place(page) >= place(previous) ? "forward" : "back";
-  ocean?.stop(); // The sea is about to go, so leave the phone free to animate.
-  let changed = false;
-  const move = (pageMove = document.startViewTransition(() => {
-    changed = true;
+// ---------- Page change: the orange wave ----------
+// The wave rolls over the screen, the page changes behind it, then it rolls away.
+// While it covers everything it waits for the new page and its first photo to be drawn,
+// so it never uncovers a half-built page.
+let wave, waveTimer;
+function stopWave() {
+  cancelAnimationFrame(waveTimer);
+  wave?.cancel();
+  wave = null;
+}
+// Ready means drawn, with its first photo. On a slow connection it stops waiting after half a second.
+const pageReady = (hash) =>
+  Promise.race([
+    getReady(firstPhotos(hash), "high"),
+    new Promise((done) => setTimeout(done, 500)),
+  ]).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+function playWave(swap) {
+  getReady(firstPhotos(location.hash), "high");
+  const run = (wave = $("#wipe").animate(
+    [
+      { transform: "translateX(-105%)" },
+      { transform: "translateX(0)", offset: 0.46 },
+      { transform: "translateX(0)", offset: 0.54 },
+      { transform: "translateX(105%)" },
+    ],
+    { duration: 650, easing: "ease-in-out" },
+  ));
+  function waitForCover() {
+    if (run.currentTime < 315) {
+      waveTimer = requestAnimationFrame(waitForCover);
+      return;
+    }
+    run.pause();
+    run.currentTime = 325; // The middle, fully covered.
     swap();
-  }));
-  setTimeout(() => changed || move.skipTransition(), 300); // Busy phone? Just change the page.
-  move.ready.catch(() => {}); // Cut short by the next tap: the page still changes.
-  move.finished.finally(() => {
-    if (pageMove !== move) return;
-    pageMove = null;
-    delete root.dataset.way;
-  });
+    pageReady(location.hash).then(() => wave === run && run.play());
+  }
+  waveTimer = requestAnimationFrame(waitForCover);
 }
+// A swipe back on some phones already animates, so the wave would be too much.
+let swipedBack;
+addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
 addEventListener("hashchange", navigate);
 render();

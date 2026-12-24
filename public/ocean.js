@@ -256,7 +256,6 @@ function startOcean(hero) {
     },
     stop() {
       stopped = true;
-      canvas.style.opacity = 0; // The same photo is right underneath.
       observer.disconnect();
       cancelAnimationFrame(request);
       gl?.getExtension("WEBGL_lose_context")?.loseContext();

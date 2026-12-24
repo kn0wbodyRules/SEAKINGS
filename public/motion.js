@@ -154,7 +154,7 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
   }
 
   // ---------- Reveals and headlines ----------
-  function enhance(arrived = false) {
+  function enhance() {
     ctx?.revert();
     ctx = null;
     // Leave a stale showcase out if reduced motion was just switched on.
@@ -167,9 +167,7 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
       if (section) animateShowcase(section);
 
       const titles = [...document.querySelectorAll(headlines)].filter(
-        (el) =>
-          !el.closest(skip) &&
-          !(arrived === true && el.getBoundingClientRect().top < innerHeight),
+        (el) => !el.closest(skip),
       );
       if (window.SplitText)
         titles.forEach((el) =>
@@ -215,17 +213,13 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
 
   // Run after every page render; app.js calls the global render() on each route.
   const baseRender = render;
-  let drawn = 0;
   render = function () {
     ctx?.revert();
     ctx = null;
     // navigate() has just jumped to the top; keep Lenis in step with it.
     lenis?.scrollTo(scrollY, { immediate: true, force: true });
     baseRender();
-    // During a page change, wait: the phone has enough to do, and that is the page's entrance.
-    const page = ++drawn;
-    if (pageMove) pageMove.finished.then(() => page === drawn && enhance(true));
-    else enhance();
+    enhance();
   };
 
   // ---------- Tap ripple ----------
