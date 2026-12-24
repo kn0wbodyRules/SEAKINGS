@@ -1,7 +1,7 @@
 const privateText =
   /@|(?:\d[\s()+.-]*){6}|https?:|www\.|\b(?:my address|my phone)\b|[\x00-\x1f]/i;
 const dietaryQuestion =
-  /allerg|alerg|intoleran|ingredient|safe\b|nuts?\b|lactose|gluten|diabet|pregnan|milk protein|ஒவ்வாம|அலர்ஜ|முட்டை|muttai|othuk/i;
+  /allerg|alerg|intoleran|ingredient|safe\b|(?<![a-z])(?:pea|wal|hazel|chest|ground)?nuts?\b|lactose|gluten|diabet|pregnan|milk protein|ஒவ்வாம|அலர்ஜ|முட்டை|muttai|othuk/i;
 
 function responseLanguage(text) {
   if (/[\u0b80-\u0bff]/.test(text)) return "colloquial Tamil in Tamil script";

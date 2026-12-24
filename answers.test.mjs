@@ -165,3 +165,11 @@ test("the daily cleanup deletes old chats and notes even when nobody new visits"
   for (const file of ["wrangler.jsonc", "wrangler.example.json"])
     assert.match(readFileSync(file, "utf8"), /"triggers":\{"crons":\["30 20 \* \* \*"\]\}/, file + " runs it every night");
 });
+
+test("coconut and donut are not allergy questions, real nut questions still are", async () => {
+  model("Let me see what we have.");
+  for (const message of ["tender coconut ice cream iruka?", "coconut", "any donut?", "doughnut sundae"])
+    assert.notEqual((await ask(message)).action, "safety", message);
+  for (const message of ["any nuts in this?", "is it nut free", "peanuts?", "peanut", "does it have walnuts", "hazelnut?", "coconut allergy", "groundnut"])
+    assert.equal((await ask(message)).action, "safety", message);
+});
