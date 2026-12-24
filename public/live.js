@@ -87,9 +87,15 @@ async function refreshCatalogue() {
     const data = await res.json();
     if (tag && data.unchanged) return;
     const rows = new Map(data.products.map((p) => [p.id, p]));
-    if (!menu.every((m) => rows.get(m.id)?.name === m.name)) throw Error();
     for (const m of menu) {
       const row = rows.get(m.id);
+      // A dessert renamed on one side only: its price may belong to something else, so skip just this one.
+      if (row?.name !== m.name) {
+        console.warn("Menu name does not match, price skipped: " + m.id);
+        m.zomatoPrice = m.priceDate = m.price = null;
+        m.status = "unknown";
+        continue;
+      }
       m.zomatoPrice = row.zomatoPrice;
       m.hasOptions = row.hasOptions;
       m.priceDate = row.priceDate;

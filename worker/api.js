@@ -55,6 +55,9 @@ async function menuResponse(req, db, env) {
           "SELECT id,name,category,status,price,updated, listed_price AS zomatoPrice,has_options AS hasOptions,observed AS priceDate FROM products LEFT JOIN zomato_prices ON product_id=id ORDER BY products.rowid",
         )
         .all();
+      const names = new Map(results.map((row) => [row.id, row.name]));
+      const renamed = seed.filter(([id, name]) => names.get(id) !== name).map(([id]) => id);
+      if (renamed.length) logProblem("menu name does not match", null, { ids: renamed.slice(0, 20) });
       const { results: printed } = await db.prepare(
         "SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid"
       ).all();
