@@ -203,6 +203,8 @@ async function handle(req, env) {
       webp: "image/webp",
       png: "image/png",
       woff2: "font/woff2",
+      xml: "application/xml",
+      txt: "text/plain; charset=utf-8",
     }[file.split(".").pop()];
     const headers = {
       ...security,

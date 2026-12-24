@@ -75,3 +75,27 @@ test("pages opened from a link hold their space and ask for their first photo ea
   assert.equal(run("#story"), "story.webp");
   for (const hash of ["", "#home", "#help", "#item/<x>", "#menu/99", "#item/../../x"]) assert.equal(run(hash), hash === "#menu/99" ? "0-0.webp" : "", hash);
 });
+
+test("search engines and shared links get the shop's real details", async () => {
+  const page = fs.readFileSync("public/index.html", "utf8");
+  const site = "https://seakings.seakings.workers.dev/";
+  const meta = (name) => page.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1];
+  assert.equal(page.match(/<link rel="canonical" href="([^"]+)"/)[1], site);
+  assert.equal(meta("og:url"), site);
+  for (const name of ["og:title", "og:description", "og:type", "og:locale", "og:image:alt", "twitter:card"]) assert.ok(meta(name), name);
+  assert.ok(fs.existsSync("public/" + meta("og:image").replace(site, "")), "the preview photo exists");
+  const shop = JSON.parse(page.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const app = fs.readFileSync("public/app.js", "utf8");
+  assert.equal(shop["@type"], "IceCreamShop");
+  assert.ok(app.includes("tel:" + shop.telephone), "the same phone number as the page");
+  assert.ok(app.includes(shop.address.streetAddress), "the same address as the page");
+  assert.equal(shop.openingHours ?? shop.openingHoursSpecification, undefined, "hours aren't known, so none are claimed");
+  assert.match(fs.readFileSync("public/sitemap.xml", "utf8"), new RegExp("<loc>" + site + "</loc>"));
+  const robots = fs.readFileSync("public/robots.txt", "utf8");
+  assert.match(robots, /Disallow: \/api\//);
+  assert.ok(robots.includes("Sitemap: " + site + "sitemap.xml"));
+  const { default: worker } = await import("./dist/server/index.js");
+  const type = async (f) => (await worker.fetch(new Request("https://example.test/" + f), {})).headers.get("content-type");
+  assert.match(await type("sitemap.xml"), /xml/);
+  assert.match(await type("robots.txt"), /text\/plain/);
+});
