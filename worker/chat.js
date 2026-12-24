@@ -207,6 +207,27 @@ function runAgentTool(call, ctx) {
   throw Error("Unknown tool");
 }
 
+// Sometimes the model writes a tool call as words, like shop_link{kind: "call"}. Run it if it
+// can be read, and take it out of the sentence either way. checkReply rejects any that are left.
+const toolNames = "(?:search_menu|show_prices|plan_budget|find_alternative|shop_link|remember)";
+function runWrittenTools(text, ctx) {
+  const written = new RegExp("(?:\\bcall:)?\\b(" + toolNames + ")\\s*(?:\\(\\s*\\{?|\\{)([^{}()]*)(?:\\}?\\s*\\)|\\})", "g");
+  return text
+    .replace(written, (_, name, inside) => {
+      try {
+        const json = inside
+          .replaceAll("'", '"')
+          .replace(/(^|,)\s*"?(\w+)"?\s*[:=]/g, '$1"$2":');
+        runAgentTool({ name, args: JSON.parse("{" + json + "}") }, ctx);
+      } catch {
+        // Not readable, so it only gets removed.
+      }
+      return "";
+    })
+    .replace(/<\/?tool_call>/g, "")
+    .trim();
+}
+
 // Keep good replies. Only reject what would mislead: made-up prices, unknown or
 // sold-out items, links, HTML and promises about stock or orders.
 function checkReply(raw, { candidates, products, allowedPrices, cut }) {
@@ -247,6 +268,7 @@ function checkReply(raw, { candidates, products, allowedPrices, cut }) {
   const ok =
     text &&
     !text.includes("TOOL|") &&
+    !new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) &&
     ids.length <= 3 &&
     ids.every((id) => candidates.some((p) => p.id === id)) &&
     !/<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) &&
@@ -590,6 +612,7 @@ async function handleChat(req, db, env, body) {
     logProblem("chat model failed", e, { detail: false });
     return memoryMode ? backup() : fail(502);
   }
+  text = runWrittenTools(text, toolContext);
   let { sales, action } = state;
   if (combo && !candidates.length && /TOOL\||\[|\d+-\d+/.test(text))
     return memoryMode ? backup() : fail(502);
