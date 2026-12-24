@@ -362,7 +362,7 @@ function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
   const prose = text.replace(/\[(?:\d+-\d+|shop-[a-z0-9-]{1,80})\]/g, "");
   const reason =
     !text ? "empty"
-    : text.includes("TOOL|") || new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) ? "tool text"
+    : /\w\|\w/.test(text) || new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) ? "tool text"
     : ids.length > mostItems ? "too many items"
     : !ids.every((id) => candidates.some((p) => p.id === id)) ? "unknown item"
     : /<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) ? "promise or link"
@@ -729,6 +729,8 @@ async function handleChat(req, db, env, body) {
   let { sales, action } = state;
   if (combo && !candidates.length && /TOOL\||\[|\d+-\d+/.test(text))
     return memoryMode ? backup() : fail(502);
+  // Shorthand for the buttons: "shop|map", "shop_link|map".
+  text = text.replace(/(?:^|\n)\s*(?:TOOL\|)?shop(?:_link)?\|(map|order|call|party)\s*$/, "\nTOOL|$1").trim();
   // Older single-line tools, still understood.
   const command = text.match(/(?:^|\n)\s*TOOL\|([^\n]+)$/);
   if (command) {

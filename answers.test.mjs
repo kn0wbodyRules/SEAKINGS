@@ -339,3 +339,13 @@ test("comparing one dessert between the shop and Zomato shows both prices", asyn
     Date.now = real;
   }
 });
+
+test("shop|map and other shorthand also become buttons", async () => {
+  for (const [line, action] of [["shop|map", "map"], ["shop_link|call", "call"], ["TOOL|shop|party", "party"], ["TOOL|map", "map"]]) {
+    model("We're next to Montfort School.\n\n" + line);
+    const way = await ask("எங்கே இருக்கு கடை?");
+    assert.deepEqual([way.text, way.action], ["We're next to Montfort School.", action], line);
+  }
+  model("Hmm\nsearch|mango");
+  assert.doesNotMatch((await ask("hello")).text, /\|/);
+});
