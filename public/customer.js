@@ -47,6 +47,11 @@ function showMap() {
   $(".map").innerHTML =
     '<iframe title="Seakings, Montfort School Road" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy&output=embed" allowfullscreen></iframe>';
 }
+// Every word has to be there, in any order.
+function menuMatches(m, query) {
+  const text = (m.name + " " + m.c.name).toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>

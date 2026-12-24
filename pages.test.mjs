@@ -36,3 +36,13 @@ test("footer links are easy to tap without moving them apart", () => {
   assert.match(css, /footer > div:last-child \{[^}]*row-gap: 0;/);
   assert.match(css, /footer > div:last-child a \{\s*padding: 6px 0;/);
 });
+
+test("search finds desserts whatever order the words are in", () => {
+  const found = (query) => run(`menu.filter((m) => menuMatches(m, ${JSON.stringify(query)})).map((m) => m.name)`);
+  assert.deepEqual([...found("falooda mango")], ["Mango Falooda"]);
+  assert.deepEqual([...found("  MANGO   falooda ")], ["Mango Falooda"]);
+  assert.equal(found("").length, 109);
+  assert.equal(found("mango pizza").length, 0);
+  assert.ok(found("family pack vanilla").includes("Vanilla · Family Pack"));
+  assert.match(piece("function results(", "\n}"), /menuMatches\(m, query\)/);
+});

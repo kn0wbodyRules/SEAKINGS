@@ -219,10 +219,7 @@ function cardFace(m, first) {
 function results(category, query = "") {
   const matches = menu.filter(
     (m) =>
-      (category < 0 || m.c.id === category) &&
-      (m.name + " " + m.c.name)
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
+      (category < 0 || m.c.id === category) && menuMatches(m, query),
   );
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
