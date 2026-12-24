@@ -1,1 +1,20 @@
-{"private":true,"type":"module","scripts":{"db:generate":"drizzle-kit generate --dialect sqlite --schema ./worker/schema.ts","build":"node build.mjs","test":"node build.mjs --cloudflare && node --test test.mjs \"*.test.mjs\"","build:cloudflare":"npm test"},"devDependencies":{"drizzle-kit":"^0.31.11","drizzle-orm":"^0.45.4","wrangler":"^4.176.0"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:generate": "drizzle-kit generate --dialect sqlite --schema ./worker/schema.ts",
+    "build": "node build.mjs",
+    "test": "node build.mjs --cloudflare && node --test test.mjs \"*.test.mjs\"",
+    "build:cloudflare": "npm test"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
+  }
+}

@@ -106,3 +106,10 @@ test("the README says how to back up, undo a release and restore, and backups st
     assert.ok(readme.includes(command), command);
   assert.match(fs.readFileSync(".gitignore", "utf8"), /^\.wrangler\/\r?$/m);
 });
+
+test("no package uses the old esbuild with the known warning", () => {
+  const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+  const versions = Object.entries(packages).filter(([name]) => name.endsWith("node_modules/esbuild")).map(([, p]) => p.version);
+  assert.ok(versions.length);
+  for (const v of versions) assert.ok(Number(v.split(".")[1]) >= 25, "esbuild " + v);
+});
