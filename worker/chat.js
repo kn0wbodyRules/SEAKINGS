@@ -479,7 +479,7 @@ async function handleChat(req, db, env, body) {
       if (visitor.created) out.visitor = visitor.token;
       // The customer gets the reply even when it can't be saved.
       try {
-        await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now);
+        await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now, body.nickname);
         if (extra.remember) out.remembered = extra.remember;
       } catch (e) {
         logProblem("chat not saved", e);

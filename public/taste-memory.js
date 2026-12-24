@@ -39,8 +39,8 @@ function writeTasteCode(code) {
 }
 // A name is only kept on this page, so Ask Seakings can use it in this chat. It is never saved.
 function noteNickname(text) {
-  const match = text.match(/\b(?:my name is|my name's|call me|en peru)\s+([\p{L}\p{M}]{2,20})/iu);
-  if (match) chatNickname = match[1][0].toUpperCase() + match[1].slice(1);
+  const found = spokenNames(text).find((n) => n.sure)?.name.slice(0, 30);
+  if (found) chatNickname = found[0].toUpperCase() + found.slice(1);
 }
 async function memoryCall(route, data = {}) {
   const response = await fetch("/api/memory/" + route, {

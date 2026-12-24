@@ -54,6 +54,48 @@ const guideText = (value) => value.normalize("NFC").toLowerCase().trim();
 const guideKeys = (patterns, value) =>
   Object.keys(patterns).filter((key) => patterns[key].test(value));
 
+// Finds the name when someone introduces themselves: "I'm Ravi", "naan Priya", "என் பெயர் ரவி".
+// The Worker uses it to keep names out of saved chats. The page uses it to know the name
+// during this chat. "sure" means they said it was their name, or wrote it with a capital.
+const notNames = new Set(
+  ("a an the not no so very really just too still also always never now here there back near at in on of for from to with into by about " +
+    "your my our his her their all any some one two three four five six more less only like what who where when how why if and or but " +
+    "hungry thirsty bored sad happy tired good fine great ok okay sure sorry nice cool cheap expensive tasty yummy delicious sweet hot cold warm " +
+    "confused excited interested stressed married single alone lost sick unwell full done ready busy free new old late early broke curious torn " +
+    "vegetarian vegan veg allergic diabetic pregnant lactose student kid boy girl mom dad fan big small bit little kinda " +
+    "going doing using trying coming craving dying " +
+    "later back when perfect awesome amazing best better bad worst wrong right true correct enough closed open available " +
+    "varen vandhen poren irukken iruken romba oru konjam inga anga enna ippo innaiku nalla ice cream something nothing anything everyone anyone someone " +
+    "right over out up down off feeling").split(" "),
+);
+function spokenNames(text) {
+  const word = "[\\p{L}\\p{M}]{2,20}",
+    name = "((?:\\p{L}\\.\\s*)?" + word + ")(?:\\s+(" + word + "))?";
+  const names = [],
+    isCapital = (s) => /^\p{Lu}/u.test(s);
+  const look = (lead, kind) => {
+    for (const match of text.matchAll(new RegExp(lead + name, "giu"))) {
+      const [all, first, second] = match,
+        bare = first.replace(/^\p{L}\.\s*/u, ""),
+        capital = isCapital(bare),
+        plain = bare.toLowerCase(),
+        ends = /^\s*(?:[^\p{L}\p{M}\d\s]|$)/u.test(text.slice(match.index + all.length));
+      if (notNames.has(plain) || (plain.length > 5 && plain.endsWith("ing"))) continue;
+      if (kind !== "said" && (guideKeys(guideFlavours, plain).length || guideKeys(guideFormats, plain).length)) continue;
+      if (kind === "loose" && !capital && (second || !ends)) continue;
+      // A second word is part of the name if it has a capital, or finishes "my name is ravi kumar".
+      const both = second && !notNames.has(second.toLowerCase()) && (isCapital(second) || (kind === "said" && ends));
+      names.push({ name: both ? first + " " + second : first, sure: kind === "said" || capital });
+    }
+  };
+  look("(?:\\bmy name(?:['’]?s| is)|\\bcall me|\\ben (?:peru|per|peyar)|என் (?:பெயர்|பேரு|பேர்))\\s+", "said");
+  look("\\b(?:i['’]?m|i am|myself)\\s+", "likely");
+  look("(?:\\b(?:this is|it['’]?s|naan)|நான்)\\s+", "loose");
+  const here = text.match(/^(?:(?:hi+|hello|hey|vanakkam)[\s,!]+)?([\p{L}\p{M}]{2,20}) here\b/iu)?.[1];
+  if (here && !notNames.has(here.toLowerCase())) names.push({ name: here, sure: /^\p{Lu}/u.test(here) });
+  return names;
+}
+
 function matchGuideMenu(query, products) {
   const text = guideText(query);
   const flavours = guideKeys(guideFlavours, text);

@@ -108,20 +108,31 @@ async function recentExchanges(db, visitor, now) {
 }
 
 // Names are fine in the chat itself, but only "[name]" is ever written down.
-function scrubForMemory(text) {
-  return String(text)
-    .replace(/\b(my name is|my name's|call me|en peru|en per)\s+[\p{L}\p{M}]{2,20}/giu, "$1 [name]")
-    .replace(/(என் பெயர்)\s*\S+/gu, "$1 [name]")
-    .replace(/\s+/g, " ")
-    .slice(0, 400);
+// The answer often repeats the name, so both sides are cleaned with the same list.
+function scrubForMemory(text, names) {
+  let clean = String(text);
+  for (const name of names)
+    clean = clean.replace(
+      new RegExp("(?<![\\p{L}\\p{M}])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{M}])", "giu"),
+      "[name]",
+    );
+  return clean.replace(/\s+/g, " ").slice(0, 400);
+}
+function namesToHide(message, nickname) {
+  const said = [...spokenNames(message).map((n) => n.name), nickname?.trim()].filter((n) => n?.length > 1);
+  // Longest first, then each part, because an answer may use only the first name.
+  return [...new Set(said.flatMap((n) => [n, ...n.split(/[\s.]+/)]))]
+    .filter((n) => n.length > 1)
+    .sort((a, b) => b.length - a.length);
 }
 
 // One batch: D1 saves the question and the answer together, or neither.
-async function saveExchange(db, visitor, user, assistant, facts, now) {
+async function saveExchange(db, visitor, user, assistant, facts, now, nickname) {
+  const names = namesToHide(user, nickname);
   const turn = db.prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,?)");
   const writes = [
-    turn.bind(visitor.id, now, "user", scrubForMemory(user), null),
-    turn.bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant), JSON.stringify(facts)),
+    turn.bind(visitor.id, now, "user", scrubForMemory(user, names), null),
+    turn.bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant, names), JSON.stringify(facts)),
   ];
   // Visit times only need hour precision for the 6-month rule. That keeps writes low.
   if (now - visitor.seen > 3600000)

@@ -296,6 +296,20 @@ test("names can be used in the chat but are never saved", async () => {
   assert.ok(!(await turnsFor(c)).some((t) => /nut free/.test(t.content)), "allergy questions are not saved");
 });
 
+test("I'm Ravi: the name is not saved in the question or in the answer", async () => {
+  const c = client();
+  fakeModel("Hi Ravi! Mango or chocolate, Ravi?");
+  await c.chat("Hi, I'm Ravi and I like mango");
+  await c.chat("naan ravi");
+  fakeModel("Sure, Ravi. Mango it is.");
+  await c.chat("mango then", { nickname: "Ravi" });
+  const stored = await turnsFor(c);
+  assert.equal(stored.length, 6);
+  assert.doesNotMatch(stored.map((t) => t.content).join(), /ravi/i);
+  assert.equal(stored[0].content, "Hi, I'm [name] and I like mango");
+  assert.equal(stored[1].content, "Hi [name]! Mango or chocolate, [name]?");
+});
+
 test("auto-delete: chat turns after 30 days, notes after 6 months with no visits", async () => {
   const start = realNow() + 10 * 3600000; // past the hourly cleanup window of earlier tests
   at(start);
