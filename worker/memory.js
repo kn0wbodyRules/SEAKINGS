@@ -255,10 +255,12 @@ function noteSummary(note, products) {
 const guideFormatLabels = { 0: "faloodas", 1: "specials", 2: "sundaes", 3: "scoops", 6: "shakes" };
 
 async function forgetPerson(db, visitor) {
-  const { results } = await db.prepare("SELECT id FROM visitors WHERE note_id=?").bind(visitor.noteId).all();
-  for (const { id } of results) await db.prepare("DELETE FROM chat_turns WHERE visitor=?").bind(id).run();
-  await db.prepare("DELETE FROM visitors WHERE note_id=?").bind(visitor.noteId).run();
-  await db.prepare("DELETE FROM taste_notes WHERE id=?").bind(visitor.noteId).run();
+  // One batch: all of it goes, or none of it does and the page asks them to try again.
+  await db.batch([
+    db.prepare("DELETE FROM chat_turns WHERE visitor IN (SELECT id FROM visitors WHERE note_id=?)").bind(visitor.noteId),
+    db.prepare("DELETE FROM visitors WHERE note_id=?").bind(visitor.noteId),
+    db.prepare("DELETE FROM taste_notes WHERE id=?").bind(visitor.noteId),
+  ]);
 }
 
 async function issueTasteCode(db, visitor) {

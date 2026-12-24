@@ -213,3 +213,17 @@ test("health messages get an answer but are never saved, and neither are friends
   await ask("my friend likes sweet corn and cold coffee");
   assert.equal(saved()[before], "my friend likes sweet corn and cold coffee");
 });
+
+test("Forget me deletes everything or nothing", async () => {
+  model(tool("remember", { likes: ["oreo"] }), "Noted!");
+  const { visitor } = await ask("oreo always");
+  const rows = () => ["chat_turns", "visitors", "taste_notes"].map((t) => sqlite.prepare("SELECT count(*) AS n FROM " + t).get().n).join();
+  const before = rows();
+  failing = /DELETE FROM taste_notes/;
+  assert.equal((await post("memory/forget", { visitor })).status, 503);
+  failing = null;
+  assert.equal(rows(), before, "nothing was deleted, just as the page says");
+  assert.equal((await post("memory/forget", { visitor })).status, 200);
+  assert.notEqual(rows(), before);
+  assert.equal((await post("memory/code", { visitor })).status, 404);
+});
