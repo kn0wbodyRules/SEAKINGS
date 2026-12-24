@@ -273,3 +273,22 @@ test("tastes are never counted twice when a save fails half way", async () => {
   const { note } = sqlite.prepare("SELECT note FROM taste_notes ORDER BY created DESC, rowid DESC LIMIT 1").get();
   assert.equal(JSON.parse(note).likes.lychee, 1);
 });
+
+test("Gemma's own control marks are cleaned up instead of losing the answer", async () => {
+  model("thought\n<channel|>Sure! Do you like it sweet or fruity?");
+  assert.equal((await ask("what is good here")).text, "Sure! Do you like it sweet or fruity?");
+  model("<|channel>thought\nThey want fruit.<channel|>How about [0-9]?<turn|>");
+  assert.equal((await ask("something fruity")).text, "How about [0-9]?");
+  // A lookup written as text still gets looked up, and Gemma then answers.
+  const seen = model('<|tool_call>call:search_menu{query:<|"|>brownie sundae<|"|>}<tool_call|>', "[1-14] is ₹170.");
+  const found = await ask("brownie sundae evlo?");
+  assert.equal(found.text, "[1-14] is ₹170.");
+  assert.match(seen[1].messages.find((m) => m.role === "tool").content, /Brownie Sundae/);
+  // Several lookups glued into one call are all done.
+  const glued = { choices: [{ message: { tool_calls: [{ id: "g", function: { name: "search_menu", arguments: '{"query": "mango falooda"}{"query": "pista"}' } }] } }] };
+  const both = model(glued, "Let me help.");
+  await ask("mango or pista?");
+  const results = both[1].messages.filter((m) => m.role === "tool");
+  assert.equal(results.length, 2);
+  assert.equal(new Set(results.map((m) => m.tool_call_id)).size, 2);
+});

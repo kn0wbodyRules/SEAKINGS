@@ -114,21 +114,24 @@ function readToolCalls(result) {
   const calls = result?.choices?.[0]?.message?.tool_calls ?? result?.tool_calls ?? [];
   if (!Array.isArray(calls)) return [];
   return calls
-    .map((call, i) => {
+    .flatMap((call, i) => {
       const fn = call?.function ?? call ?? {};
-      let args = fn.arguments ?? {};
-      if (typeof args === "string") {
-        try {
-          args = JSON.parse(args);
-        } catch {
-          args = {};
+      // Gemma sometimes glues several requests together: {"query":"a"}{"query":"b"}
+      const parts = typeof fn.arguments === "string" ? fn.arguments.split(/(?<=\})\s*(?=\{)/) : [fn.arguments ?? {}];
+      return parts.map((args, part) => {
+        if (typeof args === "string") {
+          try {
+            args = JSON.parse(args);
+          } catch {
+            args = {};
+          }
         }
-      }
-      return {
-        id: String(call?.id ?? "call_" + i),
-        name: String(fn.name ?? ""),
-        args: args && typeof args === "object" && !Array.isArray(args) ? args : {},
-      };
+        return {
+          id: String(call?.id ?? "call_" + i) + (part ? "_" + part : ""),
+          name: String(fn.name ?? ""),
+          args: args && typeof args === "object" && !Array.isArray(args) ? args : {},
+        };
+      });
     })
     .filter((c) => c.name)
     .slice(0, 4);
@@ -136,6 +139,10 @@ function readToolCalls(result) {
 const modelText = (result) =>
   String(result?.choices?.[0]?.message?.content ?? result?.response ?? "")
     .replace(/<think>[\s\S]*?<\/think>/g, "")
+    // Gemma's own marks. Everything before <channel|> is private thinking.
+    .replace(/^[\s\S]*<channel\|>/, "")
+    .replaceAll('<|"|>', '"')
+    .replace(/<\|?(?:tool_call|tool_response|turn|channel|think)\|?>/g, "")
     .trim();
 
 function itemPrice(p) {
@@ -227,20 +234,29 @@ function runAgentTool(call, ctx) {
 // Sometimes the model writes a tool call as words, like shop_link{kind: "call"}. Run it if it
 // can be read, and take it out of the sentence either way. checkReply rejects any that are left.
 const toolNames = "(?:search_menu|show_prices|plan_budget|find_alternative|shop_link|remember)";
+const writtenTool = new RegExp("(?:\\bcall:)?\\b(" + toolNames + ")\\s*(?:\\(\\s*\\{?|\\{)([^{}()]*)(?:\\}?\\s*\\)|\\})", "g");
+function readWrittenTools(text) {
+  return [...text.matchAll(writtenTool)].flatMap(([, name, inside], i) => {
+    try {
+      const json = inside
+        .replaceAll("'", '"')
+        .replace(/(^|,)\s*"?(\w+)"?\s*[:=]/g, '$1"$2":');
+      return [{ id: "written_" + i, name, args: JSON.parse("{" + json + "}") }];
+    } catch {
+      return []; // Not readable, so it only gets removed.
+    }
+  });
+}
 function runWrittenTools(text, ctx) {
-  const written = new RegExp("(?:\\bcall:)?\\b(" + toolNames + ")\\s*(?:\\(\\s*\\{?|\\{)([^{}()]*)(?:\\}?\\s*\\)|\\})", "g");
+  for (const call of readWrittenTools(text)) {
+    try {
+      runAgentTool(call, ctx);
+    } catch {
+      // A bad request changes nothing on screen.
+    }
+  }
   return text
-    .replace(written, (_, name, inside) => {
-      try {
-        const json = inside
-          .replaceAll("'", '"')
-          .replace(/(^|,)\s*"?(\w+)"?\s*[:=]/g, '$1"$2":');
-        runAgentTool({ name, args: JSON.parse("{" + json + "}") }, ctx);
-      } catch {
-        // Not readable, so it only gets removed.
-      }
-      return "";
-    })
+    .replace(writtenTool, "")
     .replace(/<\/?tool_call>/g, "")
     .trim();
 }
@@ -667,11 +683,14 @@ async function handleChat(req, db, env, body) {
       });
       result = await beforeDeadline(work, deadline);
       text = modelText(result);
-      const calls = readToolCalls(result);
+      let calls = readToolCalls(result);
+      // It asked to look something up, but as text. Look it up, so it can answer.
+      if (!calls.length)
+        calls = readWrittenTools(text).filter((c) => /search_menu|plan_budget|find_alternative/.test(c.name));
       if (!calls.length || round === 2) break;
       messages.push({
         role: "assistant",
-        content: text,
+        content: text.replace(writtenTool, "").trim(),
         tool_calls: calls.map((c) => ({
           id: c.id,
           type: "function",
