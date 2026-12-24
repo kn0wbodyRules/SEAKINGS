@@ -254,6 +254,12 @@ footer > div:last-child {
 footer > div:last-child a {
   padding: 6px 0;
 }
+@media (max-width: 759px) {
+  .text h1 + [data-stock] {
+    display: block;
+    margin-top: 10px;
+  }
+}
 /* For keyboards: hidden until Tab reaches it. */
 .skip {
   position: fixed;

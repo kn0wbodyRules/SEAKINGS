@@ -119,3 +119,8 @@ test("headlines leave room for the tails of g, y and p", () => {
   assert.ok(Number(side) >= 0.06, "the last letter's right edge fits too");
   assert.equal(side, back, "the words stay the same distance apart");
 });
+
+test("on phones there is a small gap between a dessert's title and its price", () => {
+  const phone = read("customer.css").match(/@media \(max-width: 759px\) \{\s*\.text h1 \+ \[data-stock\] \{([^}]*)\}/);
+  assert.match(phone[1], /display: block;\s*margin-top: 10px;/);
+});
