@@ -47,6 +47,10 @@ function showMap() {
   $(".map").innerHTML =
     '<iframe title="Seakings, Montfort School Road" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy&output=embed" allowfullscreen></iframe>';
 }
+function pageTitle(route, heading) {
+  if (route === "home") return "Seakings Ice Creams · Kattur, Trichy"; // The same as in index.html.
+  return heading ? heading.replace(/\s+/g, " ").trim() + " · Seakings Ice Creams" : "Seakings Ice Creams";
+}
 // Which page an address opens. Old or mistyped dessert links go to the menu, anything else unknown to Home.
 function pageFor(hash, known) {
   const [page, id = ""] = hash.slice(1).split("/");

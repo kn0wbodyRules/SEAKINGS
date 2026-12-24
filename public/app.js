@@ -380,9 +380,7 @@ function render() {
       a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  document.title =
-    (main.querySelector("h1")?.innerText.replace(/\n/g, " ") || "Seakings") +
-    " · Seakings Ice Creams";
+  document.title = pageTitle(route, main.querySelector("h1")?.innerText);
   placeAsk();
   scrollUpdate();
   watchPhotos();

@@ -58,3 +58,11 @@ test("a link to a dessert that isn't there opens the menu", () => {
   for (const hash of ["", "#", "#home", "#nonsense", "#constructor"]) assert.equal(at(hash), "home/", hash);
   assert.match(piece("function render() {", "\n}"), /pageFor\(location\.hash/);
 });
+
+test("Home keeps the shop's full name and place as its title", () => {
+  const title = (route, heading) => run(`pageTitle(${JSON.stringify(route)}, ${JSON.stringify(heading)})`);
+  assert.equal(title("home", "Seakings"), read("index.html").match(/<title>([^<]+)/)[1]);
+  assert.equal(title("menu", "The full\nmenu."), "The full menu. · Seakings Ice Creams");
+  assert.equal(title("finder", undefined), "Seakings Ice Creams");
+  assert.match(piece("document.title =", ";"), /pageTitle\(route/);
+});
