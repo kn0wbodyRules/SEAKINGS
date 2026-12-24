@@ -243,6 +243,14 @@ footer a:hover {
 .dawn {
   filter: brightness(0.78);
 }
+/* The opening photo in index.html, before app.js draws the page. */
+.inner .opening {
+  display: none;
+}
+html:not(.inner) header:has(~ main > .opening),
+html:not(.inner) main:has(> .opening) ~ #ask {
+  visibility: hidden;
+}
 .morning {
   opacity: var(--light);
 }

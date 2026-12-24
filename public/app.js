@@ -23,7 +23,7 @@ function linkToPage(path, label) {
 }
 $("nav").innerHTML = $("#drawer").innerHTML = pageLinks;
 function productImage(id, alt = "", eager = false) {
-  return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="310" height="310">`;
+  return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? 'eager" fetchpriority="high' : "lazy"}" decoding="async" width="310" height="310">`;
 }
 const photo = (c) =>
   `<img src="assets/${c.image}.webp" alt="${c.feature}" loading="lazy">`;
@@ -100,6 +100,44 @@ const itemRow = (m) =>
     `${productImage(m.id)}<span>${m.name}</span>`,
     "itemrow",
   );
+// The menu's photo cards run on React (morph.js, by far the biggest script), and
+// only the menu page needs them. So they load when someone reaches for the menu.
+// Until they arrive, cardFace shows each dessert as a plain link that looks the same.
+const menuCards = (() => {
+  let ready, shown;
+  const load = () =>
+    (ready ??= new Promise((done, failed) => {
+      const script = document.createElement("script");
+      script.src = "morph.js?v=fit";
+      script.fetchPriority = "low"; // The photos matter more.
+      script.onload = done;
+      script.onerror = failed;
+      document.head.append(script);
+    }).catch(() => {
+      ready = null; // No connection? The plain links still work, and the next try loads it again.
+    }));
+  const warm = (e) => {
+    if (e.target.closest?.('a[href^="#menu"]')) load();
+  };
+  ["pointerover", "touchstart", "focusin"].forEach((type) =>
+    addEventListener(type, warm, { passive: true }),
+  );
+  return {
+    clear() {
+      shown = null;
+      window.MenuMorph?.clear();
+    },
+    mount(items) {
+      shown = items;
+      // They may have left the menu or changed the filter while the script loaded.
+      load().then(() => shown === items && window.MenuMorph?.mount(items));
+    },
+  };
+})();
+function cardFace(m, first) {
+  const [name, size] = m.name.split(" · ");
+  return `<a class="cardFace" href="#item/${m.id}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
+}
 function results(category, query = "") {
   const matches = menu.filter(
     (m) =>
@@ -110,17 +148,17 @@ function results(category, query = "") {
   );
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
-  MenuMorph.clear();
+  menuCards.clear();
   $("#results").innerHTML =
     categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot" data-product="${m.id}"></div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot" data-product="${m.id}">${cardFace(m, matches.indexOf(m) < 2)}</div><strong data-stock="${m.id}">${stockLabel(m)}</strong></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
-  MenuMorph.mount(matches);
+  menuCards.mount(matches);
 }
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
@@ -171,7 +209,7 @@ function info(page) {
     .join("")}<div class="actions">${call}${order}</div></section>`;
 }
 function render() {
-  MenuMorph.clear();
+  menuCards.clear();
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
@@ -189,7 +227,9 @@ function render() {
   const cat = categories.find((c) => String(c.id) === id);
   const selected = menu.find((m) => m.id === id);
   if (route === "home") {
+    const opening = $(".opening .dawn");
     main.innerHTML = home();
+    if (opening) $(".dawn").replaceWith(opening); // Already on screen, so keep it.
     ocean = startOcean($(".hero"));
     showcase(slide);
     motion();
