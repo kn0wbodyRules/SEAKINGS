@@ -10,7 +10,7 @@ const healthMessage =
 function responseLanguage(text) {
   if (/[\u0b80-\u0bff]/.test(text)) return "colloquial Tamil in Tamil script";
   if (
-    /\b(?:romba|iruk\w*|venum|saap\w*|edh\w*|pann\w*|enna|enaku|enakku|soll\w*|ah|la|vera|illa|epdi|vanakkam|konjam|pola|adhu|adhe|nalla|pidik\w*|theriy\w*)\b/i.test(
+    /\b(?:evlo|evalo|kulla|peru|kadai|eppo|enga|vaang\w*|romba|iruk\w*|venum|saap\w*|edh\w*|pann\w*|enna|enaku|enakku|soll\w*|ah|la|vera|illa|epdi|vanakkam|konjam|pola|adhu|adhe|nalla|pidik\w*|theriy\w*)\b/i.test(
       text,
     )
   )
@@ -796,9 +796,14 @@ async function handleChat(req, db, env, body) {
   // A plan that found nothing would only show an empty card under a good answer.
   if (text && ["budget", "group", "browse"].includes(sales?.tool) && !sales.ids?.length) sales = undefined;
   // They asked for both prices, so show both even if the model says it can't.
-  if (!sales && !action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
+  if (!action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
     sales = plan;
     if (!/\d/.test(text)) checked.reason ??= "plan ignored";
+  }
+  // They named a dessert, so the price has to be for that one.
+  if (named.length && plan?.tool === "price" && plan.ids?.length && sales?.tool === "price" && !plan.ids.some((id) => sales.ids?.includes(id))) {
+    sales = plan;
+    checked.reason ??= "wrong item";
   }
   // They gave a budget and a plan fits, so show it even if the model forgot to.
   if (!sales && ["group", "budget"].includes(plan?.tool) && plan.ids?.length) {

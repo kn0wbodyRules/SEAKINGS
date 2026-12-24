@@ -356,3 +356,15 @@ test("family lists read cleanly, with no empty card", async () => {
   assert.equal(family.text, "A mix for all of you:\n\nFor you: [3-29] - refreshing.\nFor her: [3-25] - a classic.");
   assert.ok(!family.sales || family.sales.ids.length > 0);
 });
+
+test("the price card is for the dessert they named", async () => {
+  model(tool("show_prices", { ids: ["2-0"] }), "Rendu [2-0] ₹440 aagum.");
+  const named = await ask("2 brownie sundae evlo?");
+  assert.deepEqual(named.sales.ids, ["1-14"]);
+  assert.doesNotMatch(named.text, /440/);
+  assert.match(named.text, /plan idho/, "answered in Tanglish, like the question");
+  model(tool("show_prices", { ids: ["0-8", "0-9", "0-10"], compare: true }), "I don't have the Zomato prices to compare them with.");
+  const both = await ask("compare mango falooda shop and zomato", { channel: "both" });
+  assert.deepEqual([both.sales.tool, both.sales.ids.join()], ["price", "0-9"]);
+  assert.doesNotMatch(both.text, /don't have/);
+});
