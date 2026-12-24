@@ -173,11 +173,12 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
         titles.forEach((el) =>
           SplitText.create(el, {
             type: "words,chars",
+            wordsClass: "word", // Names each clipping box "word-mask", which motion.css gives room for g, y and p.
             mask: "words",
             autoSplit: true,
             onSplit: (self) =>
               gsap.from(self.chars, {
-                yPercent: 115,
+                yPercent: 130,
                 rotate: 7,
                 duration: 0.75,
                 ease: "back.out(1.7)",

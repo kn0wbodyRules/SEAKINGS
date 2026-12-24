@@ -15,8 +15,8 @@ html.lenis body {
 /* Split headlines: each word clips its letters so they rise like a wave. */
 h1 .word-mask,
 h2 .word-mask {
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+  padding-bottom: 0.24em;
+  margin-bottom: -0.24em;
 }
 
 /* ---------- Product showcase ---------- */

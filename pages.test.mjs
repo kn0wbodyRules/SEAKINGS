@@ -9,6 +9,7 @@ const page = vm.createContext({ Date });
 vm.runInContext(read("menu.js"), page);
 vm.runInContext(read("customer.js"), page);
 const run = (code) => vm.runInContext(code, page);
+const piece2 = (file, from, to) => read(file).slice(read(file).indexOf(from), read(file).indexOf(to, read(file).indexOf(from)));
 // One top-level piece of app.js, which can't be loaded whole without a browser.
 const piece = (from, to) => {
   const app = read("app.js");
@@ -106,4 +107,12 @@ test("typing searches the whole menu, and All keeps the text", () => {
   assert.deepEqual([...narrowed.shown.at(-1)], [0, "mango"], "a category tapped afterwards still narrows the search");
   narrowed.type("");
   assert.equal(narrowed.at.hash, "#menu/0", "clearing the box stays where you are");
+});
+
+test("headlines leave room for the tails of g, y and p", () => {
+  // The library names each word's clipping box after this class: "word" becomes "word-mask".
+  assert.match(piece2("motion.js", "SplitText.create(el, {", "onSplit"), /wordsClass: "word"/);
+  const [, room, pull] = read("motion.css").match(/h1 \.word-mask,\s*h2 \.word-mask \{\s*padding-bottom: ([\d.]+)em;\s*margin-bottom: -([\d.]+)em;/);
+  assert.ok(Number(room) >= 0.2, "enough for the longest tail in Fraunces");
+  assert.equal(room, pull, "the lines stay the same distance apart");
 });
