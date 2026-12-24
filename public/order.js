@@ -175,7 +175,9 @@ function sheetInside(lines) {
   return `<div class="lines"><p>Tick each one once you’ve added it on Zomato.</p><ul>${lines.map(sheetLine).join("")}</ul></div>
   <div class="orderFoot"><div class="orderTotal"><span>Estimated total</span><strong>${sum.total ? "₹" + sum.total : "Ask at the shop"}</strong></div>
   <div class="orderNotes">${leftOut(sum.noPrice, "1 item has no price yet, so it isn’t in the total. Ask at the shop.", " items have no price yet, so they aren’t in the total. Ask at the shop.")}${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>Estimated. Zomato prices can be different.</p></div>
-  <div class="orderMore"><button class="under" data-copy-order>Copy my order</button><button class="under" data-clear-order>Clear order</button></div></div>`;
+  <p class="orderHint">Your list stays here. Tap Add on Zomato for each one.</p>
+  <button class="btn" id="goZomato">${zomatoLabel()}</button>
+  <div class="orderMore"><a class="under" href="tel:+914314976731">Picking up? Call the shop</a><button class="under" data-copy-order>Copy my order</button><button class="under" data-clear-order>Clear order</button></div></div>`;
 }
 const orderAsText = () => orderLines().map((l) => l.qty + " × " + l.m.name + (l.size ? ", " + l.size : "")).join("\n");
 const orderSheet = () => document.querySelector("#myOrder");
@@ -217,6 +219,7 @@ document.addEventListener("click", async (e) => {
     return showOrder();
   }
   if (!b || !sheet.contains(b)) return;
+  if (b.id === "goZomato") return goToZomato();
   if (b.hasAttribute("data-remove")) {
     const { id, size } = b.dataset;
     setQty(id, size, 0);
@@ -241,3 +244,29 @@ document.addEventListener("change", (e) => {
 });
 // An open page also forgets the order after 24 hours.
 setInterval(() => inOrder && !readOrder().length && refreshOrder(), 60000);
+
+// ---------- Off to Zomato ----------
+// Phones only allow a new tab within about a second of a tap, so the wait is short.
+// If one is still blocked, the same tab opens Zomato, and the list is here on the way back.
+const zomatoWait = 700;
+let goingToZomato = false;
+const zomatoLabel = () => (goingToZomato ? "Getting your order ready…" : "Order on Zomato ↗");
+function goToZomato() {
+  if (goingToZomato) return;
+  const label = () => {
+    const b = document.querySelector("#goZomato");
+    if (b) b.textContent = zomatoLabel();
+  };
+  goingToZomato = true;
+  label();
+  sayOrder("Getting your order ready…");
+  setTimeout(() => {
+    goingToZomato = false;
+    label();
+    const url = document.querySelector(".order").href;
+    countAction("zomato");
+    const tab = globalThis.open(url, "_blank");
+    if (tab) tab.opener = null;
+    else location.href = url;
+  }, zomatoWait);
+}

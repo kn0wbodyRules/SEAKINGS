@@ -197,3 +197,39 @@ test("the sheet lists each dessert with size, amount, price, remove and a tick, 
   assert.equal(page.run("orderAsText()"), "1 × Blackcurrant Falooda\n1 × Chocolate Falooda\n2 × Mango Falooda\n1 × Cassata · Family Pack, 1 L");
   assert.match(read("index.html"), /<dialog id="myOrder" aria-labelledby="orderTitle"/);
 });
+
+test("Order on Zomato waits under a second, then opens the shop's page in a way phones allow", async () => {
+  const go = (blocked) => {
+    const page = openPage();
+    page.set("0-9", "", 1);
+    const opened = [], waits = [], counted = [], said = [], button = { textContent: "", setAttribute(k, v) { this[k] = v; } }, where = {};
+    const tab = { opener: "us" };
+    Object.assign(page.run("globalThis"), {
+      setTimeout: (fn, ms) => waits.push([fn, ms]),
+      open: (url, target) => (opened.push([url, target]), blocked ? null : tab),
+      location: where, spy: { counted, said, button },
+    });
+    page.run(`countAction = (x) => spy.counted.push(x); sayOrder = (x) => spy.said.push(x); drawSheet = () => {};
+      document.querySelector = (s) => (s === ".order" ? { href: "https://zomato.example/shop" } : s === "#goZomato" ? spy.button : null); goToZomato(); goToZomato();`);
+    assert.equal(waits.length, 1, "a double tap opens one page");
+    assert.equal(button.textContent, "Getting your order ready…");
+    assert.equal(opened.length, 0);
+    assert.ok(waits[0][1] >= 400 && waits[0][1] < 1000);
+    waits[0][0]();
+    return { page, opened, counted, said, button, where, tab };
+  };
+  const ok = go(false);
+  assert.deepEqual(ok.opened, [["https://zomato.example/shop", "_blank"]]);
+  assert.equal(ok.tab.opener, null, "Zomato's page can't reach back into ours");
+  assert.equal(ok.where.href, undefined);
+  assert.equal(ok.button.textContent, "Order on Zomato ↗");
+  assert.deepEqual(ok.counted, ["zomato"]);
+  assert.equal(ok.page.lines().length, 1, "the list stays");
+  const blocked = go(true);
+  assert.equal(blocked.where.href, "https://zomato.example/shop", "a blocked pop-up opens in the same tab instead");
+  const html = ok.page.run("sheetInside(orderLines())");
+  assert.ok(html.indexOf("Your list stays here. Tap Add on Zomato for each one.") < html.indexOf('id="goZomato"'));
+  assert.match(html, /<a class="under" href="tel:\+914314976731">Picking up\? Call the shop<\/a>/);
+  assert.ok(read("app.js").includes("tel:+914314976731"), "the landline already on the site");
+  assert.doesNotMatch(read("order.js"), /(?:items|order) (?:were|was|have been|are) (?:added|sent)/i);
+});

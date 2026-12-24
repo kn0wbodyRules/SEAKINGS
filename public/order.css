@@ -220,6 +220,13 @@ body:has(#orderBar:not([hidden])) footer {
 .orderNotes {
   font-size: 0.88rem;
 }
+.orderHint {
+  margin: 10px 0 8px;
+  font-weight: 700;
+}
+#goZomato {
+  width: 100%;
+}
 .orderMore {
   display: flex;
   flex-wrap: wrap;
