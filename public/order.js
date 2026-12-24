@@ -110,6 +110,7 @@ function refreshOrder(id) {
       if (id && host.dataset.order !== id) return;
       host.innerHTML = controlInside(menu.find((m) => m.id === host.dataset.order));
     });
+    drawBar();
   });
 }
 // Read out by screen readers. A window that is open hides everything behind it, so it has its own line.
@@ -136,3 +137,24 @@ document.addEventListener("click", (e) => {
 // Changed in another tab, or back from the browser's memory after a visit to Zomato.
 addEventListener("storage", (e) => (e.key === orderKey || e.key === null) && refreshOrder());
 addEventListener("pageshow", (e) => e.persisted && refreshOrder());
+
+// ---------- The bar at the bottom ----------
+const howMany = (n) => n + (n === 1 ? " item" : " items");
+function barText({ count, total, noPrice, soldOut }) {
+  const out = noPrice + soldOut;
+  return total
+    ? [howMany(count) + " · about ₹" + total, out ? out + " not in the total" : ""]
+    : [howMany(count), noPrice ? "Ask at the shop for the price" : "Sold out in shop"];
+}
+let inOrder = 0;
+function drawBar() {
+  const sum = orderSum(),
+    [main, extra] = barText(sum);
+  inOrder = sum.count;
+  document.querySelector("#orderBar p").innerHTML = `<strong>${main}</strong>${extra ? `<small>${extra}</small>` : ""}`;
+  placeBar();
+}
+// Like the chat button, it waits until the opening photo has been scrolled past.
+function placeBar() {
+  document.querySelector("#orderBar").hidden = !inOrder || document.querySelector("#ask").hidden;
+}

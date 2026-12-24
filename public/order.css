@@ -70,3 +70,41 @@
 .packQty small {
   white-space: nowrap;
 }
+#orderBar {
+  position: fixed;
+  z-index: 7;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  translate: -50%;
+  width: min(100% - 24px, 540px);
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 22px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: 0 8px 26px #092f3547;
+}
+#orderBar[hidden] {
+  display: none;
+}
+#orderBar small {
+  display: block;
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+#orderBar .btn {
+  flex: none;
+}
+/* The page gets longer by the bar's height, so the whole footer can be scrolled above it. */
+body:has(#orderBar:not([hidden])) footer {
+  padding-bottom: calc(180px + env(safe-area-inset-bottom));
+}
+@media (max-width: 1100px) {
+  body:has(#orderBar:not([hidden])) #ask {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}

@@ -146,10 +146,12 @@ function showcase(next, dir = 1) {
   const sel = node.querySelector("[aria-pressed=true]");
   sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 15;
 }
-const placeAsk = () =>
-  ($("#ask").hidden =
+const placeAsk = () => {
+  $("#ask").hidden =
     route === "home" &&
-    scrollY < $(".journey").offsetHeight - innerHeight * 0.5);
+    scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
+  placeBar();
+};
 function scrollUpdate() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
@@ -790,3 +792,4 @@ let swipedBack;
 addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
 addEventListener("hashchange", navigate);
 render();
+refreshOrder();

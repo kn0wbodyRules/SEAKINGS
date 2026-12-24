@@ -150,3 +150,20 @@ test("Family Packs ask for 500 ml or 1 L before anything is added", () => {
   page.set(cassata, "1 L", 2);
   assert.match(control(), /<b>2<\/b>/);
 });
+
+test("the bar says how many and about how much, and stays out of the way", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 200 }], prices: { "0-5": { status: "sold_out" } } });
+  const bar = () => JSON.parse(page.run("JSON.stringify(barText(orderSum()))"));
+  page.set("0-9", "", 1);
+  assert.deepEqual(bar(), ["1 item · about ₹200", ""]);
+  page.set("0-9", "", 3);
+  assert.deepEqual(bar(), ["3 items · about ₹600", ""]);
+  page.set("0-8", "", 2);
+  assert.deepEqual(bar(), ["5 items · about ₹600", "2 not in the total"]);
+  page.set("0-9", "", 0);
+  assert.deepEqual(bar(), ["2 items", "Ask at the shop for the price"]);
+  const css = read("order.css");
+  assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) footer \{\s*padding-bottom/, "the page grows, so the footer clears the bar");
+  assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) #ask/, "the chat button moves up");
+  assert.match(read("index.html"), /<div id="orderBar" [^>]*hidden>/);
+});

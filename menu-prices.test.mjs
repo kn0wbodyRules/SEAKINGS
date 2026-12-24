@@ -22,7 +22,7 @@ function openMenu() {
   });
   for (const file of ["menu", "live", "guide-menu", "sales", "order"])
     vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), page);
-  vm.runInContext("let format = null", page);
+  vm.runInContext("let format = null; drawBar = () => {}", page);
   const run = (code) => vm.runInContext(code, page);
   const products = JSON.parse(run("JSON.stringify(menu.map((m) => ({ id: m.id, name: m.name, status: 'unknown', price: null })))"));
   return {
