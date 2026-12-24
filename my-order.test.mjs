@@ -233,3 +233,10 @@ test("Order on Zomato waits under a second, then opens the shop's page in a way 
   assert.ok(read("app.js").includes("tel:+914314976731"), "the landline already on the site");
   assert.doesNotMatch(read("order.js"), /(?:items|order) (?:were|was|have been|are) (?:added|sent)/i);
 });
+
+test("the Help page says where the order is kept and for how long", () => {
+  const help = read("app.js");
+  assert.match(help, /My order is kept on this phone only, never on our server/);
+  assert.match(help, /24 hours after your last change, or when you tap Clear order/);
+  assert.doesNotMatch(read("order.js"), /fetch\(|sendJSON|sendBeacon|XMLHttpRequest/, "nothing is sent");
+});

@@ -270,7 +270,11 @@ function info(page) {
       "Where do I order?",
       "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
     ],
-    ["Where is my order?", "Open your order in Zomato for status and support."],
+    [
+      "What is My order?",
+      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order.",
+    ],
+    ["Where is my Zomato order?", "Open your order in Zomato for status and support."],
     [
       "What about allergies?",
       "Call the shop to confirm ingredients and cross-contact before ordering.",
