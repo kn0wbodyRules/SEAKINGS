@@ -18,6 +18,7 @@ function openMenu() {
     navigator: {},
     document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
     addEventListener() {},
+    setInterval() {},
     console: { warn: (...args) => warnings.push(args.join(" ")) },
   });
   for (const file of ["menu", "live", "guide-menu", "sales", "order"])

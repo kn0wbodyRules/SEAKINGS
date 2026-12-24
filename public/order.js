@@ -111,6 +111,7 @@ function refreshOrder(id) {
       host.innerHTML = controlInside(menu.find((m) => m.id === host.dataset.order));
     });
     drawBar();
+    drawSheet();
   });
 }
 // Read out by screen readers. A window that is open hides everything behind it, so it has its own line.
@@ -158,3 +159,85 @@ function drawBar() {
 function placeBar() {
   document.querySelector("#orderBar").hidden = !inOrder || document.querySelector("#ask").hidden;
 }
+
+// ---------- The order sheet ----------
+const leftOut = (n, one, many) => (n ? `<p>${n === 1 ? one : n + many}</p>` : "");
+function sheetLine({ m, id, size, qty, ticked, price, soldOut }) {
+  const what = m.name + (size ? ", " + size : ""),
+    cost = soldOut ? "Sold out in shop" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : "Ask at the shop";
+  return `<li data-line="${id}|${size}">
+    <label><input type="checkbox" data-tick data-id="${id}" data-size="${size}"${ticked ? " checked" : ""}><span><strong>${m.name}</strong><small>${size ? size + " · " : ""}${cost}</small></span></label>
+    <div class="lineTools">${qtyButtons(m, size)}<b class="lineTotal">${price && !soldOut ? "₹" + qty * price.inr : "—"}</b><button class="under" data-remove data-id="${id}" data-size="${size}" aria-label="Remove ${what}">Remove</button></div></li>`;
+}
+function sheetInside(lines) {
+  if (!lines.length) return "<p>Your order is empty. Tap + on any dessert to add it.</p>";
+  const sum = orderSum(lines);
+  return `<div class="lines"><p>Tick each one once you’ve added it on Zomato.</p><ul>${lines.map(sheetLine).join("")}</ul></div>
+  <div class="orderFoot"><div class="orderTotal"><span>Estimated total</span><strong>${sum.total ? "₹" + sum.total : "Ask at the shop"}</strong></div>
+  <div class="orderNotes">${leftOut(sum.noPrice, "1 item has no price yet, so it isn’t in the total. Ask at the shop.", " items have no price yet, so they aren’t in the total. Ask at the shop.")}${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>Estimated. Zomato prices can be different.</p></div>
+  <div class="orderMore"><button class="under" data-copy-order>Copy my order</button><button class="under" data-clear-order>Clear order</button></div></div>`;
+}
+const orderAsText = () => orderLines().map((l) => l.qty + " × " + l.m.name + (l.size ? ", " + l.size : "")).join("\n");
+const orderSheet = () => document.querySelector("#myOrder");
+function drawSheet() {
+  const sheet = orderSheet();
+  if (!sheet?.open) return;
+  const at = sheet.querySelector(".lines")?.scrollTop;
+  sheet.querySelector("#orderBody").innerHTML = sheetInside(orderLines());
+  if (at) sheet.querySelector(".lines")?.scrollTo(0, at);
+}
+function showOrder() {
+  if (orderSheet().open) return;
+  orderSheet().showModal();
+  drawSheet();
+}
+// The phone's back button closes the sheet, like the chat.
+function leaveOrder() {
+  if (history.state?.myOrder) history.back();
+  else orderSheet().close();
+}
+addEventListener("popstate", () => {
+  if (history.state?.myOrder) showOrder();
+  else if (orderSheet().open) orderSheet().close();
+});
+addEventListener("load", () => {
+  // The phone may reload the page after a visit to Zomato. Open the sheet where they left it.
+  if (history.state?.myOrder && readOrder().length) showOrder();
+  orderSheet().addEventListener("cancel", (e) => {
+    e.preventDefault();
+    leaveOrder();
+  });
+});
+document.addEventListener("click", async (e) => {
+  const sheet = orderSheet(),
+    b = e.target.closest?.("button");
+  if (e.target === sheet || b?.id === "closeOrder") return leaveOrder();
+  if (b?.id === "viewOrder") {
+    history.pushState({ myOrder: true }, "");
+    return showOrder();
+  }
+  if (!b || !sheet.contains(b)) return;
+  if (b.hasAttribute("data-remove")) {
+    const { id, size } = b.dataset;
+    setQty(id, size, 0);
+    openSizes.delete(id);
+    refreshOrder(id);
+    sayOrder(menu.find((m) => m.id === id).name + ": taken off my order.");
+  } else if (b.hasAttribute("data-clear-order")) {
+    clearOrder();
+    openSizes.clear();
+    refreshOrder();
+    sheet.querySelector("h2").focus();
+    sayOrder("Order cleared.");
+  } else if (b.hasAttribute("data-copy-order")) {
+    const done = await navigator.clipboard.writeText(orderAsText()).then(() => "Copied", () => "Copy didn’t work");
+    b.textContent = done;
+    sayOrder(done + ".");
+  }
+});
+document.addEventListener("change", (e) => {
+  const { id, size, tick } = e.target.dataset ?? {};
+  if (tick != null) tickLine(id, size, e.target.checked);
+});
+// An open page also forgets the order after 24 hours.
+setInterval(() => inOrder && !readOrder().length && refreshOrder(), 60000);

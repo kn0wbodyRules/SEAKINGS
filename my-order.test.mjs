@@ -167,3 +167,33 @@ test("the bar says how many and about how much, and stays out of the way", () =>
   assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) #ask/, "the chat button moves up");
   assert.match(read("index.html"), /<div id="orderBar" [^>]*hidden>/);
 });
+
+test("the sheet lists each dessert with size, amount, price, remove and a tick, plus an honest total", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 190 }, ...packRows], prices: { "0-4": { status: "sold_out", price: 100 } } });
+  const sheet = () => page.run("sheetInside(orderLines())");
+  assert.match(sheet(), /Your order is empty/);
+  page.set(cassata, "1 L", 1);
+  page.set("0-9", "", 2);
+  page.set("0-7", "", 1); // no price
+  page.set("0-4", "", 1); // sold out
+  page.run('tickLine("0-9", "", true)');
+  const html = sheet();
+  assert.deepEqual([...html.matchAll(/data-line="([^"]+)"/g)].map((m) => m[1]), ["0-4|", "0-7|", "0-9|", "3-33|1 L"]);
+  const row = (id) => html.slice(html.indexOf(`data-line="${id}`), html.indexOf("</li>", html.indexOf(`data-line="${id}`)));
+  assert.match(row("0-9"), /type="checkbox"[^>]* checked/);
+  assert.match(row("0-9"), /<strong>Mango Falooda<\/strong>/);
+  assert.match(row("0-9"), /Shop menu ₹190 each/);
+  assert.match(row("0-9"), /class="lineTotal">₹380</);
+  assert.match(row("0-9"), /aria-label="Remove Mango Falooda"/);
+  assert.match(row("3-33"), /<strong>Cassata · Family Pack<\/strong><small>1 L · Shop menu ₹900/);
+  assert.match(row("0-7"), /Ask at the shop/);
+  assert.doesNotMatch(row("0-7"), /₹/);
+  assert.match(row("0-4"), /Sold out in shop/);
+  assert.match(html, /Estimated total<\/span><strong>₹1280</);
+  assert.match(html, /1 item has no price yet, so it isn’t in the total\. Ask at the shop\./);
+  assert.match(html, /1 sold-out item isn’t in the total\./);
+  assert.match(html, /Estimated\. Zomato prices can be different\./);
+  assert.match(html, /Tick each one/);
+  assert.equal(page.run("orderAsText()"), "1 × Blackcurrant Falooda\n1 × Chocolate Falooda\n2 × Mango Falooda\n1 × Cassata · Family Pack, 1 L");
+  assert.match(read("index.html"), /<dialog id="myOrder" aria-labelledby="orderTitle"/);
+});
