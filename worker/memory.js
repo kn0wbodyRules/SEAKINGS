@@ -331,13 +331,13 @@ async function cleanMemory(db, now) {
   await db.prepare("DELETE FROM chat_turns WHERE visitor NOT IN (SELECT id FROM visitors)").run();
 }
 
-async function limitKey(db, key, max) {
+async function limitKey(db, key, max, minutes = 1) {
   const now = Math.floor(Date.now() / 60000);
   const hit = await db
     .prepare(
       "INSERT INTO limits(key,expires,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits",
     )
-    .bind(key, now + 1, max)
+    .bind(key, now + minutes, max)
     .first();
   return !!hit;
 }

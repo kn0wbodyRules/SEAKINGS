@@ -314,6 +314,18 @@ function rememberedLine(text, ids, sales, action, products) {
   return line;
 }
 
+// One visitor's share of the site's daily total, so nobody uses up everyone's chat.
+const visitorDailyCap = 30;
+function dailyLimitReply(message) {
+  const language = responseLanguage(message);
+  const text = language.startsWith("colloquial Tamil")
+    ? "இன்னைக்கு நம்ம 30 மெசேஜ் முடிஞ்சது! நாளைக்கு மீண்டும் பேசலாம். மெனு எப்பவும் திறந்திருக்கும், இல்லன்னா கடைக்கு கூப்பிடுங்க."
+    : language.startsWith("casual")
+      ? "Innaiku namma 30 messages mudinjiduchu! Thirumba naalaiku pesalaam. Menu eppavum open, illa shop ku call pannunga."
+      : "That's our 30 messages for today! Come back tomorrow and we'll pick another scoop. The menu is still open, or you can call the shop.";
+  return { text, ids: [], action: "call", limit: "day" };
+}
+
 async function handleChat(req, db, env, body) {
   if (!env.AI) {
     logProblem("AI binding missing");
@@ -383,6 +395,8 @@ async function handleChat(req, db, env, body) {
       }
       if (!(await limitKey(db, "chatv:" + visitor.id + ":" + Math.floor(now / 60000), 8)))
         return fail(429);
+      if (!(await limitKey(db, "chatday:" + visitor.id + ":" + today(), visitorDailyCap, 1440)))
+        return json(dailyLimitReply(message));
       await foldConversation(db, visitor, now);
       ({ history, lastIds } = await recentExchanges(db, visitor, now));
     } else history = [];

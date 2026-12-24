@@ -394,6 +394,32 @@ test("a question and its answer are saved together, and a failed save never cost
   assert.equal((await turnsFor(c)).length, before + 2);
 });
 
+test("one visitor gets 30 messages a day, then a friendly note, without using the site's 80", async () => {
+  // A quiet day of its own, so other tests don't share the site's total.
+  const start = Math.floor((realNow() + 400 * 86400000) / 86400000) * 86400000 + 6 * 3600000;
+  const day = new Date(start + 19800000).toISOString().slice(0, 10);
+  const used = () => sqlite.prepare("SELECT count FROM totals WHERE event='chat' AND day=?").get(day)?.count;
+  const seen = fakeModel("Mango it is!");
+  const c = client();
+  for (let i = 0; i < 30; i++) {
+    at(start + i * 60000);
+    const r = await c.chat("mango please");
+    assert.equal(r.body.text, "Mango it is!", "message " + (i + 1));
+  }
+  at(start + 31 * 60000);
+  const limited = await c.chat("one more mango");
+  assert.equal(limited.status, 200);
+  assert.match(limited.body.text, /30 messages for today/);
+  assert.equal(limited.body.action, "call");
+  assert.equal(seen.length, 30, "the model is not called");
+  assert.equal(used(), 30, "the site's total is not used up");
+  assert.equal((await turnsFor(c)).length, 60, "the extra message is not saved");
+  assert.match((await c.chat("innum onnu venum")).body.text, /naalaiku/);
+  assert.equal((await client().chat("hello")).body.text, "Mango it is!", "other visitors carry on");
+  at(start + 24 * 3600000);
+  assert.equal((await c.chat("mango please")).body.text, "Mango it is!", "a new day starts fresh");
+});
+
 test("when the daily AI allowance is used up, memory mode still answers without calling the model", async () => {
   const c = client();
   fakeModel("Hi!");
