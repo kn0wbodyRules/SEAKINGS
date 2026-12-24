@@ -74,6 +74,16 @@ function dialoguePrompt(message, products, context, memory = {}) {
   ].join("\n");
 }
 
+// All rounds together. The page itself gives up after 25 seconds.
+const chatTimeLimit = 12000;
+function beforeDeadline(work, deadline) {
+  let timer;
+  const late = new Promise((_, stop) => {
+    timer = setTimeout(() => stop(Object.assign(Error(), { name: "AITimeout" })), Math.max(0, deadline - Date.now()));
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 const chatModel = "@cf/google/gemma-4-26b-a4b-it";
 const agentTools = [
   ["search_menu", "Find menu items by flavour, dessert type, name or a price limit. Returns IDs, names, stock status and current price when known.",
@@ -636,16 +646,18 @@ async function handleChat(req, db, env, body) {
     { role: "user", content: message },
   ];
   let result, text = "";
+  const deadline = Date.now() + chatTimeLimit;
   try {
     // Up to three rounds: the model can look something up, read the result, then answer.
     for (let round = 0; round < 3; round++) {
-      result = await env.AI.run(chatModel, {
+      const work = env.AI.run(chatModel, {
         messages,
         ...(round < 2 ? { tools: agentTools } : {}),
         chat_template_kwargs: { enable_thinking: false },
         temperature: 0.5,
         max_tokens: 400,
       });
+      result = await beforeDeadline(work, deadline);
       text = modelText(result);
       const calls = readToolCalls(result);
       if (!calls.length || round === 2) break;

@@ -173,3 +173,23 @@ test("coconut and donut are not allergy questions, real nut questions still are"
   for (const message of ["any nuts in this?", "is it nut free", "peanuts?", "peanut", "does it have walnuts", "hazelnut?", "coconut allergy", "groundnut"])
     assert.equal((await ask(message)).action, "safety", message);
 });
+
+test("when the AI hangs, the customer gets the backup answer after 12 seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let asked;
+  const started = new Promise((go) => (asked = go));
+  model(() => {
+    asked();
+    return new Promise(() => {}); // never answers
+  });
+  let answer;
+  const waiting = ask("mango falooda").then((a) => (answer = a));
+  await started;
+  t.mock.timers.tick(11900);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(answer, undefined);
+  t.mock.timers.tick(200);
+  await waiting;
+  assert.equal(answer.backup, true);
+  assert.deepEqual(answer.sales.ids, ["0-9"]);
+});
