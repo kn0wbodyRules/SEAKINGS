@@ -245,3 +245,16 @@ test("group and budget requests get a real plan on screen", async () => {
   model("[0-1] [0-2] [0-3] [0-4]");
   assert.equal((await ask("something nice")).backup, true, "one person still gets a short list");
 });
+
+test("guessing the owner's token is blocked after 10 wrong tries a minute", async () => {
+  env.MANAGEMENT_TOKEN = "right-token-for-tests-".padEnd(40, "x");
+  const from = { "cf-connecting-ip": "192.0.2.77" };
+  const get = async (token, headers = from) =>
+    (await worker.fetch(new Request(origin + "/api/manage/totals", { headers: { authorization: "Bearer " + token, ...headers } }), env)).status;
+  for (let i = 0; i < 30; i++) assert.equal(await get(env.MANAGEMENT_TOKEN), 200, "the owner is never slowed down");
+  for (let i = 0; i < 10; i++) assert.equal(await get("guess" + i), 403);
+  assert.equal(await get("guess"), 429);
+  assert.equal(await get(env.MANAGEMENT_TOKEN), 429, "even a lucky guess gets nothing");
+  assert.equal(await get(env.MANAGEMENT_TOKEN, { "cf-connecting-ip": "192.0.2.78" }), 200, "the owner elsewhere still gets in");
+  delete env.MANAGEMENT_TOKEN;
+});

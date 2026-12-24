@@ -115,14 +115,21 @@ async function init(db) {
       .run();
   }
 }
+async function networkKey(req, kind, now) {
+  return kind + ":" + (await digest((req.headers.get("cf-connecting-ip") || "shared") + ":" + now));
+}
+// Counts wrong owner tokens. After 10 in a minute that network waits, right token or not.
+async function ownerCheck(req, db, env) {
+  const key = await networkKey(req, "owner", Math.floor(Date.now() / 60000));
+  const tries = await db.prepare("SELECT hits FROM limits WHERE key=?").bind(key).first();
+  if (tries?.hits >= 10) return 429;
+  if (await authorized(req, env)) return 200;
+  await allowed(req, db, "owner", 10);
+  return 403;
+}
 async function allowed(req, db, kind, max) {
   const now = Math.floor(Date.now() / 60000);
-  const key =
-    kind +
-    ":" +
-    (await digest(
-      (req.headers.get("cf-connecting-ip") || "shared") + ":" + now,
-    ));
+  const key = await networkKey(req, kind, now);
   const hit = await db
     .prepare(
       "INSERT INTO limits(key,expires,hits) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits",
@@ -231,7 +238,10 @@ async function handle(req, env) {
     return menuResponse(req, db, env);
   }
   const admin = path.startsWith("/api/manage/");
-  if (admin && !(await authorized(req, env))) return fail(403);
+  if (admin) {
+    const status = await ownerCheck(req, db, env);
+    if (status !== 200) return fail(status);
+  }
   if (path === "/api/manage/totals" && req.method === "GET")
     return json(
       (
