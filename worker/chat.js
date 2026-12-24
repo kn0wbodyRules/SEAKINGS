@@ -189,7 +189,14 @@ function runAgentTool(call, ctx) {
     const people = Math.round(Number(a.people));
     const text =
       "₹" + budget + " " + (people > 1 ? people + " friends " : "") + String(a.wants ?? "").slice(0, 70);
-    const request = channelRequest(text, listed, [], channel);
+    let request = channelRequest(text, listed, [], channel);
+    if ((!request || request.tool === "clarify") && people > 1 && people <= 12) {
+      // Fewer favourites than people: one each for those named, and anything that fits for the rest.
+      const group = channelRequest("₹" + budget + " " + people + " friends", listed, [], channel);
+      const wants = guideKeys(guideFlavours, guideText(String(a.wants ?? ""))).slice(0, people);
+      if (group?.tool === "group")
+        request = { ...group, guests: Array.from({ length: people }, (_, i) => (wants[i] ? [wants[i]] : [])) };
+    }
     if (!request || !["budget", "group"].includes(request.tool))
       return { planned: false, hint: "Ask which flavours or dessert type they want" };
     const plan = runSalesTool(request, catalog, preferences);
@@ -375,7 +382,7 @@ function backupReply(message, ctx) {
     /\b(?:where|location|directions?|address|enga|route|map)\b|எங்க|வழி/.test(t) ? "map"
     : /\b(?:open|close|closing|hours|timing|timings|call)\b|நேரம்/.test(t) ? "call"
     : /\b(?:party|birthday|celebration|bulk)\b|பிறந்தநாள்/.test(t) ? "party"
-    : /\b(?:zomato|delivery|order)\b/.test(t) ? "order"
+    : /\b(?:zomato|delivery|order)\b/.test(t) && !plan?.ids?.length ? "order"
     : null;
   if (action) {
     const lines = {
@@ -783,6 +790,11 @@ async function handleChat(req, db, env, body) {
     cut: result?.choices?.[0]?.finish_reason === "length",
     mostItems: forGroup.test(message) ? 6 : 3,
   });
+  // They asked for both prices, so show both even if the model says it can't.
+  if (!sales && !action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
+    sales = plan;
+    if (!/\d/.test(text)) checked.reason ??= "plan ignored";
+  }
   // They gave a budget and a plan fits, so show it even if the model forgot to.
   if (!sales && ["group", "budget"].includes(plan?.tool) && plan.ids?.length) {
     sales = plan;

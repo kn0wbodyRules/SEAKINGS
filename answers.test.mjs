@@ -308,3 +308,34 @@ test("cheapest on the whole menu isn't mixed up with what they talked about befo
   model("The cheapest scoops are [3-24] and [3-1].");
   assert.equal((await ask("cheapest scoop?")).backup, true);
 });
+
+test("four people with two favourites and a budget in words still get a plan", async () => {
+  const seen = model(
+    tool("plan_budget", { budget: 600, people: 4, wants: "chocolate, pista, soft dessert" }),
+    "Here's a plan for the four of you within your ₹600 budget.",
+  );
+  const family = await ask("my wife likes chocolate, my son only eats pista, grandma wants something soft, we have about six hundred rupees, what should all four of us get?");
+  const planned = JSON.parse(seen[1].messages.find((m) => m.role === "tool").content);
+  assert.equal(planned.planned, true);
+  assert.equal(family.backup, undefined);
+  assert.equal(family.sales.ids.length, 4);
+  assert.ok(family.sales.total <= 600);
+  const names = family.rows.map((r) => r.name).join();
+  assert.match(names, /choc/i);
+  assert.match(names, /pista/i);
+});
+
+test("comparing one dessert between the shop and Zomato shows both prices", async () => {
+  sqlite.prepare("INSERT OR REPLACE INTO zomato_prices VALUES ('0-9','ctl_1',219,0,?,'fixture')").run(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+  const real = Date.now, now = real();
+  Date.now = () => now + 6 * 60000; // past the price snapshot
+  try {
+    model("I can only show you the prices from our menu here.");
+    const both = await ask("compare mango falooda shop and zomato", { channel: "both" });
+    assert.deepEqual(both.sales.ids, ["0-9"]);
+    assert.deepEqual([both.rows[0].shopPrice, both.rows[0].delivery], [190, 219]);
+    assert.doesNotMatch(both.text, /only show/);
+  } finally {
+    Date.now = real;
+  }
+});
