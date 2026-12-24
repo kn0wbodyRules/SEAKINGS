@@ -368,3 +368,13 @@ test("the price card is for the dessert they named", async () => {
   assert.deepEqual([both.sales.tool, both.sales.ids.join()], ["price", "0-9"]);
   assert.doesNotMatch(both.text, /don't have/);
 });
+
+test("tables become plain lines, and 'I can't compare' is replaced by the two prices", async () => {
+  model("A plan for everyone!\n\n| Item | Price |\n| :--- | :--- |\n| [3-25] | ₹80 |\n| [3-29] | ₹80 |\n\nEnjoy!");
+  const table = await ask("chocolate and pista scoops for the family?");
+  assert.equal(table.text, "A plan for everyone!\n\n[3-25]: ₹80\n[3-29]: ₹80\n\nEnjoy!");
+  model("I can't compare our shop prices with Zomato, but here is [0-9]!");
+  const both = await ask("compare mango falooda shop and zomato", { channel: "both" });
+  assert.deepEqual(both.sales.ids, ["0-9"]);
+  assert.doesNotMatch(both.text, /can't compare/);
+});

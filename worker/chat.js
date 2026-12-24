@@ -329,7 +329,11 @@ function pricesAreTrue(text, { products, verified, said, formats, message }) {
 const forGroup = /\b(?:friends?|family|people|persons?|peru|kids|of us|wife|husband|son|daughter|grandma|grandpa|mom|dad|naanga|group)\b|பேர்|குடும்ப|நாங்க/i;
 // Returns the clean reply, or the reason it can't be shown. The reason is logged, the words never are.
 function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
-  let text = raw.replace(/\*\*|__|`/g, "").replace(/^[ \t]*[*•-][ \t]+/gm, "").trim();
+  let text = raw.replace(/\*\*|__|`/g, "").replace(/^[ \t]*[*•-][ \t]+/gm, "")
+    // Tables: drop the heading and its line of dashes, and turn each row into "item: price".
+    .replace(/^[ \t]*\|.*\|[ \t]*\n[ \t]*\|[ :|-]+\|[ \t]*(?:\n|$)/gm, "")
+    .replace(/^[ \t]*\|[ \t]*(.*?)[ \t]*\|[ \t]*$/gm, (_, row) => row.split(/\s*\|\s*/).filter(Boolean).join(": "))
+    .trim();
   if (cut) {
     const end = Math.max(...[".", "!", "?", "।"].map((c) => text.lastIndexOf(c)));
     text = end > 20 ? text.slice(0, end + 1) : "";
@@ -580,7 +584,9 @@ async function handleChat(req, db, env, body) {
       !guideKeys(guideFlavours, guideText(p.name)).length ||
       guideCombinations.has(p.name),
   );
+  // For one person, "chocolate and pista scoop" means both in one. For a group it means one of each.
   const combo =
+    !forGroup.test(message) &&
     focus?.format &&
     focus.flavours.length > 1 &&
     guideKeys(guideFlavours, guideText(message)).length > 1 &&
@@ -798,7 +804,7 @@ async function handleChat(req, db, env, body) {
   // They asked for both prices, so show both even if the model says it can't.
   if (!action && channel === "both" && plan?.tool === "price" && plan.ids?.length) {
     sales = plan;
-    if (!/\d/.test(text)) checked.reason ??= "plan ignored";
+    if (!/\d/.test(text.replace(/\[[\w-]+\]/g, ""))) checked.reason ??= "plan ignored";
   }
   // They named a dessert, so the price has to be for that one.
   if (named.length && plan?.tool === "price" && plan.ids?.length && sales?.tool === "price" && !plan.ids.some((id) => sales.ids?.includes(id))) {
