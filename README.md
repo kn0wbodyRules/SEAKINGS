@@ -1,5 +1,5 @@
 # Seakings customer site
-Node 26. Run npm ci, npm run build and npm test. The public folder contains the customer client. The Worker embeds public files and seeds the catalogue from menu.js on first read. Keep product IDs stable. Run npm run db:generate for new schema changes. Do not edit applied migrations.
+Node 26. Run npm ci and npm test, which builds first and then runs every test. The public folder contains the customer client. The Worker embeds public files and seeds the catalogue from menu.js on first read. Keep product IDs stable. Run npm run db:generate for new schema changes. Do not edit applied migrations.
 
 ## Operations
 GET /api/menu returns product names, categories, integer shop prices in rupees (null when unknown), shop status and delivery capability. No Zomato inventory connection. Client polls once per minute while visible. Reconfirm shop stock before marking it available.
@@ -24,8 +24,7 @@ From a fresh clone in PowerShell run:
 
 ```powershell
 npm ci
-node build.mjs --cloudflare
-node --test test.mjs
+npm test
 npx wrangler deploy --dry-run -c wrangler.example.json
 npx wrangler d1 migrations apply DB --local -c wrangler.example.json
 npx wrangler dev -c wrangler.example.json
