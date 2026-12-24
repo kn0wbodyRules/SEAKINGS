@@ -658,6 +658,8 @@ document.addEventListener("click", (e) => {
     showcase(slide + Number(target.dataset.move), Number(target.dataset.move));
   if (target.dataset.cat) {
     const n = Number(target.dataset.cat);
+    // "Family Pack" is filled in for them on that page. All keeps it, like any other text.
+    if (n < 0 && currentPath === "#menu/3/family") currentPath = "#menu/3";
     if (route === "home") showcase(n, n < slide ? -1 : 1);
     else location.hash = n < 0 ? "menu" : "menu/" + n;
   }
@@ -700,13 +702,10 @@ function navigate() {
   function swap() {
     if (nextPath !== location.hash) return;
     scrollTo(0, 0);
+    if (restore?.search) searchText = restore.search;
     render();
     currentPath = nextPath;
     if (restore) {
-      if (restore.search && $("#search")) {
-        $("#search").value = restore.search;
-        $("#search").dispatchEvent(new Event("input"));
-      }
       scrollTo(0, restore.scroll);
       motion();
     }

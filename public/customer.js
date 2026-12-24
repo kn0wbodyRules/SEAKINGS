@@ -69,11 +69,20 @@ function menuPage(cat) {
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
+  const show = () => results(cat?.id ?? -1, searchText);
   search.oninput = () => {
     searchText = search.value;
-    results(cat?.id ?? -1, searchText);
+    // Typing looks through the whole menu. Tapping a category afterwards narrows it again.
+    if (cat && searchText.trim()) {
+      cat = null;
+      history.replaceState(history.state, "", "#menu");
+      currentPath = "#menu";
+      document.querySelectorAll(".tabs [data-cat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === "-1")));
+      $(".tabs [aria-pressed=true]").parentElement.scrollLeft = 0;
+    }
+    show();
   };
-  search.oninput();
+  show();
   const tab = $(".tabs [aria-pressed=true]");
   tab.parentElement.scrollLeft = tab.offsetLeft - 12;
 }
