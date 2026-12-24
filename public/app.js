@@ -289,8 +289,8 @@ function render() {
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
-  let [page = "home", id] = location.hash.slice(1).split("/");
-  route = Object.hasOwn(pages, page) || page === "item" ? page : "home";
+  const [page, id] = pageFor(location.hash, Object.keys(pages));
+  route = page;
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
   brand.removeAttribute("style");

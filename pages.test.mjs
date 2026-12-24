@@ -46,3 +46,15 @@ test("search finds desserts whatever order the words are in", () => {
   assert.ok(found("family pack vanilla").includes("Vanilla · Family Pack"));
   assert.match(piece("function results(", "\n}"), /menuMatches\(m, query\)/);
 });
+
+test("a link to a dessert that isn't there opens the menu", () => {
+  const known = ["home", "menu", "finder", "story", "party", "visit", "help"];
+  const at = (hash) => [...run(`pageFor(${JSON.stringify(hash)}, ${JSON.stringify(known)})`)].join("/");
+  assert.equal(at("#item/99-9"), "menu/");
+  assert.equal(at("#item"), "menu/");
+  assert.equal(at("#item/1-0"), "item/1-0");
+  assert.equal(at("#menu/3/family"), "menu/3");
+  assert.equal(at("#help"), "help/");
+  for (const hash of ["", "#", "#home", "#nonsense", "#constructor"]) assert.equal(at(hash), "home/", hash);
+  assert.match(piece("function render() {", "\n}"), /pageFor\(location\.hash/);
+});
