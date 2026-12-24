@@ -311,17 +311,21 @@ async function restoreTasteCode(db, visitor, code, now) {
 }
 
 // Auto-delete: chat turns after 30 days, notes after 6 months with no visits.
-async function cleanMemory(db, now) {
-  if (now - lastMemoryCleanup < 3600000) return;
+// Runs every night (see "triggers" in wrangler.jsonc), and at most hourly when someone new chats.
+async function cleanMemory(db, now, nightly = false) {
+  if (!nightly && now - lastMemoryCleanup < 3600000) return;
   lastMemoryCleanup = now;
   // Fold conversations that ended but were never folded, so their tastes aren't lost.
-  const { results } = await db
-    .prepare(
-      "SELECT visitors.id AS id, note_id AS noteId, folded, visitors.seen AS seen, note FROM visitors JOIN taste_notes ON taste_notes.id=note_id WHERE EXISTS (SELECT 1 FROM chat_turns WHERE visitor=visitors.id AND at>folded) AND visitors.seen<? LIMIT 20",
-    )
-    .bind(now - memoryRules.conversationGap)
-    .all();
-  for (const row of results) await foldConversation(db, { ...row, note: readNote(row.note) }, now, true);
+  for (let round = 0; round < (nightly ? 10 : 1); round++) {
+    const { results } = await db
+      .prepare(
+        "SELECT visitors.id AS id, note_id AS noteId, folded, visitors.seen AS seen, note FROM visitors JOIN taste_notes ON taste_notes.id=note_id WHERE EXISTS (SELECT 1 FROM chat_turns WHERE visitor=visitors.id AND at>folded) AND visitors.seen<? LIMIT 20",
+      )
+      .bind(now - memoryRules.conversationGap)
+      .all();
+    for (const row of results) await foldConversation(db, { ...row, note: readNote(row.note) }, now, true);
+    if (results.length < 20) break;
+  }
   await db.prepare("DELETE FROM chat_turns WHERE at<?").bind(now - memoryRules.turnsKept).run();
   await db.prepare("DELETE FROM taste_notes WHERE seen<?").bind(now - memoryRules.noteKept).run();
   await db

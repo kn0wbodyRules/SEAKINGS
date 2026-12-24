@@ -142,3 +142,26 @@ test("cheapest is worked out from the menu, even when the AI fails", async () =>
   assert.match((await ask("what's the cheapest thing on the menu?")).text, /₹40/);
   assert.match((await ask("cheapest scoop?")).text, /₹80/);
 });
+
+test("the daily cleanup deletes old chats and notes even when nobody new visits", async () => {
+  const real = Date.now, start = real();
+  try {
+    model("Banana it is.");
+    for (let i = 0; i < 25; i++) await ask("banana please"); // more than one clean-up batch
+    const count = (table) => sqlite.prepare("SELECT count(*) AS n FROM " + table).get().n;
+    assert.ok(count("chat_turns") >= 50);
+    Date.now = () => start + 31 * 86400000;
+    await worker.scheduled({ cron: "test" }, env);
+    assert.equal(count("chat_turns"), 0, "chats go after 30 days");
+    assert.equal(count("limits"), 0, "used-up counters go too");
+    const notes = sqlite.prepare("SELECT note FROM taste_notes").all();
+    assert.ok(notes.filter((n) => /banana/.test(n.note)).length >= 25, "tastes were kept from every chat first");
+    Date.now = () => start + 184 * 86400000;
+    await worker.scheduled({ cron: "test" }, env);
+    assert.equal(count("taste_notes") + count("visitors"), 0, "notes go after 6 months");
+  } finally {
+    Date.now = real;
+  }
+  for (const file of ["wrangler.jsonc", "wrangler.example.json"])
+    assert.match(readFileSync(file, "utf8"), /"triggers":\{"crons":\["30 20 \* \* \*"\]\}/, file + " runs it every night");
+});

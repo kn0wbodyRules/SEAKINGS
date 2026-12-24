@@ -342,4 +342,15 @@ export default {
       return fail(503);
     }
   },
+  // Keeps the promise on the Help page: chats go after 30 days, even in a quiet month.
+  async scheduled(event, env) {
+    try {
+      const now = Date.now();
+      await env.DB.prepare("DELETE FROM limits WHERE expires<=?").bind(Math.floor(now / 60000)).run();
+      if (await memoryReady(env.DB)) await cleanMemory(env.DB, now, true);
+    } catch (e) {
+      logProblem("nightly cleanup failed", e);
+      throw e; // Cloudflare then shows the run as failed.
+    }
+  },
 };
