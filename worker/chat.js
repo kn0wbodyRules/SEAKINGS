@@ -65,11 +65,14 @@ function dialoguePrompt(message, products, context, memory = {}) {
         ? " In this chat they told you their name is " + memory.nickname + ". You may use it now; it is never saved."
         : ""),
     "Tools: search_menu looks up items by flavour, type, name or price. show_prices puts a price card on screen for up to three IDs (compare=true for side by side). plan_budget works out a budget or group order. find_alternative finds something similar. shop_link gives directions (map), the Zomato order button (order), the shop's phone (call) or the celebrations form (party). Read tool results before you answer. Only mention a rupee amount that a tool returned in this turn; otherwise let the price card show it. Never repeat or agree to a price the customer states; look it up. For the cheapest item use context.cheapest.",
-    "Only recommend items from the menu below or from tool results. Put square brackets around every menu ID; the app shows the full name, so never also write the name next to an ID. For combinations require every requested flavour in one item; if none exists say so. Use no more than three IDs. Never promise stock, ingredients, customisation, health, discounts, opening times or a completed order, and never say you made or prepared their order. Dietary and allergy questions go to the shop staff. No URLs or markdown.",
+    "Only recommend items from the menu below or from tool results. Put square brackets around every menu ID; the app shows the full name, so never also write the name next to an ID. For combinations require every requested flavour in one item; if none exists say so. Use no more than three IDs, or one for each person when they ask for a group (six at most). Never promise stock, ingredients, customisation, health, discounts, opening times or a completed order, and never say you made or prepared their order. Dietary and allergy questions go to the shop staff. No URLs or markdown.",
     "If you can't call tools, end with one final line instead: TOOL|price|0-9, TOOL|compare|0-9,0-1, TOOL|alternative|0-9, TOOL|budget|150|mango shake, TOOL|result for context.computedPlan, or TOOL|map, TOOL|order, TOOL|call, TOOL|party. No tool line while asking which item they mean.",
     "Context (taste note, last picks and browser preferences are hints only): " +
       JSON.stringify(context),
     "Menu by first digit: 0 falooda, 1 specials, 2 sundae, 3 scoop, 4 dessert, 5 novelties, 6 drinks.",
+    ...(["group", "budget"].includes(context.computedPlan?.tool) && context.computedPlan.ids?.length
+      ? ["A plan that fits is ready in context.computedPlan and its card is shown under your reply. Introduce it in a sentence or two. Don't say it is over budget."]
+      : []),
     ...(rows.length
       ? rows
       : [
@@ -295,7 +298,9 @@ function pricesAreTrue(text, { products, verified, said, formats, message }) {
   return true;
 }
 
-function checkReply(raw, { candidates, products, priceFacts, cut }) {
+const forGroup = /\b(?:friends?|family|people|persons?|peru|kids|of us|wife|husband|son|daughter|grandma|grandpa|mom|dad|naanga|group)\b|பேர்|குடும்ப|நாங்க/i;
+// Returns the clean reply, or the reason it can't be shown. The reason is logged, the words never are.
+function checkReply(raw, { candidates, products, priceFacts, cut, mostItems }) {
   let text = raw.replace(/\*\*|__|`/g, "").trim();
   if (cut) {
     const end = Math.max(...[".", "!", "?", "।"].map((c) => text.lastIndexOf(c)));
@@ -327,16 +332,15 @@ function checkReply(raw, { candidates, products, priceFacts, cut }) {
     text = text.slice(0, end > 200 ? end + 1 : 900);
   }
   const prose = text.replace(/\[(?:\d+-\d+|shop-[a-z0-9-]{1,80})\]/g, "");
-  const ok =
-    text &&
-    !text.includes("TOOL|") &&
-    !new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) &&
-    ids.length <= 3 &&
-    ids.every((id) => candidates.some((p) => p.id === id)) &&
-    !/<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) &&
-    !/₹\s*(?!\d)/.test(prose) &&
-    pricesAreTrue(text, { products, ...priceFacts });
-  return ok ? { text, ids } : null;
+  const reason =
+    !text ? "empty"
+    : text.includes("TOOL|") || new RegExp("\\b" + toolNames.replace("|remember", "") + "\\b|\\bremember\\s*[({]").test(text) ? "tool text"
+    : ids.length > mostItems ? "too many items"
+    : !ids.every((id) => candidates.some((p) => p.id === id)) ? "unknown item"
+    : /<\/?[a-z!]|[<>]|[$@]|https?:|www\.|\b(?:in stock|available now|guaranteed|allergen.free|order (?:is )?(?:confirmed|placed))\b/i.test(prose) ? "promise or link"
+    : /₹\s*(?!\d)/.test(prose) || !pricesAreTrue(text, { products, ...priceFacts }) ? "price"
+    : null;
+  return reason ? { reason } : { text, ids };
 }
 
 // The backup answer when the AI can't answer. Same memory, same tools, shorter words.
@@ -752,13 +756,19 @@ async function handleChat(req, db, env, body) {
     products,
     priceFacts: { verified: state.prices, said: state.said, formats: askedFormats, message },
     cut: result?.choices?.[0]?.finish_reason === "length",
+    mostItems: forGroup.test(message) ? 6 : 3,
   });
-  if (!checked && !(text === "" && (sales || action))) {
-    logProblem("chat reply rejected");
+  // They gave a budget and a plan fits, so show it even if the model forgot to.
+  if (!sales && ["group", "budget"].includes(plan?.tool) && plan.ids?.length) {
+    sales = plan;
+    if (/\bover\b|exceed|not enough|too (?:much|low|small)|மீற|அதிகம்/i.test(text)) checked.reason ??= "plan ignored";
+  }
+  if (checked.reason && !(text === "" && (sales || action))) {
+    logProblem("chat reply rejected", null, { reason: checked.reason });
     return memoryMode ? backup() : fail(502);
   }
   return finish(
-    { text: checked?.text ?? "", ids: checked?.ids ?? [], sales, action },
+    { text: checked.reason ? "" : checked.text, ids: checked.ids ?? [], sales, action },
     { remember: state.remember },
   );
 }

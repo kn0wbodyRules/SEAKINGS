@@ -227,3 +227,21 @@ test("Forget me deletes everything or nothing", async () => {
   assert.notEqual(rows(), before);
   assert.equal((await post("memory/code", { visitor })).status, 404);
 });
+
+test("group and budget requests get a real plan on screen", async () => {
+  model("Mango Falooda mattum vaanguna kooda budget over aayidum. Scoops pudikuma?");
+  const group = await ask("3 peru, 500 rs kulla enna vaangalam?");
+  assert.equal(group.sales?.tool, "group");
+  assert.equal(group.sales.ids.length, 3);
+  assert.ok(group.sales.total <= 500);
+  const seen = model("Here's a plan.");
+  await ask("3 friends, budget ₹500");
+  assert.match(seen[0].messages[0].content, /A plan that fits is ready/);
+  // One pick for each of four people, in one reply.
+  model("For her [1-0], for him [6-4], [3-29] for your son and [0-9] for grandma.");
+  const family = await ask("my wife likes chocolate, my son only eats pista, what should all four of us get?");
+  assert.equal(family.backup, undefined);
+  assert.equal(family.ids.length, 4);
+  model("[0-1] [0-2] [0-3] [0-4]");
+  assert.equal((await ask("something nice")).backup, true, "one person still gets a short list");
+});
