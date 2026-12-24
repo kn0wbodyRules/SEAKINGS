@@ -40,6 +40,39 @@ function openMenu() {
   };
 }
 
+test("prices: the shop's own first, then a fresh Zomato price, then ask at the shop", async () => {
+  const menu = openMenu();
+  assert.doesNotMatch(menu.label("0-0"), /Ask|₹/, "no wrong answer while prices load");
+  const zomato = (id, zomatoPrice, priceDate, hasOptions = 0) =>
+    Object.assign(menu.products.find((p) => p.id === id), { zomatoPrice, priceDate, hasOptions });
+  zomato("0-0", 248, "2026-12-24");
+  menu.products.find((p) => p.id === "0-0").price = 200;
+  zomato("0-1", 267, "2026-12-24");
+  zomato("0-2", 248, "2026-12-19"); // 6 days old
+  zomato("0-3", 248, "2026-12-18"); // 7 days old
+  zomato("0-4", 248, "2026-12-26"); // a date in the future is a mistake
+  zomato("0-5", 248, "2026-12-24", 1); // has sizes to choose, so one price would mislead
+  const printed = [
+    { sku: "a", productId: "0-0", inr: 220 },
+    { sku: "b", productId: "0-1", inr: 240 },
+    { sku: "c", productId: null, inr: 90 },
+  ];
+  await menu.load({ products: menu.products, printed, version: "1" });
+  assert.equal(menu.label("0-0"), "In shop ₹200");
+  assert.equal(menu.label("0-1"), "Shop menu ₹240");
+  assert.equal(menu.label("0-2"), "Zomato price ₹248");
+  for (const id of ["0-3", "0-4", "0-5", "0-6"]) assert.equal(menu.label(id), "Ask at the shop", id);
+  menu.products[0].status = "sold_out";
+  await menu.load({ products: menu.products, printed, version: "2" });
+  assert.equal(menu.label("0-0"), "Sold out in shop · In shop ₹200");
+  // A dropped connection keeps the prices already loaded, never swaps in another one.
+  await menu.load(new Error("offline"));
+  assert.match(menu.label("0-0"), /In shop ₹200/);
+  const offline = openMenu();
+  await offline.load(new Error("offline"));
+  assert.equal(offline.label("0-0"), "Ask at the shop");
+});
+
 test("one renamed dessert loses only its own price, and the rename is logged", async () => {
   const menu = openMenu();
   for (const p of menu.products) p.price = 150;

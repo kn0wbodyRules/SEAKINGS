@@ -18,6 +18,18 @@ document.addEventListener("click", (e) => {
     countAction("maps");
   else if (a.id === "ask") countAction("guide");
 });
+// The shop's own price first: what the owner entered, then the printed shop menu.
+// Without one, a single fixed Zomato price under 7 days old (fixedPrice in sales.js).
+// Otherwise say so. Never guess.
+let pricesChecked = false;
+function priceLabel(m) {
+  if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
+  if (m.price) return "In shop ₹" + m.price;
+  const printed = m.unmatched ? null : printedRows.find((r) => r.productId === m.id);
+  if (printed) return "Shop menu ₹" + printed.inr;
+  if (fixedPrice(m)) return "Zomato price ₹" + m.zomatoPrice;
+  return "Ask at the shop";
+}
 function stockLabel(m) {
   return [
     m.status === "sold_out"
@@ -25,7 +37,7 @@ function stockLabel(m) {
       : m.status === "available"
         ? "Available in shop"
         : "",
-    m.price ? "In shop ₹" + m.price : "",
+    priceLabel(m),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -94,8 +106,10 @@ async function refreshCatalogue() {
         console.warn("Menu name does not match, price skipped: " + m.id);
         m.zomatoPrice = m.priceDate = m.price = null;
         m.status = "unknown";
+        m.unmatched = true;
         continue;
       }
+      m.unmatched = false;
       m.zomatoPrice = row.zomatoPrice;
       m.hasOptions = row.hasOptions;
       m.priceDate = row.priceDate;
@@ -109,23 +123,21 @@ async function refreshCatalogue() {
   } catch {
     tag = null;
     for (const m of menu) {
+      // Stock can change any minute. Prices already loaded on this visit can stay.
       if (m.status !== "sold_out") m.status = "unknown";
-      m.price = null;
     }
   } finally {
     busy = false;
+    pricesChecked = true;
+    // Also when nothing new arrived, because a Zomato price can turn 7 days old on an open page.
+    if (old !== menu.map(stockLabel).join("|")) showLabels();
   }
-  if (old !== menu.map(stockLabel).join("|")) {
-    document
-      .querySelectorAll("[data-stock]")
-      .forEach(
-        (el) =>
-          (el.textContent = stockLabel(
-            menu.find((m) => m.id === el.dataset.stock),
-          )),
-      );
-    if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
-  }
+}
+function showLabels() {
+  document
+    .querySelectorAll("[data-stock]")
+    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
+  if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
 }
 let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {

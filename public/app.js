@@ -268,7 +268,7 @@ function info(page) {
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
       "Where do I order?",
-      "Choose items, check prices and complete your order on Zomato.",
+      "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
     ],
     ["Where is my order?", "Open your order in Zomato for status and support."],
     [
