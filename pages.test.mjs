@@ -115,4 +115,7 @@ test("headlines leave room for the tails of g, y and p", () => {
   const [, room, pull] = read("motion.css").match(/h1 \.word-mask,\s*h2 \.word-mask \{\s*padding-bottom: ([\d.]+)em;\s*margin-bottom: -([\d.]+)em;/);
   assert.ok(Number(room) >= 0.2, "enough for the longest tail in Fraunces");
   assert.equal(room, pull, "the lines stay the same distance apart");
+  const [, side, back] = read("motion.css").match(/padding-right: ([\d.]+)em;\s*margin-right: -([\d.]+)em;/);
+  assert.ok(Number(side) >= 0.06, "the last letter's right edge fits too");
+  assert.equal(side, back, "the words stay the same distance apart");
 });

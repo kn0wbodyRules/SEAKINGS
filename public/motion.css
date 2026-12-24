@@ -17,6 +17,8 @@ h1 .word-mask,
 h2 .word-mask {
   padding-bottom: 0.24em;
   margin-bottom: -0.24em;
+  padding-right: 0.08em;
+  margin-right: -0.08em;
 }
 
 /* ---------- Product showcase ---------- */
