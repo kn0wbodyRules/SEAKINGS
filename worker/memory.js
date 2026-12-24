@@ -225,8 +225,11 @@ async function foldConversation(db, visitor, now, force = false) {
   const fresh = await db.prepare("SELECT note FROM taste_notes WHERE id=?").bind(visitor.noteId).first();
   const note = learnTastes(readNote(fresh?.note), results);
   // Folding is housekeeping, not a visit, so it leaves the visit times alone.
-  await db.prepare("UPDATE taste_notes SET note=? WHERE id=?").bind(JSON.stringify(note), visitor.noteId).run();
-  await db.prepare("UPDATE visitors SET folded=? WHERE id=?").bind(last, visitor.id).run();
+  // Together, so the same chat can't be counted again if one of them fails.
+  await db.batch([
+    db.prepare("UPDATE taste_notes SET note=? WHERE id=?").bind(JSON.stringify(note), visitor.noteId),
+    db.prepare("UPDATE visitors SET folded=? WHERE id=?").bind(last, visitor.id),
+  ]);
   visitor.note = note;
   visitor.folded = last;
   return note;

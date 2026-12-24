@@ -258,3 +258,18 @@ test("guessing the owner's token is blocked after 10 wrong tries a minute", asyn
   assert.equal(await get(env.MANAGEMENT_TOKEN, { "cf-connecting-ip": "192.0.2.78" }), 200, "the owner elsewhere still gets in");
   delete env.MANAGEMENT_TOKEN;
 });
+
+test("tastes are never counted twice when a save fails half way", async () => {
+  model("Lychee it is.");
+  const { visitor } = await ask("lychee please");
+  const notes = () => sqlite.prepare("SELECT count(*) AS n FROM taste_notes WHERE note LIKE '%lychee%'").get().n;
+  const before = notes();
+  failing = /UPDATE visitors SET folded/;
+  assert.equal((await post("memory/end", { visitor })).status, 503);
+  failing = null;
+  assert.equal(notes(), before, "the note waits too");
+  assert.equal((await post("memory/end", { visitor })).status, 200);
+  assert.equal(notes(), before + 1);
+  const { note } = sqlite.prepare("SELECT note FROM taste_notes ORDER BY created DESC, rowid DESC LIMIT 1").get();
+  assert.equal(JSON.parse(note).likes.lychee, 1);
+});
