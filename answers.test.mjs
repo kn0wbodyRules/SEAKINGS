@@ -193,3 +193,23 @@ test("when the AI hangs, the customer gets the backup answer after 12 seconds", 
   assert.equal(answer.backup, true);
   assert.deepEqual(answer.sales.ids, ["0-9"]);
 });
+
+test("health messages get an answer but are never saved, and neither are friends' names", async () => {
+  model("Take care! Something light, maybe?");
+  for (const message of ["I have fever, can I eat ice cream?", "my mom has asthma", "enaku kaachal, enna saapdalam", "எனக்கு காய்ச்சல்", "after my operation what is ok", "my son gets rashes from cashew"]) {
+    const before = saved().length;
+    const answer = await ask(message);
+    assert.ok(answer.text, message);
+    assert.ok(answer.visitor, "the chat still carries on");
+    assert.equal(saved().length, before, message);
+  }
+  model("Arun will love [0-9]!");
+  await ask("my friend Arun likes mango");
+  model("Meena will love [0-9]!");
+  await ask("my daughter's name is Meena");
+  assert.doesNotMatch(saved().slice(-4).join(), /Arun|Meena/i);
+  assert.match(saved().at(-4), /my friend \[name\] likes mango/);
+  const before = saved().length;
+  await ask("my friend likes sweet corn and cold coffee");
+  assert.equal(saved()[before], "my friend likes sweet corn and cold coffee");
+});

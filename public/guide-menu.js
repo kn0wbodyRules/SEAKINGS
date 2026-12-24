@@ -83,6 +83,10 @@ function spokenNames(text) {
       if (notNames.has(plain) || (plain.length > 5 && plain.endsWith("ing"))) continue;
       if (kind !== "said" && (guideKeys(guideFlavours, plain).length || guideKeys(guideFormats, plain).length)) continue;
       if (kind === "loose" && !capital && (second || !ends)) continue;
+      if (kind === "other") {
+        if (capital) names.push({ name: first, sure: false });
+        continue;
+      }
       // A second word is part of the name if it has a capital, or finishes "my name is ravi kumar".
       const both = second && !notNames.has(second.toLowerCase()) && (isCapital(second) || (kind === "said" && ends));
       names.push({ name: both ? first + " " + second : first, sure: kind === "said" || capital });
@@ -90,6 +94,10 @@ function spokenNames(text) {
   };
   look("(?:\\bmy name(?:['’]?s| is)|\\bcall me|\\ben (?:peru|per|peyar)|என் (?:பெயர்|பேரு|பேர்))\\s+", "said");
   look("\\b(?:i['’]?m|i am|myself)\\s+", "likely");
+  // Someone they brought up: "my friend Arun", "my son's name is Arun". Never used as the customer's own name.
+  const family = "(?:friend|son|daughter|wife|husband|brother|sister|mom|mum|mother|dad|father|cousin|uncle|aunty?|boss|girlfriend|boyfriend|paiyan|ponnu|magan|magal|thambi|thangachi|akka|anna)";
+  look("\\b(?:my|en) " + family + "(?:['’]?s)? name(?:['’]?s| is)\\s+", "other");
+  look("\\b(?:my|en) " + family + "\\s+", "other");
   look("(?:\\b(?:this is|it['’]?s|naan)|நான்)\\s+", "loose");
   const here = text.match(/^(?:(?:hi+|hello|hey|vanakkam)[\s,!]+)?([\p{L}\p{M}]{2,20}) here\b/iu)?.[1];
   if (here && !notNames.has(here.toLowerCase())) names.push({ name: here, sure: /^\p{Lu}/u.test(here) });

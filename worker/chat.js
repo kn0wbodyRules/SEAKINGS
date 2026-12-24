@@ -3,6 +3,10 @@ const privateText =
 const dietaryQuestion =
   /allerg|alerg|intoleran|ingredient|safe\b|(?<![a-z])(?:pea|wal|hazel|chest|ground)?nuts?\b|lactose|gluten|diabet|pregnan|milk protein|ஒவ்வாம|அலர்ஜ|முட்டை|muttai|othuk/i;
 
+// Answered, but not written down.
+const healthMessage =
+  /\b(?:fever|asthma|wheez\w*|cough\w*|sore throat|throat pain|tonsil\w*|sinus|migraine|headache|stomach ache|stomach pain|vomit\w*|ulcer|rash|rashes|cancer|chemo|surgery|operation|hospital|doctor|medicine|tablets?|blood pressure|heart (?:patient|problem|attack)|sugar patient|thyroid|cholesterol|disease|illness|sick|unwell|depress\w*|kaa?ch+al|irumal|sali pidi\w*|udambu sari\w*|noi)\b|காய்ச்சல்|இருமல்|சளி|நோய்|மருந்து|உடம்பு சரி|ஆஸ்துமா|வயிற்று வலி/i;
+
 function responseLanguage(text) {
   if (/[\u0b80-\u0bff]/.test(text)) return "colloquial Tamil in Tamil script";
   if (
@@ -577,13 +581,13 @@ async function handleChat(req, db, env, body) {
       out.rows = catalog.filter((p) => sales.ids?.includes(p.id) || sales.base === p.id);
     }
     if (action) out.action = action;
-    if (visitor) {
+    if (visitor?.created) out.visitor = visitor.token;
+    if (visitor && !healthMessage.test(message)) {
       const facts = { ids };
       const stated = purchaseChannel(message, "");
       if (stated) facts.channel = stated;
       if (sales?.ids?.length) facts.ids = [...new Set([...ids, ...sales.ids])].slice(0, 3);
       if (extra.remember) facts.remember = extra.remember;
-      if (visitor.created) out.visitor = visitor.token;
       // The customer gets the reply even when it can't be saved.
       try {
         await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now, body.nickname);
@@ -593,8 +597,8 @@ async function handleChat(req, db, env, body) {
       }
       if (visitor.created)
         await cleanMemory(db, now).catch((e) => logProblem("chat cleanup failed", e));
-      if (extra.backup) out.backup = true;
     }
+    if (visitor && extra.backup) out.backup = true;
     return json(out);
   };
   const backup = () =>
