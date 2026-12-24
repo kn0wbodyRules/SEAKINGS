@@ -476,12 +476,16 @@ async function handleChat(req, db, env, body) {
       if (stated) facts.channel = stated;
       if (sales?.ids?.length) facts.ids = [...new Set([...ids, ...sales.ids])].slice(0, 3);
       if (extra.remember) facts.remember = extra.remember;
-      await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now);
-      if (visitor.created) {
-        out.visitor = visitor.token;
-        await cleanMemory(db, now);
+      if (visitor.created) out.visitor = visitor.token;
+      // The customer gets the reply even when it can't be saved.
+      try {
+        await saveExchange(db, visitor, message, rememberedLine(text, ids, sales, action, catalog), facts, now);
+        if (extra.remember) out.remembered = extra.remember;
+      } catch (e) {
+        logProblem("chat not saved", e);
       }
-      if (extra.remember) out.remembered = extra.remember;
+      if (visitor.created)
+        await cleanMemory(db, now).catch((e) => logProblem("chat cleanup failed", e));
       if (extra.backup) out.backup = true;
     }
     return json(out);

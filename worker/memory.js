@@ -116,20 +116,20 @@ function scrubForMemory(text) {
     .slice(0, 400);
 }
 
+// One batch: D1 saves the question and the answer together, or neither.
 async function saveExchange(db, visitor, user, assistant, facts, now) {
-  await db
-    .prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,NULL)")
-    .bind(visitor.id, now, "user", scrubForMemory(user))
-    .run();
-  await db
-    .prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,?)")
-    .bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant), JSON.stringify(facts))
-    .run();
+  const turn = db.prepare("INSERT INTO chat_turns(visitor,at,role,content,facts) VALUES (?,?,?,?,?)");
+  const writes = [
+    turn.bind(visitor.id, now, "user", scrubForMemory(user), null),
+    turn.bind(visitor.id, now + 1, "assistant", scrubForMemory(assistant), JSON.stringify(facts)),
+  ];
   // Visit times only need hour precision for the 6-month rule. That keeps writes low.
-  if (now - visitor.seen > 3600000) {
-    await db.prepare("UPDATE visitors SET seen=? WHERE id=?").bind(now, visitor.id).run();
-    await db.prepare("UPDATE taste_notes SET seen=? WHERE id=?").bind(now, visitor.noteId).run();
-  }
+  if (now - visitor.seen > 3600000)
+    writes.push(
+      db.prepare("UPDATE visitors SET seen=? WHERE id=?").bind(now, visitor.id),
+      db.prepare("UPDATE taste_notes SET seen=? WHERE id=?").bind(now, visitor.noteId),
+    );
+  await db.batch(writes);
 }
 
 // Read a finished conversation and fold what it says about tastes into the note.

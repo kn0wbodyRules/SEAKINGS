@@ -12,16 +12,14 @@ const env = {
   DB: {
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
-      let params = [];
-      return {
-        bind(...a) {
-          params = a;
-          return this;
-        },
+      // Like D1: each bind makes its own statement, so one can be used twice in a batch.
+      const bound = (...params) => ({
+        bind: bound,
         first: () => stmt.get(...params),
         run: () => stmt.run(...params),
         all: () => ({ results: stmt.all(...params) }),
-      };
+      });
+      return bound();
     },
     // Like D1: every statement in a batch is saved, or none of them are.
     batch(statements) {
@@ -363,6 +361,23 @@ test("AI and server errors are logged without the customer's words", async () =>
   assert.equal(JSON.parse(server[0]).problem, "POST /api/events failed");
   assert.match(server[0], /no such table: products/);
   assert.doesNotMatch([...ai, ...rejected, ...server].join(), /secret/);
+});
+
+test("a question and its answer are saved together, and a failed save never costs the reply", async () => {
+  const c = client();
+  fakeModel("Mango it is!");
+  await c.chat("mango please");
+  const before = (await turnsFor(c)).length;
+  sqlite.exec("CREATE TRIGGER broken_save BEFORE INSERT ON chat_turns WHEN NEW.role='assistant' BEGIN SELECT RAISE(ABORT,'disk full'); END");
+  let r;
+  const log = await logged(async () => (r = await c.chat("strawberry instead")));
+  sqlite.exec("DROP TRIGGER broken_save");
+  assert.equal((await turnsFor(c)).length, before, "no question is left without its answer");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.text, "Mango it is!");
+  assert.equal(JSON.parse(log[0]).problem, "chat not saved");
+  await c.chat("strawberry again");
+  assert.equal((await turnsFor(c)).length, before + 2);
 });
 
 test("when the daily AI allowance is used up, memory mode still answers without calling the model", async () => {
