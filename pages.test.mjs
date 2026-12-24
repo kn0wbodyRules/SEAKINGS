@@ -1,0 +1,32 @@
+// Small page rules: finding the right page, titles, search and what gets loaded early.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const read = (file) => fs.readFileSync("public/" + file, "utf8").replaceAll("\r\n", "\n");
+const page = vm.createContext({ Date });
+vm.runInContext(read("menu.js"), page);
+vm.runInContext(read("customer.js"), page);
+const run = (code) => vm.runInContext(code, page);
+// One top-level piece of app.js, which can't be loaded whole without a browser.
+const piece = (from, to) => {
+  const app = read("app.js");
+  assert.ok(app.includes(from), from);
+  return app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
+};
+
+test("keyboard users can skip the header and filters", () => {
+  const html = read("index.html");
+  assert.match(html, /<body>\s*<button class="skip" id="skip" type="button">Skip to content<\/button>/, "it is the first stop");
+  const spot = { focus: () => (spot.focused = true), scrollIntoView() {} };
+  const $ = (s) => ({ "#skip": $.skip, "#results": $.results })[s];
+  $.skip = {};
+  vm.runInNewContext(piece('$("#skip").onclick', "\n};") + "\n};", { $, main: spot });
+  $.skip.onclick();
+  assert.ok(spot.focused, "without a menu it goes to the page");
+  $.results = { focus: () => ($.results.focused = true), scrollIntoView() {} };
+  $.skip.onclick();
+  assert.ok($.results.focused, "on the menu it goes to the desserts");
+  assert.match(read("customer.css"), /\.skip:not\(:focus\) \{[^}]*clip-path/, "it only shows when reached by keyboard");
+});

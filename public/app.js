@@ -429,6 +429,12 @@ function setupDrag() {
     dragged = false;
   };
 }
+$("#skip").onclick = () => {
+  const target = $("#results") || main;
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView();
+};
 const guide = $("#guide");
 $("#messages").innerHTML = guideIntro;
 initAssistant();
