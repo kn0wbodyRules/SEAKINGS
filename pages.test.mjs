@@ -87,7 +87,7 @@ test("typing searches the whole menu, and All keeps the text", () => {
       history: { state: null, replaceState: (_, __, to) => (at.hash = to) },
       $: (s) => (s === "#search" ? search : buttons[0]),
       document: { querySelectorAll: () => buttons },
-      tabs: () => "", link: () => "", shortlist: () => "",
+      tabs: () => "", link: () => "",
       results: (category, query) => shown.push([category, query]),
     });
     vm.runInContext(read("menu.js") + read("customer.js") + `;var currentPath = location.hash;

@@ -154,6 +154,7 @@ function showLabels() {
     .querySelectorAll("[data-stock]")
     .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
   if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
+  refreshOrder();
 }
 let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {

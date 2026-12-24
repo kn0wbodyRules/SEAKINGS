@@ -20,7 +20,7 @@ function openMenu() {
     addEventListener() {},
     console: { warn: (...args) => warnings.push(args.join(" ")) },
   });
-  for (const file of ["menu", "live", "guide-menu", "sales"])
+  for (const file of ["menu", "live", "guide-menu", "sales", "order"])
     vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), page);
   vm.runInContext("let format = null", page);
   const run = (code) => vm.runInContext(code, page);

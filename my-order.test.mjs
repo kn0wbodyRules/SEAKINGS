@@ -115,3 +115,38 @@ test("amounts stay between 1 and 20, ticks are kept until the amount changes, an
   page.run("clearOrder()");
   assert.equal(page.lines().length, 0);
 });
+
+test("every card and dessert page has one + that becomes − 1 +", () => {
+  const page = openPage({ prices: { "0-4": { status: "sold_out" } }, printed: packRows });
+  const control = (id) => page.run(`orderControl(menu.find((m) => m.id === "${id}"))`);
+  assert.match(control("0-9"), /<button class="qtyAdd" data-step="1" [^>]*aria-label="Add Mango Falooda to my order">\+<\/button>/);
+  page.set("0-9", "", 1);
+  const one = control("0-9");
+  assert.match(one, /role="group" aria-label="Mango Falooda in my order"/);
+  assert.deepEqual([...one.matchAll(/data-step="(-?1)"/g)].map((m) => m[1]), ["-1", "1"]);
+  assert.match(one, /<b>1<\/b>/);
+  assert.match(one, /aria-label="One less Mango Falooda"/);
+  page.set("0-9", "", 20);
+  assert.match(control("0-9"), /data-step="1"[^>]* disabled/);
+  assert.match(control("0-4"), /<button class="qtyAdd" disabled>Sold out<\/button>/);
+  page.set("0-4", "", 1);
+  assert.match(control("0-4"), /data-step="-1"/, "a sold-out dessert can still be taken off");
+  assert.match(control("0-4"), /data-step="1"[^>]* disabled/);
+  // The old Save button and list are gone, so there is only one list.
+  for (const file of ["finder.js", "customer.js", "customer.css"]) assert.doesNotMatch(read(file), /data-save|savedList|shortlist|\.save\b/, file);
+  assert.match(read("app.js"), /orderControl\(m\)/);
+  assert.match(read("customer.js"), /orderControl\(m\)/);
+});
+
+test("Family Packs ask for 500 ml or 1 L before anything is added", () => {
+  const page = openPage({ printed: packRows });
+  const control = () => page.run(`orderControl(menu.find((m) => m.id === "${cassata}"))`);
+  assert.match(control(), /data-sizes="3-33" aria-expanded="false" aria-label="Add Cassata · Family Pack to my order: choose a size"/);
+  assert.doesNotMatch(control(), /data-step/);
+  page.run(`openSizes.add("${cassata}")`);
+  assert.match(control(), /Which size\?/);
+  assert.match(control(), /aria-label="Add Cassata · Family Pack, 500 ml to my order"/);
+  assert.match(control(), /aria-label="Add Cassata · Family Pack, 1 L to my order"/);
+  page.set(cassata, "1 L", 2);
+  assert.match(control(), /<b>2<\/b>/);
+});

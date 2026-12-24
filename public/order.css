@@ -1,0 +1,72 @@
+/* My order: the + button, the bar and the order sheet. See order.js. */
+.orderSay {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cardLine {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.cardLine > strong {
+  padding-top: 10px;
+}
+.qtyAdd,
+.qty {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 99px;
+  border: 1px solid var(--ink);
+}
+.qtyAdd {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--cream);
+  font: 700 1.5rem/1 DM, sans-serif;
+}
+.qtyAdd:disabled {
+  padding: 0 14px;
+  background: none;
+  color: inherit;
+  border-color: var(--line);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.qty {
+  display: inline-flex;
+  align-items: center;
+  background: #fffaf2;
+}
+.qty button {
+  width: 44px;
+  height: 42px;
+  border-radius: 99px;
+  font: 700 1.35rem/1 DM, sans-serif;
+}
+.qty button:disabled {
+  opacity: 0.35;
+}
+.qty b {
+  min-width: 1.4em;
+  text-align: center;
+}
+.packQty {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  font-size: 0.95rem;
+}
+.packQty > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.packQty small {
+  white-space: nowrap;
+}

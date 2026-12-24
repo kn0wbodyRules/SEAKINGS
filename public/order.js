@@ -68,3 +68,71 @@ function orderSum(lines = orderLines()) {
     soldOut: amount(lines.filter((l) => l.soldOut)),
   };
 }
+
+// ---------- The + button, and − 1 + once something is added ----------
+const openSizes = new Set(); // Family Packs that are asking for a size
+function qtyButtons(m, size = "") {
+  const qty = qtyOf(m.id, size),
+    soldOut = m.status === "sold_out",
+    what = m.name + (size ? ", " + size : ""),
+    at = `data-id="${m.id}" data-size="${size}"`;
+  if (!qty)
+    return soldOut
+      ? '<button class="qtyAdd" disabled>Sold out</button>'
+      : `<button class="qtyAdd" data-step="1" ${at} aria-label="Add ${what} to my order">+</button>`;
+  return `<span class="qty" role="group" aria-label="${what} in my order"><button data-step="-1" ${at} aria-label="One less ${what}">−</button><b>${qty}</b><button data-step="1" ${at} aria-label="One more ${what}"${soldOut || qty >= mostOfOne ? " disabled" : ""}>+</button></span>`;
+}
+function controlInside(m) {
+  if (!isPack(m)) return qtyButtons(m);
+  const some = packSizes.some((size) => qtyOf(m.id, size));
+  if (!some && m.status === "sold_out") return qtyButtons(m);
+  if (!some && !openSizes.has(m.id))
+    return `<button class="qtyAdd" data-sizes="${m.id}" aria-expanded="false" aria-label="Add ${m.name} to my order: choose a size">+</button>`;
+  return `<span class="packQty">${some ? "" : "<b>Which size?</b>"}${packSizes.map((size) => `<span><small>${size}</small>${qtyButtons(m, size)}</span>`).join("")}</span>`;
+}
+const orderControl = (m) => `<div class="orderControl" data-order="${m.id}">${controlInside(m)}</div>`;
+
+// Buttons are drawn again after each tap, so put the keyboard back where it was.
+function keepFocus(draw) {
+  const was = document.activeElement,
+    host = was?.closest?.("[data-order],[data-line]");
+  const spot = host && (host.dataset.line ? `[data-line="${host.dataset.line}"]` : `[data-order="${host.dataset.order}"]`);
+  const { step, size, tick } = was?.dataset ?? {};
+  draw();
+  if (!host || document.contains(was)) return;
+  const again = document.querySelector((document.querySelector("dialog[open]") ? "dialog[open] " : "main ") + spot);
+  const same = step && again?.querySelector(`[data-step="${step}"][data-size="${size}"]:not(:disabled)`);
+  (same || (tick != null && again?.querySelector("[data-tick]")) || again?.querySelector("button:not(:disabled)") || document.querySelector("dialog[open] h2"))?.focus({ preventScroll: true });
+}
+function refreshOrder(id) {
+  keepFocus(() => {
+    document.querySelectorAll("[data-order]").forEach((host) => {
+      if (id && host.dataset.order !== id) return;
+      host.innerHTML = controlInside(menu.find((m) => m.id === host.dataset.order));
+    });
+  });
+}
+// Read out by screen readers. A window that is open hides everything behind it, so it has its own line.
+function sayOrder(text) {
+  const line = document.querySelector("dialog[open] .orderSay") || document.querySelector("body > .orderSay");
+  if (line) line.textContent = text;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-step],[data-sizes]");
+  if (!b) return;
+  if (b.dataset.sizes) {
+    openSizes.add(b.dataset.sizes);
+    sayOrder("Which size? 500 ml or 1 L.");
+    return refreshOrder(b.dataset.sizes);
+  }
+  const { id, size, step } = b.dataset,
+    m = menu.find((m) => m.id === id),
+    qty = qtyOf(id, size) + Number(step);
+  setQty(id, size, qty);
+  if (qty < 1) openSizes.delete(id);
+  refreshOrder(id);
+  sayOrder(m.name + (size ? ", " + size : "") + (qty > 0 ? ": " + qty + " in my order." : ": taken off my order."));
+});
+// Changed in another tab, or back from the browser's memory after a visit to Zomato.
+addEventListener("storage", (e) => (e.key === orderKey || e.key === null) && refreshOrder());
+addEventListener("pageshow", (e) => e.persisted && refreshOrder());

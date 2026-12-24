@@ -30,10 +30,10 @@ function detailsPage(m) {
     productImage(m.id, name, true),
     link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
-  <div class="actions">${order}${pickButton(m)}</div>
+  <div class="actions">${orderControl(m)}${order}</div>
   <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
-  <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}${shortlist()}`,
+  <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}`,
   );
 }
 function visitPage() {
@@ -65,7 +65,7 @@ function menuMatches(m, query) {
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small>${shortlist()}<div id="results"></div></section>`;
+ ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
