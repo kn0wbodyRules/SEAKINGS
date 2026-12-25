@@ -82,10 +82,13 @@ function menuMatches(m, query) {
     .split(/\s+/)
     .every((word) => text.includes(word) || (!menu.some((x) => menuWords(x).includes(word)) && text.split(/[^\p{L}]+/u).some((other) => nearly(word, other))));
 }
+// Phones get one short row for each dessert. Laptops keep the big photo cards.
+const phoneMenu = () => matchMedia("(max-width: 767px)");
+const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div>`;
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
- <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
+ <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
+ ${tabs(cat?.name || "All", true)}</div><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
@@ -101,6 +104,9 @@ function menuPage(cat) {
       $(".tabs [aria-pressed=true]").parentElement.scrollLeft = 0;
     }
     show();
+    // On phones the box stays on screen, so bring the first result up under it.
+    const top = $(".menuTools")?.nextElementSibling;
+    if (phoneMenu().matches && top?.getBoundingClientRect().top < 0) top.scrollIntoView();
   };
   show();
   const tab = $(".tabs [aria-pressed=true]");

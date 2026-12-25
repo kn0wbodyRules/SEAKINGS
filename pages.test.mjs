@@ -87,7 +87,7 @@ test("typing searches the whole menu, and All keeps the text", () => {
       history: { state: null, replaceState: (_, __, to) => (at.hash = to) },
       $: (s) => (s === "#search" ? search : buttons[0]),
       document: { querySelectorAll: () => buttons },
-      tabs: () => "", link: () => "",
+      matchMedia: () => ({ matches: false }), tabs: () => "", link: () => "",
       results: (category, query) => shown.push([category, query]),
     });
     vm.runInContext(read("menu.js") + read("customer.js") + `;var currentPath = location.hash;
@@ -154,4 +154,28 @@ test("search forgives small spelling mistakes, but doesn't invent matches", () =
   }
   assert.equal(["pizza", "burger", "biryani", "xyz"].flatMap(found).length, 0);
   assert.equal(found("mango").length, 3, "a word spelled right only finds itself");
+});
+
+test("phones get short menu rows, laptops keep the big cards", () => {
+  const results = (narrow) => {
+    const box = {}, mounted = [];
+    const scope = vm.createContext({
+      $: (s) => (s === "#results" ? box : { textContent: "" }),
+      matchMedia: () => ({ matches: narrow, addEventListener() {} }), menuCards: { clear() {}, mount: (x) => mounted.push(x.length) }, watchPhotos() {},
+      cardFace: () => "CARD", productImage: (id) => `<img src="assets/products/${id}.webp">`, stockLabel: () => "Shop ₹220", orderControl: () => "+",
+    });
+    vm.runInContext(read("menu.js") + read("customer.js") + piece("function results(", "\n}") + "\n}; results(0)", scope);
+    return { html: box.innerHTML, mounted };
+  };
+  const phone = results(true), laptop = results(false);
+  assert.equal(phone.html.match(/class="menuRow"/g).length, 12);
+  assert.match(phone.html, /<a href="#item\/0-9"><img src="assets\/products\/0-9\.webp"><span>Mango Falooda<\/span><\/a><strong data-stock="0-9">Shop ₹220<\/strong>\+/);
+  assert.deepEqual(phone.mounted, [], "the big cards' script is not loaded on phones");
+  assert.doesNotMatch(laptop.html, /menuRow/);
+  assert.equal(laptop.html.match(/CARD/g).length, 12);
+  const css = read("customer.css");
+  assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
+  assert.match(css, /-webkit-line-clamp: 2;/);
+  assert.match(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
+  assert.match(read("customer.js"), /<h1>The full menu\.<\/h1>/, "the title stays");
 });

@@ -188,7 +188,7 @@ const menuCards = (() => {
       ready = null; // No connection? The plain links still work, and the next try loads it again.
     }));
   const warm = (e) => {
-    if (e.target.closest?.('a[href^="#menu"]')) load();
+    if (!phoneMenu().matches && e.target.closest?.('a[href^="#menu"]')) load();
   };
   ["pointerover", "touchstart", "focusin"].forEach((type) =>
     addEventListener(type, warm, { passive: true }),
@@ -230,18 +230,21 @@ function results(category, query = "") {
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
   menuCards.clear();
+  const rows = phoneMenu().matches;
   $("#results").innerHTML =
     categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
-  menuCards.mount(matches);
+  if (!rows) menuCards.mount(matches); // The big cards' script isn't needed on phones.
   watchPhotos();
 }
+// A phone turned on its side, or a window made wider, changes between rows and cards.
+phoneMenu().addEventListener("change", () => $("#search")?.oninput());
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
 }
