@@ -143,9 +143,40 @@ body:has(#orderBar:not([hidden])) footer {
     z-index: 8;
     transform: none;
   }
+  /* The words before the button never wrap, down to 320px. */
+  #orderBar strong,
+  #orderBar small {
+    white-space: nowrap;
+  }
   /* The keyboard is open: leave the room to the form. */
   body:has(main :is(input, textarea, select):focus) :is(#orderBar, #ask) {
     display: none;
+  }
+}
+@media (max-width: 480px) {
+  #orderBar {
+    gap: 6px;
+    padding-left: 66px;
+    padding-right: 10px;
+  }
+  #orderBar strong {
+    font-size: clamp(0.72rem, 3.75vw, 1rem);
+    letter-spacing: -0.01em;
+  }
+  #orderBar small {
+    font-size: 0.75rem;
+  }
+  #orderBar .btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+  #ask,
+  #ask:hover {
+    left: 8px;
+    width: 52px;
+    height: 52px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
   }
 }
 /* Laptops: the chat button stays in the empty margin beside the page. */

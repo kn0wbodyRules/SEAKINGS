@@ -155,11 +155,11 @@ test("the bar says how many and about how much, and stays out of the way", () =>
   const page = openPage({ mode: "pickup", printed: [{ productId: "0-9", inr: 200 }], prices: { "0-5": { status: "sold_out" } } });
   const bar = () => JSON.parse(page.run("JSON.stringify(barText(orderSum()))"));
   page.set("0-9", "", 1);
-  assert.deepEqual(bar(), ["1 item · about ₹200", ""]);
+  assert.deepEqual(bar(), ["1 item · ₹200 at the shop", ""]);
   page.set("0-9", "", 3);
-  assert.deepEqual(bar(), ["3 items · about ₹600", ""]);
+  assert.deepEqual(bar(), ["3 items · ₹600 at the shop", ""]);
   page.set("0-8", "", 2);
-  assert.deepEqual(bar(), ["5 items · about ₹600", "2 not in the total"]);
+  assert.deepEqual(bar(), ["5 items · ₹600 at the shop", "2 not in the total"]);
   page.set("0-9", "", 0);
   assert.deepEqual(bar(), ["2 items", "Ask at the shop for the price"]);
   const css = read("order.css");
@@ -389,4 +389,14 @@ test("the chat button has its own place and never floats over the page", () => {
   ask.hidden = true;
   page.run("placeBar()");
   assert.equal(bar.hidden, true, "nothing over the opening photo");
+});
+
+test("the bar says which price it uses", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 220 }], prices: { "0-9": { zomatoPrice: 248, priceDate: "2026-12-25", hasOptions: 0 } } });
+  page.set("0-9", "", 2);
+  const bar = () => page.run("barText(orderSum())[0]");
+  assert.equal(bar(), "2 items · ₹496 on Zomato");
+  page.run('setOrderMode("pickup")');
+  assert.equal(bar(), "2 items · ₹440 at the shop");
+  assert.match(read("order.css"), /#orderBar strong,\s*#orderBar small \{\s*white-space: nowrap;/);
 });

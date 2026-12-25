@@ -192,8 +192,8 @@ function barText({ count, total, noPrice, soldOut }) {
   if (!pricesChecked) return [howMany(count), "Checking prices…"];
   const out = noPrice + soldOut;
   return total
-    ? [howMany(count) + " · about ₹" + total, out ? out + " not in the total" : ""]
-    : [howMany(count), !noPrice ? "Sold out in shop" : orderMode() === "pickup" ? "Ask at the shop for the price" : "No Zomato prices right now"];
+    ? [howMany(count) + " · ₹" + total + (orderMode() === "pickup" ? " at the shop" : " on Zomato"), out ? out + " not in the total" : ""]
+    : [howMany(count), !noPrice ? "Sold out in shop" : orderMode() === "pickup" ? "Ask at the shop for the price" : "No Zomato price right now"];
 }
 let inOrder = 0;
 function drawBar() {
