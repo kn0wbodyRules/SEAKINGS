@@ -28,18 +28,18 @@ const isPack = (m) => m.name.endsWith(" · Family Pack");
 function shopPrice(m, size = "") {
   if (!pricesChecked) return null;
   // The owner's price has no size, so it can't be the price of one size.
-  if (m.price) return size ? null : { from: "In shop", inr: m.price };
+  if (m.price) return size ? null : { from: "Shop", inr: m.price };
   // The printed menu lists each pack by size, on its own page. One piece is not a pack.
   const printed = m.unmatched
     ? null
     : printedRows.find((r) =>
         size ? r.page === "F14" && r.name + " · Family Pack" === m.name && r.variant === size : r.productId === m.id,
       );
-  return printed ? { from: "Shop menu", inr: printed.inr } : null;
+  return printed ? { from: "Shop", inr: printed.inr } : null;
 }
 // Only a fresh, single price. Zomato's saved price for a dessert with sizes isn't the price of one size.
 function zomatoPriceOf(m, size = "") {
-  return pricesChecked && !size && !isPack(m) && fixedPrice(m) ? { from: "Zomato price", inr: m.zomatoPrice } : null;
+  return pricesChecked && !size && !isPack(m) && fixedPrice(m) ? { from: "Zomato", inr: m.zomatoPrice } : null;
 }
 const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
 function priceLabel(m) {
@@ -47,7 +47,7 @@ function priceLabel(m) {
   const price = priceOf(m);
   if (price) return price.from + " ₹" + price.inr;
   const sizes = isPack(m) ? packSizes.filter((size) => priceOf(m, size)) : [];
-  if (sizes.length) return "Shop menu " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+  if (sizes.length) return "Shop " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
   return "Ask at the shop";
 }
 function stockLabel(m) {

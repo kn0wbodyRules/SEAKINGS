@@ -59,16 +59,16 @@ test("prices: the shop's own first, then a fresh Zomato price, then ask at the s
     { sku: "c", productId: null, inr: 90 },
   ];
   await menu.load({ products: menu.products, printed, version: "1" });
-  assert.equal(menu.label("0-0"), "In shop ₹200");
-  assert.equal(menu.label("0-1"), "Shop menu ₹240");
-  assert.equal(menu.label("0-2"), "Zomato price ₹248");
+  assert.equal(menu.label("0-0"), "Shop ₹200");
+  assert.equal(menu.label("0-1"), "Shop ₹240");
+  assert.equal(menu.label("0-2"), "Zomato ₹248");
   for (const id of ["0-3", "0-4", "0-5", "0-6"]) assert.equal(menu.label(id), "Ask at the shop", id);
   menu.products[0].status = "sold_out";
   await menu.load({ products: menu.products, printed, version: "2" });
-  assert.equal(menu.label("0-0"), "Sold out in shop · In shop ₹200");
+  assert.equal(menu.label("0-0"), "Sold out in shop · Shop ₹200");
   // A dropped connection keeps the prices already loaded, never swaps in another one.
   await menu.load(new Error("offline"));
-  assert.match(menu.label("0-0"), /In shop ₹200/);
+  assert.match(menu.label("0-0"), /Shop ₹200/);
   const offline = openMenu();
   await offline.load(new Error("offline"));
   assert.equal(offline.label("0-0"), "Ask at the shop");
@@ -81,7 +81,7 @@ test("one renamed dessert loses only its own price, and the rename is logged", a
   const renamed = menu.products[3].id;
   await menu.load({ products: menu.products, printed: [], version: "1" });
   for (const { id } of menu.products)
-    if (id !== renamed) assert.equal(menu.label(id), "In shop ₹150", id);
+    if (id !== renamed) assert.equal(menu.label(id), "Shop ₹150", id);
   assert.doesNotMatch(menu.label(renamed), /₹/);
   assert.equal(menu.warnings.length, 1);
   assert.match(menu.warnings[0], new RegExp(renamed));
@@ -94,6 +94,10 @@ test("family packs show the shop's price for each size", async () => {
   const row = (variant, inr, name = "Vanilla", page = "F14") => ({ sku: name + variant, page, variant, name, inr, productId: null });
   const printed = [row("1 L", 450), row("500 ml", 230), row("1 piece", 80), row("scoop", 80, "Vanilla", "F8"), row("1 L", 600, "Pista Kishmish")];
   await menu.load({ products: menu.products, printed, version: "1" });
-  assert.equal(menu.label(pack), "Shop menu 500\u00a0ml\u00a0₹230 · 1\u00a0L\u00a0₹450", "a size never splits from its price");
+  assert.equal(menu.label(pack), "Shop 500\u00a0ml\u00a0₹230 · 1\u00a0L\u00a0₹450", "a size never splits from its price");
   assert.equal(menu.label(other), "Ask at the shop", "a different size is not guessed");
+});
+
+test("the menu uses only two price labels: Shop and Zomato", () => {
+  assert.deepEqual([...new Set([...fs.readFileSync("public/live.js", "utf8").matchAll(/from: "([^"]+)"/g)].map((m) => m[1]))].sort(), ["Shop", "Zomato"]);
 });

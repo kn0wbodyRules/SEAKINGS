@@ -72,7 +72,7 @@ test("pickup prices follow the shop's rules, and items without one stay out of t
   for (const id of ["0-0", "0-1", "0-2", "0-3", "0-4"]) page.set(id, "", 1);
   page.set("3-34", "1 L", 2);
   const label = (l) => (l.price ? l.price.from + " ₹" + l.price.inr : "Ask at the shop");
-  assert.deepEqual(page.lines().map(label).slice(0, 4), ["In shop ₹200", "Shop menu ₹240", "Ask at the shop", "Ask at the shop"]);
+  assert.deepEqual(page.lines().map(label).slice(0, 4), ["Shop ₹200", "Shop ₹240", "Ask at the shop", "Ask at the shop"]);
   assert.deepEqual(page.sum(), { count: 7, total: 440, noPrice: 4, soldOut: 1 });
 });
 
@@ -181,10 +181,10 @@ test("the sheet lists each dessert with size, amount, price, remove and a tick, 
   const row = (id) => html.slice(html.indexOf(`data-line="${id}`), html.indexOf("</li>", html.indexOf(`data-line="${id}`)));
   assert.match(row("0-9"), /type="checkbox"[^>]* checked/);
   assert.match(row("0-9"), /<strong>Mango Falooda<\/strong>/);
-  assert.match(row("0-9"), /Shop menu ₹190 each/);
+  assert.match(row("0-9"), /Shop ₹190 each/);
   assert.match(row("0-9"), /class="lineTotal">₹380</);
   assert.match(row("0-9"), /aria-label="Remove Mango Falooda"/);
-  assert.match(row("3-33"), /<strong>Cassata · Family Pack<\/strong><small>1 L · Shop menu ₹900/);
+  assert.match(row("3-33"), /<strong>Cassata · Family Pack<\/strong><small>1 L · Shop ₹900/);
   assert.match(row("0-7"), /Ask at the shop/);
   assert.doesNotMatch(row("0-7"), /₹/);
   assert.match(row("0-4"), /Sold out in shop/);
