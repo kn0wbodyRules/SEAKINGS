@@ -199,15 +199,19 @@ let inOrder = 0;
 function drawBar() {
   const sum = orderSum(),
     undo = cleared && !sum.count,
-    [main, extra] = undo ? ["Order cleared."] : barText(sum);
+    [main, extra] = undo ? ["Order cleared."] : sum.count ? barText(sum) : ["Ask Seakings", "Flavours, prices and ideas"];
   inOrder = sum.count || (undo ? 1 : 0);
+  document.querySelector("#viewOrder").hidden = !inOrder;
+  document.querySelector("#orderBar").setAttribute("aria-label", inOrder ? "My order" : "Ask Seakings");
   document.querySelector("#viewOrder").textContent = undo ? "Undo" : "View order";
   document.querySelector("#orderBar p").innerHTML = `<strong>${main}</strong>${extra ? `<small>${extra}</small>` : ""}`;
   placeBar();
 }
 // Like the chat button, it waits until the opening photo has been scrolled past.
+// On phones and tablets the chat button sits in the bar, so the bar is there without a list too.
 function placeBar() {
-  document.querySelector("#orderBar").hidden = !inOrder || document.querySelector("#ask").hidden;
+  const inBar = globalThis.matchMedia?.("(max-width: 1100px)").matches;
+  document.querySelector("#orderBar").hidden = !(inOrder || inBar) || document.querySelector("#ask").hidden;
 }
 
 // ---------- The order sheet ----------
@@ -288,6 +292,8 @@ document.addEventListener("click", async (e) => {
     return sayOrder("Your order is back.");
   }
   if (b?.id === "viewOrder") return openOrder();
+  // The words next to the chat button open the chat too.
+  if (!inOrder && e.target.closest?.("#orderBar")) return document.querySelector("#ask").click();
   if (!b || !sheet.contains(b)) return;
   if (b.id === "goZomato") return goToZomato();
   if (b.hasAttribute("data-remove")) {

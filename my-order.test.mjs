@@ -164,7 +164,6 @@ test("the bar says how many and about how much, and stays out of the way", () =>
   assert.deepEqual(bar(), ["2 items", "Ask at the shop for the price"]);
   const css = read("order.css");
   assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) footer \{\s*padding-bottom/, "the page grows, so the footer clears the bar");
-  assert.match(css, /body:has\(#orderBar:not\(\[hidden\]\)\) #ask/, "the chat button moves up");
   assert.match(read("index.html"), /<div id="orderBar" [^>]*hidden>/);
 });
 
@@ -364,4 +363,27 @@ test("while prices load, nothing says Ask at the shop or that a price is missing
   }
   page.run("pricesChecked = true");
   assert.match(page.run("sheetInside(orderLines())"), /₹380/);
+});
+
+test("the chat button has its own place and never floats over the page", () => {
+  const css = read("order.css");
+  const narrow = css.slice(css.indexOf("/* Phones and tablets: one bar"), css.indexOf("/* Laptops: the chat button"));
+  assert.match(narrow, /@media \(max-width: 1100px\)/);
+  assert.match(narrow, /#orderBar \{[^}]*left: 0;[^}]*bottom: 0;[^}]*width: 100%;/, "a solid bar across the bottom");
+  assert.match(narrow, /#ask,\s*#ask:hover \{[^}]*left: 14px;/, "with the chat button inside it");
+  assert.match(narrow, /body:has\(main :is\(input, textarea, select\):focus\) :is\(#orderBar, #ask\) \{\s*display: none;/, "gone while typing in a form");
+  const page = openPage();
+  const bar = { hidden: false, dataset: {}, setAttribute(k, v) { this[k] = v; } }, ask = { hidden: false }, p = {}, view = {};
+  Object.assign(page.run("globalThis"), { parts: { "#orderBar": bar, "#ask": ask, "#orderBar p": p, "#viewOrder": view } });
+  page.run("document.querySelector = (s) => parts[s]; var narrow = true; matchMedia = () => ({ matches: narrow }); drawBar()");
+  assert.deepEqual([bar.hidden, view.hidden], [false, true], "with no list, phones still have the bar for the chat");
+  assert.match(p.innerHTML, /Ask Seakings/);
+  page.run("narrow = false; drawBar()");
+  assert.equal(bar.hidden, true, "laptops show it only with a list");
+  page.set("0-9", "", 1);
+  page.run("narrow = true; drawBar()");
+  assert.deepEqual([bar.hidden, view.hidden], [false, false]);
+  ask.hidden = true;
+  page.run("placeBar()");
+  assert.equal(bar.hidden, true, "nothing over the opening photo");
 });
