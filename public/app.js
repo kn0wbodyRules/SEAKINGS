@@ -604,7 +604,7 @@ $("#query").onsubmit = async (e) => {
       if (line) {
         const bubble = document.createElement("span");
         bubble.textContent = line;
-        return bubble.innerHTML;
+        return bubble.innerHTML + chatPicks(recentGuideItems.filter((p) => line.includes(p.name)));
       }
       if (/party|birthday|bulk/.test(q)) return link("party", "Plan a celebration");
       if (/\b(where|location|directions?|address|enga|near)\b/.test(q)) return maps;

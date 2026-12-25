@@ -67,6 +67,18 @@
   align-items: center;
   gap: 10px;
 }
+/* In the chat: the dessert on the left, its + on the right. */
+.chatPick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+}
+.chatPick > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
 .packQty small {
   white-space: nowrap;
 }

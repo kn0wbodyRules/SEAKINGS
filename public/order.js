@@ -127,6 +127,18 @@ function controlInside(m, big) {
 // "big" is the main button on a dessert's own page.
 const orderControl = (m, big) => `<div class="orderControl" data-order="${m.id}"${big ? " data-big" : ""}>${controlInside(m, big)}</div>`;
 
+// A suggestion in the chat, with its own +. Things only on the printed menu have no page here, so no +.
+function chatPick(id, inside) {
+  const m = menu.find((m) => m.id === id);
+  return `<div class="chatPick"><div>${inside}</div>${m ? orderControl(m) : ""}</div>`;
+}
+const chatPicks = (items) =>
+  items
+    .map((x) => menu.find((m) => m.id === x.id))
+    .filter(Boolean)
+    .map((m) => chatPick(m.id, m.name))
+    .join("");
+
 // Buttons are drawn again after each tap, so put the keyboard back where it was.
 function keepFocus(draw) {
   const was = document.activeElement,

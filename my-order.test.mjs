@@ -336,3 +336,17 @@ test("with items in the list, every Order on Zomato button opens My order first"
   assert.equal(tap(false), false, "other links are left alone");
   assert.match(read("assistant.js"), /if \(history\.state\?\.assistant\) \{\s*if \(!panel\.open\) show\(\);/, "back from My order returns to an open chat");
 });
+
+test("the chat puts a + beside each dessert it suggests", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 190 }] });
+  assert.match(page.run('chatPick("0-9", "Mango Falooda")'), /^<div class="chatPick"><div>Mango Falooda<\/div><div class="orderControl" data-order="0-9">/);
+  assert.equal(page.run('chatPick("shop-kiddies-scoop", "Kiddies")'), '<div class="chatPick"><div>Kiddies</div></div>', "not on the site's menu, so it can't be added");
+  // The shop, Zomato and side-by-side cards all use it.
+  Object.assign(page.run("globalThis"), { itemRow: (m) => m.name, maps: "", order: "", call: "", recentGuideItems: [] });
+  vm.runInContext(read("sales-ui.js").replace(/document\.addEventListener[\s\S]*$/, ""), page.context);
+  const row = '{ id: "0-9", name: "Mango Falooda", shopPrice: 190, delivery: 219, zomatoPrice: 219, status: "unknown" }';
+  for (const [channel, tool] of [["shop", "price"], ["zomato", "price"], ["both", "price"]])
+    assert.match(page.run(`salesDisplay({ tool: "${tool}", ids: ["0-9"], channel: "${channel}" }, [${row}], "price")`), /data-order="0-9"/, channel);
+  assert.match(read("guide-chat.js"), /items\.map\(\(m\) => chatPick\(m\.id, itemRow\(m\)\)\)/);
+  assert.match(read("guide-chat.js"), /chatPicks\(items\)/);
+});

@@ -25,7 +25,7 @@ function showGuideItems(items, intro) {
     "<p>" +
     intro +
     "</p>" +
-    items.map(itemRow).join("") +
+    items.map((m) => chatPick(m.id, itemRow(m))).join("") +
     (note ? "<p>" + note + "</p>" : "") +
     order
   );
@@ -231,7 +231,7 @@ async function cloudGuideReply(text, signal, offline, picks, channel, catalog) {
       call: () => call,
       party: () => link("party", "Plan a celebration"),
     }[answer.action];
-    return node.innerHTML + (action ? action() : "") + rememberedNote(answer.remembered);
+    return node.innerHTML + chatPicks(items) + (action ? action() : "") + rememberedNote(answer.remembered);
   } catch {
     return fallback();
   }
