@@ -50,6 +50,13 @@ Check /api/menu at the returned workers.dev URL for 109 products. The first requ
 
 The public folder alone is a static preview. It cannot run the database, events or management endpoints.
 
+## Refreshing Zomato prices
+Copy the newest seakings-kattur-zomato-prices CSV, look at each price on Zomato, and write today's date only on rows you checked. Never change only the date: it would show an old price as new. Then `node import-prices.mjs NEW-FILE.csv` checks it and writes .wrangler/prices.sql.
+
+Desserts with sizes or options go in seakings-kattur-zomato-sizes.csv, one row for each size, named as Zomato names it. `node import-sizes.mjs` skips rows with no price and writes .wrangler/sizes.sql. It needs migration 0006 in the database first.
+
+The menu shows Zomato prices under 7 days old. My order shows them for 30 days, with the day they were checked.
+
 ## Backup and undo
 **Before each release, back up the live database.** The file goes in .wrangler, which Git ignores. It holds customer chats, so delete it when you no longer need it.
 
