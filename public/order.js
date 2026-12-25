@@ -60,6 +60,26 @@ function tickLine(id, size, ticked) {
   writeOrder(readOrder().map((x) => (sameLine(id, size)(x) ? { ...x, ticked } : x)));
 }
 const clearOrder = () => writeOrder([]);
+// The cleared list waits here for 6 seconds, in case it was a slip.
+let cleared = null,
+  clearedTimer;
+function clearWithUndo() {
+  const before = { items: readOrder(), mode: orderMode() };
+  clearOrder();
+  cleared = before;
+  clearTimeout(clearedTimer);
+  clearedTimer = setTimeout(() => {
+    cleared = null;
+    refreshOrder();
+  }, 6000);
+}
+function undoClear() {
+  if (cleared && !readOrder().length) {
+    modeNow = cleared.mode;
+    writeOrder(cleared.items, cleared.mode);
+  }
+  cleared = null;
+}
 
 // In the menu's order, small packs before big ones.
 function orderLines() {
@@ -164,8 +184,10 @@ function barText({ count, total, noPrice, soldOut }) {
 let inOrder = 0;
 function drawBar() {
   const sum = orderSum(),
-    [main, extra] = barText(sum);
-  inOrder = sum.count;
+    undo = cleared && !sum.count,
+    [main, extra] = undo ? ["Order cleared."] : barText(sum);
+  inOrder = sum.count || (undo ? 1 : 0);
+  document.querySelector("#viewOrder").textContent = undo ? "Undo" : "View order";
   document.querySelector("#orderBar p").innerHTML = `<strong>${main}</strong>${extra ? `<small>${extra}</small>` : ""}`;
   placeBar();
 }
@@ -184,7 +206,10 @@ function sheetLine({ m, id, size, qty, ticked, price, soldOut }) {
     <div class="lineTools">${qtyButtons(m, size)}<b class="lineTotal">${price && !soldOut ? "₹" + qty * price.inr : "—"}</b><button class="under" data-remove data-id="${id}" data-size="${size}" aria-label="Remove ${what}">Remove</button></div></li>`;
 }
 function sheetInside(lines) {
-  if (!lines.length) return "<p>Your order is empty. Tap + on any dessert to add it.</p>";
+  if (!lines.length)
+    return cleared
+      ? '<p>Order cleared. <button class="under" data-undo>Undo</button></p>'
+      : "<p>Your order is empty. Tap + on any dessert to add it.</p>";
   const sum = orderSum(lines),
     pickup = orderMode() === "pickup";
   const choice = (value, label) => `<label><input type="radio" name="orderMode" value="${value}"${(value === "pickup") === pickup ? " checked" : ""}><span>${label}</span></label>`;
@@ -238,6 +263,12 @@ document.addEventListener("click", async (e) => {
   const sheet = orderSheet(),
     b = e.target.closest?.("button");
   if (e.target === sheet || b?.id === "closeOrder") return leaveOrder();
+  if (b?.hasAttribute("data-undo") || (b?.id === "viewOrder" && cleared && !readOrder().length)) {
+    undoClear();
+    refreshOrder();
+    if (sheet.open) sheet.querySelector("h2").focus();
+    return sayOrder("Your order is back.");
+  }
   if (b?.id === "viewOrder") {
     history.pushState({ myOrder: true }, "");
     return showOrder();
@@ -251,11 +282,11 @@ document.addEventListener("click", async (e) => {
     refreshOrder(id);
     sayOrder(menu.find((m) => m.id === id).name + ": taken off my order.");
   } else if (b.hasAttribute("data-clear-order")) {
-    clearOrder();
+    clearWithUndo();
     openSizes.clear();
     refreshOrder();
-    sheet.querySelector("h2").focus();
-    sayOrder("Order cleared.");
+    sheet.querySelector("[data-undo]").focus();
+    sayOrder("Order cleared. Undo is available for 6 seconds.");
   } else if (b.hasAttribute("data-copy-order")) {
     const done = await navigator.clipboard.writeText(orderAsText()).then(() => "Copied", () => "Copy didn’t work");
     b.textContent = done;

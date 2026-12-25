@@ -274,3 +274,29 @@ test("Delivery uses Zomato prices, Pickup uses the shop's, and nothing is guesse
   page.phone.set("seakings.order.v1", JSON.stringify({ at: page.clock.now, items: [{ id: "0-9", size: "", qty: 1 }] }));
   assert.equal(openPage({ phone: page.phone }).run("orderMode()"), "delivery", "lists saved before this still open");
 });
+
+test("Clear order can be undone for 6 seconds", () => {
+  const waits = [];
+  const page = openPage({ mode: "pickup", printed: [{ productId: "0-9", inr: 190 }] });
+  Object.assign(page.run("globalThis"), { setTimeout: (fn, ms) => waits.push([fn, ms]), clearTimeout() {} });
+  page.run("refreshOrder = () => {}");
+  page.set("0-9", "", 3);
+  page.run('tickLine("0-9", "", true); clearWithUndo()');
+  assert.equal(page.lines().length, 0);
+  assert.equal(page.phone.size, 0, "really cleared, not hidden");
+  assert.match(page.run("sheetInside([])"), /Order cleared\. <button class="under" data-undo>Undo<\/button>/);
+  assert.equal(waits.at(-1)[1], 6000);
+  page.run("undoClear()");
+  assert.deepEqual(page.lines().map((l) => [l.qty, l.ticked]), [[3, true]]);
+  assert.equal(page.run("orderMode()"), "pickup");
+  page.run("clearWithUndo()");
+  waits.at(-1)[0]();
+  page.run("undoClear()");
+  assert.equal(page.lines().length, 0, "too late");
+  assert.doesNotMatch(page.run("sheetInside([])"), /Undo/);
+  page.set("0-9", "", 1);
+  page.run("clearWithUndo()");
+  page.set("0-8", "", 1);
+  page.run("undoClear()");
+  assert.deepEqual(page.lines().map((l) => l.id), ["0-8"], "a new list is never replaced by the old one");
+});
