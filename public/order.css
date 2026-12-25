@@ -103,6 +103,9 @@
 #orderBar[hidden] {
   display: none;
 }
+#viewOrder[hidden] {
+  display: none;
+}
 #orderBar small {
   display: block;
   font-size: 0.82rem;
@@ -149,6 +152,9 @@ body:has(#orderBar:not([hidden])) footer {
 @media (min-width: 1101px) {
   #ask {
     right: 0.9%;
+  }
+  #ask.away {
+    visibility: hidden;
   }
 }
 #myOrder {

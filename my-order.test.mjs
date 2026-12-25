@@ -371,6 +371,9 @@ test("the chat button has its own place and never floats over the page", () => {
   assert.match(narrow, /@media \(max-width: 1100px\)/);
   assert.match(narrow, /#orderBar \{[^}]*left: 0;[^}]*bottom: 0;[^}]*width: 100%;/, "a solid bar across the bottom");
   assert.match(narrow, /#ask,\s*#ask:hover \{[^}]*left: 14px;/, "with the chat button inside it");
+  assert.match(css, /#viewOrder\[hidden\] \{\s*display: none;/, "an empty bar has no View order");
+  assert.match(css, /#ask\.away \{[^}]*visibility: hidden;/);
+  assert.match(read("app.js"), /"away", strip\?\.top < innerHeight && strip\?\.bottom > innerHeight - 110/, "on laptops it steps aside for the full-width dessert strip");
   assert.match(narrow, /body:has\(main :is\(input, textarea, select\):focus\) :is\(#orderBar, #ask\) \{\s*display: none;/, "gone while typing in a form");
   const page = openPage();
   const bar = { hidden: false, dataset: {}, setAttribute(k, v) { this[k] = v; } }, ask = { hidden: false }, p = {}, view = {};
