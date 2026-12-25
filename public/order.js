@@ -189,6 +189,7 @@ addEventListener("pageshow", (e) => e.persisted && refreshOrder());
 // ---------- The bar at the bottom ----------
 const howMany = (n) => n + (n === 1 ? " item" : " items");
 function barText({ count, total, noPrice, soldOut }) {
+  if (!pricesChecked) return [howMany(count), "Checking prices…"];
   const out = noPrice + soldOut;
   return total
     ? [howMany(count) + " · about ₹" + total, out ? out + " not in the total" : ""]
@@ -213,7 +214,7 @@ function placeBar() {
 const leftOut = (n, one, many) => (n ? `<p>${n === 1 ? one : n + many}</p>` : "");
 function sheetLine({ m, id, size, qty, ticked, price, soldOut }) {
   const what = m.name + (size ? ", " + size : ""),
-    cost = soldOut ? "Sold out in shop" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : orderMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now";
+    cost = soldOut ? "Sold out in shop" : !pricesChecked ? "Checking price…" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : orderMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now";
   return `<li data-line="${id}|${size}">
     <label><input type="checkbox" data-tick data-id="${id}" data-size="${size}"${ticked ? " checked" : ""}><span><strong>${m.name}</strong><small>${size ? size + " · " : ""}${cost}</small></span></label>
     <div class="lineTools">${qtyButtons(m, size)}<b class="lineTotal">${price && !soldOut ? "₹" + qty * price.inr : "—"}</b><button class="under" data-remove data-id="${id}" data-size="${size}" aria-label="Remove ${what}">Remove</button></div></li>`;
@@ -223,7 +224,7 @@ function sheetInside(lines) {
     return cleared
       ? '<p>Order cleared. <button class="under" data-undo>Undo</button></p>'
       : "<p>Your order is empty. Tap + on any dessert to add it.</p>";
-  const sum = orderSum(lines),
+  const sum = pricesChecked ? orderSum(lines) : { total: 0, noPrice: 0, soldOut: 0 },
     pickup = orderMode() === "pickup";
   const choice = (value, label) => `<label><input type="radio" name="orderMode" value="${value}"${(value === "pickup") === pickup ? " checked" : ""}><span>${label}</span></label>`;
   return `<fieldset class="orderMode"><legend class="orderSay">Prices for</legend>${choice("delivery", "Delivery")}${choice("pickup", "Pickup")}</fieldset>

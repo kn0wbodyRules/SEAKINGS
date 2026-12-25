@@ -350,3 +350,18 @@ test("the chat puts a + beside each dessert it suggests", () => {
   assert.match(read("guide-chat.js"), /items\.map\(\(m\) => chatPick\(m\.id, itemRow\(m\)\)\)/);
   assert.match(read("guide-chat.js"), /chatPicks\(items\)/);
 });
+
+test("while prices load, nothing says Ask at the shop or that a price is missing", () => {
+  const page = openPage({ printed: [{ productId: "0-9", inr: 190 }] });
+  page.set("0-9", "", 2);
+  for (const mode of ["delivery", "pickup"]) {
+    page.run(`setOrderMode("${mode}"); pricesChecked = false`);
+    const html = page.run("sheetInside(orderLines())");
+    assert.match(html, /Checking price…/);
+    assert.doesNotMatch(html, /Ask at the shop|No Zomato price|isn’t in the total|aren’t in the total/, mode);
+    assert.deepEqual(JSON.parse(page.run("JSON.stringify(barText(orderSum()))")), ["2 items", "Checking prices…"]);
+    assert.equal(page.run('priceLabel(menu[0])'), "\u00a0", "the menu keeps the line's place");
+  }
+  page.run("pricesChecked = true");
+  assert.match(page.run("sheetInside(orderLines())"), /₹380/);
+});
