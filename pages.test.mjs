@@ -124,3 +124,16 @@ test("on phones there is a small gap between a dessert's title and its price", (
   const phone = read("customer.css").match(/@media \(max-width: 759px\) \{\s*\.text h1 \+ \[data-stock\] \{([^}]*)\}/);
   assert.match(phone[1], /display: block;\s*margin-top: 10px;/);
 });
+
+test("the top bar is there from the first moment, and the opening animation still lands on the logo", () => {
+  const html = read("index.html"), css = read("style.css"), reveal = read("reveal.js");
+  assert.match(html, /<header class="arriving">/);
+  const nav = html.match(/<nav aria-label="Main">([\s\S]*?)<\/nav>/)[1];
+  const known = Object.keys(new Function(piece("const pages = {", "};").replace("const pages =", "return") + "}")());
+  assert.deepEqual([...nav.matchAll(/href="#(\w+)"/g)].map((m) => m[1]), known, "links work before any script has run");
+  assert.doesNotMatch(css, /html:not\(\.inner\) header:has/, "it isn't hidden while the page loads");
+  assert.doesNotMatch(css, /header\.arriving :is\(nav, \.order, #toggle\) \{/, "or during the opening");
+  assert.match(reveal, /<img class="stillLogo" src="assets\/seakings-logo\.png"/);
+  assert.match(reveal, /stillLogo"\)\.style\.opacity = 1 - at\(0\.6, 0\.645\)/, "it hands over just as the sun arrives");
+  assert.doesNotMatch(reveal, /brand\.tabIndex|brand\.style\.pointerEvents/, "the logo works all the time");
+});
