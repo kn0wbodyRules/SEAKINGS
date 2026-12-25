@@ -24,8 +24,8 @@ document.addEventListener("click", (e) => {
 let pricesChecked = false;
 const packSizes = ["500 ml", "1 L"];
 const isPack = (m) => m.name.endsWith(" · Family Pack");
-// One price for one dessert, or for one size of a Family Pack. The menu and My order both use this.
-function priceOf(m, size = "") {
+// One price for one dessert, or for one size of a Family Pack. The menu and My order both use these.
+function shopPrice(m, size = "") {
   if (!pricesChecked) return null;
   // The owner's price has no size, so it can't be the price of one size.
   if (m.price) return size ? null : { from: "In shop", inr: m.price };
@@ -35,9 +35,13 @@ function priceOf(m, size = "") {
     : printedRows.find((r) =>
         size ? r.page === "F14" && r.name + " · Family Pack" === m.name && r.variant === size : r.productId === m.id,
       );
-  if (printed) return { from: "Shop menu", inr: printed.inr };
-  return !size && fixedPrice(m) ? { from: "Zomato price", inr: m.zomatoPrice } : null;
+  return printed ? { from: "Shop menu", inr: printed.inr } : null;
 }
+// Only a fresh, single price. Zomato's saved price for a dessert with sizes isn't the price of one size.
+function zomatoPriceOf(m, size = "") {
+  return pricesChecked && !size && !isPack(m) && fixedPrice(m) ? { from: "Zomato price", inr: m.zomatoPrice } : null;
+}
+const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
 function priceLabel(m) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
   const price = priceOf(m);

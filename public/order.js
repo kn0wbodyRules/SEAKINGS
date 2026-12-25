@@ -4,7 +4,7 @@ const orderKey = "seakings.order.v1",
   mostOfOne = 20;
 let orderFallback = null; // When the browser blocks storage, the order lasts until the page closes.
 
-function readOrder() {
+function readSaved() {
   let saved = orderFallback;
   try {
     saved = localStorage.getItem(orderKey);
@@ -16,16 +16,29 @@ function readOrder() {
   const age = Date.now() - data?.at;
   if (!Array.isArray(data?.items) || !(age > -60000 && age < orderLife)) {
     if (saved) writeOrder([]);
-    return [];
+    return null;
   }
+  return data;
+}
+function readOrder() {
   // Only what fits today's menu: a real dessert, a sensible amount, and a size for Family Packs.
-  return data.items.filter((x) => {
+  return (readSaved()?.items ?? []).filter((x) => {
     const m = menu.find((m) => m.id === x?.id);
     return m && Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= mostOfOne && (isPack(m) ? packSizes.includes(x.size) : x.size === "");
   });
 }
-function writeOrder(items) {
-  const text = items.length ? JSON.stringify({ at: Date.now(), items }) : null;
+// Delivery adds up Zomato's prices, Pickup the shop's. Kept with the list.
+let modeNow = "delivery";
+const orderMode = () => {
+  const mode = readSaved()?.mode;
+  return mode === "pickup" || mode === "delivery" ? mode : modeNow;
+};
+function setOrderMode(mode) {
+  modeNow = mode === "pickup" ? "pickup" : "delivery";
+  writeOrder(readOrder(), modeNow);
+}
+function writeOrder(items, mode = items.length ? orderMode() : modeNow) {
+  const text = items.length ? JSON.stringify({ at: Date.now(), mode, items }) : null;
   orderFallback = text;
   try {
     if (text) localStorage.setItem(orderKey, text);
@@ -50,10 +63,11 @@ const clearOrder = () => writeOrder([]);
 
 // In the menu's order, small packs before big ones.
 function orderLines() {
+  const priceFor = orderMode() === "pickup" ? shopPrice : zomatoPriceOf;
   return readOrder()
     .map((x) => {
       const m = menu.find((m) => m.id === x.id);
-      return { m, id: x.id, size: x.size, qty: x.qty, ticked: x.ticked === true, price: priceOf(m, x.size), soldOut: m.status === "sold_out" };
+      return { m, id: x.id, size: x.size, qty: x.qty, ticked: x.ticked === true, price: priceFor(m, x.size), soldOut: m.status === "sold_out" };
     })
     .sort((a, b) => menu.indexOf(a.m) - menu.indexOf(b.m) || packSizes.indexOf(a.size) - packSizes.indexOf(b.size));
 }
@@ -145,7 +159,7 @@ function barText({ count, total, noPrice, soldOut }) {
   const out = noPrice + soldOut;
   return total
     ? [howMany(count) + " · about ₹" + total, out ? out + " not in the total" : ""]
-    : [howMany(count), noPrice ? "Ask at the shop for the price" : "Sold out in shop"];
+    : [howMany(count), !noPrice ? "Sold out in shop" : orderMode() === "pickup" ? "Ask at the shop for the price" : "No Zomato prices right now"];
 }
 let inOrder = 0;
 function drawBar() {
@@ -164,20 +178,30 @@ function placeBar() {
 const leftOut = (n, one, many) => (n ? `<p>${n === 1 ? one : n + many}</p>` : "");
 function sheetLine({ m, id, size, qty, ticked, price, soldOut }) {
   const what = m.name + (size ? ", " + size : ""),
-    cost = soldOut ? "Sold out in shop" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : "Ask at the shop";
+    cost = soldOut ? "Sold out in shop" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : orderMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now";
   return `<li data-line="${id}|${size}">
     <label><input type="checkbox" data-tick data-id="${id}" data-size="${size}"${ticked ? " checked" : ""}><span><strong>${m.name}</strong><small>${size ? size + " · " : ""}${cost}</small></span></label>
     <div class="lineTools">${qtyButtons(m, size)}<b class="lineTotal">${price && !soldOut ? "₹" + qty * price.inr : "—"}</b><button class="under" data-remove data-id="${id}" data-size="${size}" aria-label="Remove ${what}">Remove</button></div></li>`;
 }
 function sheetInside(lines) {
   if (!lines.length) return "<p>Your order is empty. Tap + on any dessert to add it.</p>";
-  const sum = orderSum(lines);
-  return `<div class="lines"><p>Tick each one once you’ve added it on Zomato.</p><ul>${lines.map(sheetLine).join("")}</ul></div>
-  <div class="orderFoot"><div class="orderTotal"><span>Estimated total</span><strong>${sum.total ? "₹" + sum.total : "Ask at the shop"}</strong></div>
-  <div class="orderNotes">${leftOut(sum.noPrice, "1 item has no price yet, so it isn’t in the total. Ask at the shop.", " items have no price yet, so they aren’t in the total. Ask at the shop.")}${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>Estimated. Zomato prices can be different.</p></div>
-  <p class="orderHint">Your list stays here. Tap Add on Zomato for each one.</p>
-  <button class="btn" id="goZomato">${zomatoLabel()}</button>
-  <div class="orderMore"><a class="under" href="tel:+914314976731">Picking up? Call the shop</a><button class="under" data-copy-order>Copy my order</button><button class="under" data-clear-order>Clear order</button></div></div>`;
+  const sum = orderSum(lines),
+    pickup = orderMode() === "pickup";
+  const choice = (value, label) => `<label><input type="radio" name="orderMode" value="${value}"${(value === "pickup") === pickup ? " checked" : ""}><span>${label}</span></label>`;
+  return `<fieldset class="orderMode"><legend class="orderSay">Prices for</legend>${choice("delivery", "Delivery")}${choice("pickup", "Pickup")}</fieldset>
+  <div class="lines"><p>${pickup ? "Shop prices. Read this list out when you call." : "Tick each one once you’ve added it on Zomato."}</p><ul>${lines.map(sheetLine).join("")}</ul></div>
+  <div class="orderFoot"><div class="orderTotal"><span>Estimated total</span><strong>${sum.total ? "₹" + sum.total : "—"}</strong></div>
+  <div class="orderNotes">${
+    pickup
+      ? leftOut(sum.noPrice, "1 item has no shop price yet, so it isn’t in the total. Ask at the shop.", " items have no shop price yet, so they aren’t in the total. Ask at the shop.")
+      : leftOut(sum.noPrice, "1 item has no Zomato price right now, so it isn’t in the total.", " items have no Zomato price right now, so they aren’t in the total.")
+  }${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>${pickup ? "Estimated. The shop will confirm the price." : "Before Zomato’s fees. Estimated. Zomato prices can be different."}</p></div>
+  ${
+    pickup
+      ? '<a class="btn" href="tel:+914314976731">Call the shop to order</a>'
+      : `<p class="orderHint">Your list stays here. Tap Add on Zomato for each one.</p><button class="btn" id="goZomato">${zomatoLabel()}</button>`
+  }
+  <div class="orderMore">${pickup ? "" : '<a class="under" href="tel:+914314976731">Picking up? Call the shop</a>'}<button class="under" data-copy-order>Copy my order</button><button class="under" data-clear-order>Clear order</button></div></div>`;
 }
 const orderAsText = () => orderLines().map((l) => l.qty + " × " + l.m.name + (l.size ? ", " + l.size : "")).join("\n");
 const orderSheet = () => document.querySelector("#myOrder");
@@ -239,6 +263,12 @@ document.addEventListener("click", async (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.name === "orderMode") {
+    setOrderMode(e.target.value);
+    refreshOrder();
+    document.querySelector("[name=orderMode]:checked")?.focus();
+    return sayOrder(barText(orderSum()).filter(Boolean).join(". "));
+  }
   const { id, size, tick } = e.target.dataset ?? {};
   if (tick != null) tickLine(id, size, e.target.checked);
 });

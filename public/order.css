@@ -224,8 +224,46 @@ body:has(#orderBar:not([hidden])) footer {
   margin: 10px 0 8px;
   font-weight: 700;
 }
-#goZomato {
+.orderFoot .btn {
   width: 100%;
+}
+.orderMode {
+  display: flex;
+  flex: none;
+  margin: 0 20px 12px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: #fffaf2;
+}
+.orderMode label {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+.orderMode input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.orderMode label > span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 99px;
+  font-weight: 700;
+}
+.orderMode :checked + span {
+  background: var(--ink);
+  color: var(--cream);
+}
+.orderMode :focus-visible + span {
+  outline: 3px solid #168b9c;
+  outline-offset: 2px;
 }
 .orderMore {
   display: flex;
