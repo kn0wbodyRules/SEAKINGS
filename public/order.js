@@ -105,7 +105,7 @@ function orderSum(lines = orderLines()) {
 
 // ---------- The + button, and − 1 + once something is added ----------
 const openSizes = new Set(); // Family Packs that are asking for a size
-function qtyButtons(m, size = "") {
+function qtyButtons(m, size = "", big) {
   const qty = qtyOf(m.id, size),
     soldOut = m.status === "sold_out",
     what = m.name + (size ? ", " + size : ""),
@@ -113,18 +113,19 @@ function qtyButtons(m, size = "") {
   if (!qty)
     return soldOut
       ? '<button class="qtyAdd" disabled>Sold out</button>'
-      : `<button class="qtyAdd" data-step="1" ${at} aria-label="Add ${what} to my order">+</button>`;
+      : `<button class="${big ? "btn" : "qtyAdd"}" data-step="1" ${at} aria-label="Add ${what} to my order">${big ? "Add to my order" : "+"}</button>`;
   return `<span class="qty" role="group" aria-label="${what} in my order"><button data-step="-1" ${at} aria-label="One less ${what}">−</button><b>${qty}</b><button data-step="1" ${at} aria-label="One more ${what}"${soldOut || qty >= mostOfOne ? " disabled" : ""}>+</button></span>`;
 }
-function controlInside(m) {
-  if (!isPack(m)) return qtyButtons(m);
+function controlInside(m, big) {
+  if (!isPack(m)) return qtyButtons(m, "", big);
   const some = packSizes.some((size) => qtyOf(m.id, size));
   if (!some && m.status === "sold_out") return qtyButtons(m);
   if (!some && !openSizes.has(m.id))
-    return `<button class="qtyAdd" data-sizes="${m.id}" aria-expanded="false" aria-label="Add ${m.name} to my order: choose a size">+</button>`;
+    return `<button class="${big ? "btn" : "qtyAdd"}" data-sizes="${m.id}" aria-expanded="false" aria-label="Add ${m.name} to my order: choose a size">${big ? "Add to my order" : "+"}</button>`;
   return `<span class="packQty">${some ? "" : "<b>Which size?</b>"}${packSizes.map((size) => `<span><small>${size}</small>${qtyButtons(m, size)}</span>`).join("")}</span>`;
 }
-const orderControl = (m) => `<div class="orderControl" data-order="${m.id}">${controlInside(m)}</div>`;
+// "big" is the main button on a dessert's own page.
+const orderControl = (m, big) => `<div class="orderControl" data-order="${m.id}"${big ? " data-big" : ""}>${controlInside(m, big)}</div>`;
 
 // Buttons are drawn again after each tap, so put the keyboard back where it was.
 function keepFocus(draw) {
@@ -142,7 +143,7 @@ function refreshOrder(id) {
   keepFocus(() => {
     document.querySelectorAll("[data-order]").forEach((host) => {
       if (id && host.dataset.order !== id) return;
-      host.innerHTML = controlInside(menu.find((m) => m.id === host.dataset.order));
+      host.innerHTML = controlInside(menu.find((m) => m.id === host.dataset.order), "big" in host.dataset);
     });
     drawBar();
     drawSheet();

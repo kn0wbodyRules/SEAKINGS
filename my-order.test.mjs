@@ -33,7 +33,7 @@ function openPage({ mode, phone = new Map(), now = Date.parse("2026-12-26T10:00:
   vm.runInContext("pricesChecked = true; printedRows = testPrinted; for (const m of menu) { m.status = 'unknown'; Object.assign(m, testPrices[m.id]); }", page);
   const run = (code) => vm.runInContext(code, page);
   if (mode) run(`setOrderMode("${mode}")`);
-  return { phone, clock, run, set: (id, size, qty) => run(`setQty(${JSON.stringify(id)}, ${JSON.stringify(size)}, ${qty})`), lines: () => JSON.parse(run("JSON.stringify(orderLines().map(({ m, ...line }) => ({ name: m.name, ...line })))")), sum: () => JSON.parse(run("JSON.stringify(orderSum())")) };
+  return { context: page, phone, clock, run, set: (id, size, qty) => run(`setQty(${JSON.stringify(id)}, ${JSON.stringify(size)}, ${qty})`), lines: () => JSON.parse(run("JSON.stringify(orderLines().map(({ m, ...line }) => ({ name: m.name, ...line })))")), sum: () => JSON.parse(run("JSON.stringify(orderSum())")) };
 }
 const cassata = "3-33"; // Cassata · Family Pack
 const packRows = [
@@ -135,7 +135,7 @@ test("every card and dessert page has one + that becomes − 1 +", () => {
   // The old Save button and list are gone, so there is only one list.
   for (const file of ["finder.js", "customer.js", "customer.css"]) assert.doesNotMatch(read(file), /data-save|savedList|shortlist|\.save\b/, file);
   assert.match(read("app.js"), /orderControl\(m\)/);
-  assert.match(read("customer.js"), /orderControl\(m\)/);
+  assert.match(read("customer.js"), /orderControl\(m, true\)/);
 });
 
 test("Family Packs ask for 500 ml or 1 L before anything is added", () => {
@@ -299,4 +299,19 @@ test("Clear order can be undone for 6 seconds", () => {
   page.set("0-8", "", 1);
   page.run("undoClear()");
   assert.deepEqual(page.lines().map((l) => l.id), ["0-8"], "a new list is never replaced by the old one");
+});
+
+test("on a dessert page, Add to my order is the main button and Zomato is quieter", () => {
+  const page = openPage({ printed: packRows });
+  const big = (id) => page.run(`orderControl(menu.find((m) => m.id === "${id}"), true)`);
+  assert.match(big("0-9"), /data-big/);
+  assert.match(big("0-9"), /<button class="btn" data-step="1"[^>]*aria-label="Add Mango Falooda to my order">Add to my order<\/button>/);
+  assert.match(big(cassata), /<button class="btn" data-sizes="3-33"[^>]*>Add to my order<\/button>/, "packs still ask for a size");
+  page.set("0-9", "", 1);
+  assert.match(big("0-9"), /<b>1<\/b>/);
+  Object.assign(page.run("globalThis"), { order: '<a class="btn order" href="z">Order on Zomato</a>' });
+  const details = read("customer.js").match(/<div class="actions">\$\{orderControl\(m, true\)\}\$\{quietOrder\(\)\}<\/div>/);
+  assert.ok(details, "in that order");
+  vm.runInContext(read("customer.js"), page.context);
+  assert.equal(page.run("quietOrder()"), '<a class="under order" href="z">Order on Zomato</a>');
 });

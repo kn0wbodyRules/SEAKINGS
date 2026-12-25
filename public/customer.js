@@ -16,6 +16,7 @@ function localSections() {
     `<section class="hello">${waves}<div class="k">Montfort School Road · Kattur</div><h2>Come say hello.</h2><p>${address}</p><div class="actions">${maps}${link("visit", "Plan your visit", "under")}${call}</div></section>`
   );
 }
+const quietOrder = () => order.replace("btn order", "under order");
 function detailsPage(m) {
   const { c, name } = m;
   const related = menu
@@ -30,7 +31,7 @@ function detailsPage(m) {
     productImage(m.id, name, true),
     link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
-  <div class="actions">${orderControl(m)}${order}</div>
+  <div class="actions">${orderControl(m, true)}${quietOrder()}</div>
   <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
   <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}`,
