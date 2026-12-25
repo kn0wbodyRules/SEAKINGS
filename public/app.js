@@ -150,6 +150,8 @@ const placeAsk = () => {
   $("#ask").hidden =
     route === "home" &&
     scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
+  const tools = $(".menuTools");
+  tools?.classList.toggle("stuck", tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1);
   // The dessert strip on Home is as wide as the screen, so there's no margin beside it.
   const strip = $(".pickings")?.getBoundingClientRect();
   $("#ask").classList.toggle("away", strip?.top < innerHeight && strip?.bottom > innerHeight - 110);

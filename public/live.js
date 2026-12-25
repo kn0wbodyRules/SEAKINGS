@@ -50,9 +50,10 @@ function priceLabel(m) {
   if (sizes.length) return "Shop " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
   return "Ask at the shop";
 }
-function stockLabel(m) {
+// "short" is for the phone menu, where the button beside the price already says Sold out.
+function stockLabel(m, short) {
   return [
-    m.status === "sold_out"
+    m.status === "sold_out" && !short
       ? "Sold out in shop"
       : m.status === "available"
         ? "Available in shop"
@@ -156,7 +157,7 @@ async function refreshCatalogue() {
 function showLabels() {
   document
     .querySelectorAll("[data-stock]")
-    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
+    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock), "short" in el.dataset)));
   if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
   refreshOrder();
 }

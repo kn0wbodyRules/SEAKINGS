@@ -169,7 +169,7 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   };
   const phone = results(true), laptop = results(false);
   assert.equal(phone.html.match(/class="menuRow"/g).length, 12);
-  assert.match(phone.html, /<a href="#item\/0-9"><img src="assets\/products\/0-9\.webp"><span>Mango Falooda<\/span><\/a><strong data-stock="0-9">Shop ₹220<\/strong>\+/);
+  assert.match(phone.html, /<a href="#item\/0-9"><img src="assets\/products\/0-9\.webp"><span>Mango Falooda<\/span><\/a><strong data-stock="0-9" data-short>Shop ₹220<\/strong>\+/);
   assert.deepEqual(phone.mounted, [], "the big cards' script is not loaded on phones");
   assert.doesNotMatch(laptop.html, /menuRow/);
   assert.equal(laptop.html.match(/CARD/g).length, 12);

@@ -84,7 +84,7 @@ function menuMatches(m, query) {
 }
 // Phones get one short row for each dessert. Laptops keep the big photo cards.
 const phoneMenu = () => matchMedia("(max-width: 767px)");
-const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div>`;
+const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}" data-short>${stockLabel(m, true)}</strong>${orderControl(m)}</div>`;
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>

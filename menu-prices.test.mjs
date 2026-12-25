@@ -37,6 +37,7 @@ function openMenu() {
       run("lastCheck = 0");
       await run("refreshCatalogue()");
     },
+    run,
     label: (id) => run(`stockLabel(menu.find((m) => m.id === "${id}"))`),
   };
 }
@@ -100,4 +101,13 @@ test("family packs show the shop's price for each size", async () => {
 
 test("the menu uses only two price labels: Shop and Zomato", () => {
   assert.deepEqual([...new Set([...fs.readFileSync("public/live.js", "utf8").matchAll(/from: "([^"]+)"/g)].map((m) => m[1]))].sort(), ["Shop", "Zomato"]);
+});
+
+test("in a phone row, Sold out is said once and the price stays", async () => {
+  const menu = openMenu();
+  menu.products[0].status = "sold_out";
+  menu.products[0].price = 240;
+  await menu.load({ products: menu.products, printed: [], version: "1" });
+  assert.equal(menu.run("stockLabel(menu[0], true)"), "Shop ₹240");
+  assert.equal(menu.label("0-0"), "Sold out in shop · Shop ₹240", "cards and dessert pages are unchanged");
 });

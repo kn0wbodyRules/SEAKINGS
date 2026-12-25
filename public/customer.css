@@ -234,13 +234,27 @@ footer > div:last-child a {
   }
   .catalogue .menuTools {
     position: sticky;
-    top: 0;
+    top: var(--under-bar);
     z-index: 5;
-    margin: 0 -7vw;
-    padding: calc(clamp(14px, 3vh, 28px) + 68px) 7vw 10px;
-    margin-top: calc(-1 * clamp(14px, 3vh, 28px) - 52px);
+    margin: 0 -6vw;
+    padding: 8px 6vw;
     background: var(--cream);
+  }
+  /* Stuck under the top bar: cover the desserts sliding up behind it. */
+  .menuTools.stuck {
     box-shadow: 0 1px 0 var(--line);
+  }
+  .menuTools.stuck::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: var(--under-bar);
+    background: var(--cream);
+  }
+  .catalogue {
+    --under-bar: calc(clamp(14px, 3vh, 28px) + 62px);
   }
   .menuTools .actions {
     margin: 0;
@@ -275,12 +289,12 @@ footer > div:last-child a {
 }
 .menuRow {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
-  column-gap: 12px;
+  column-gap: 10px;
   align-items: center;
-  min-height: 82px;
-  padding: 8px 0;
+  min-height: 76px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
 .menuRow a {
@@ -290,8 +304,8 @@ footer > div:last-child a {
 }
 .menuRow img {
   grid-row: 1 / 3;
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   object-fit: cover;
   border-radius: 13px;
 }
@@ -307,8 +321,8 @@ footer > div:last-child a {
 .menuRow > strong {
   grid-column: 2;
   align-self: start;
-  margin-top: 2px;
-  font-size: 0.9rem;
+  margin-top: 1px;
+  font-size: 0.86rem;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -321,6 +335,16 @@ footer > div:last-child a {
   grid-column: 1 / 4;
   grid-row: 3;
   margin-top: 8px;
+}
+.menuRow .packQty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+.menuRow .packQty > span {
+  gap: 7px;
 }
 /* Closer together, while each button is still 44px to tap. */
 .menuRow .qty b {
