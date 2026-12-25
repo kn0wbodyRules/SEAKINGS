@@ -688,6 +688,7 @@ history.scrollRestoration = "manual";
 let currentPath = location.hash;
 let returnPoint;
 function navigate() {
+  drawer(false);
   stopWave();
   const previous = route;
   const nextPath = location.hash;

@@ -137,3 +137,7 @@ test("the top bar is there from the first moment, and the opening animation stil
   assert.match(reveal, /stillLogo"\)\.style\.opacity = 1 - at\(0\.6, 0\.645\)/, "it hands over just as the sun arrives");
   assert.doesNotMatch(reveal, /brand\.tabIndex|brand\.style\.pointerEvents/, "the logo works all the time");
 });
+
+test("the phone menu closes whenever the page changes", () => {
+  assert.match(piece("function navigate() {", "\n}"), /^function navigate\(\) \{\n  drawer\(false\);/, "links, the back button and typed addresses all come through here");
+});
