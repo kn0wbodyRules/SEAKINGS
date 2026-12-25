@@ -238,6 +238,10 @@ function drawSheet() {
   sheet.querySelector("#orderBody").innerHTML = sheetInside(orderLines());
   if (at) sheet.querySelector(".lines")?.scrollTo(0, at);
 }
+function openOrder() {
+  history.pushState({ myOrder: true }, "");
+  showOrder();
+}
 function showOrder() {
   if (orderSheet().open) return;
   orderSheet().showModal();
@@ -270,10 +274,7 @@ document.addEventListener("click", async (e) => {
     if (sheet.open) sheet.querySelector("h2").focus();
     return sayOrder("Your order is back.");
   }
-  if (b?.id === "viewOrder") {
-    history.pushState({ myOrder: true }, "");
-    return showOrder();
-  }
+  if (b?.id === "viewOrder") return openOrder();
   if (!b || !sheet.contains(b)) return;
   if (b.id === "goZomato") return goToZomato();
   if (b.hasAttribute("data-remove")) {
@@ -332,3 +333,14 @@ function goToZomato() {
     else location.href = url;
   }, zomatoWait);
 }
+// Every other Order on Zomato button: with a list, open the list first. "true" means before anything else hears the tap.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!e.target.closest?.("a.order") || !readOrder().length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openOrder();
+  },
+  true,
+);

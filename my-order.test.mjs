@@ -315,3 +315,24 @@ test("on a dessert page, Add to my order is the main button and Zomato is quiete
   vm.runInContext(read("customer.js"), page.context);
   assert.equal(page.run("quietOrder()"), '<a class="under order" href="z">Order on Zomato</a>');
 });
+
+test("with items in the list, every Order on Zomato button opens My order first", () => {
+  const listeners = [];
+  const page = openPage();
+  page.run("globalThis").document.addEventListener = (type, fn, capture) => listeners.push([type, fn, capture]);
+  vm.runInContext(read("order.js").slice(read("order.js").indexOf("// Every other Order on Zomato button")), page.context);
+  const [type, click, capture] = listeners[0];
+  assert.deepEqual([type, capture], ["click", true], "it goes first, so the visit isn't counted as an order");
+  page.run("var opened = 0; openOrder = () => opened++");
+  const tap = (order = true) => {
+    const e = { target: { closest: (s) => (order && s === "a.order" ? {} : null) }, preventDefault: () => (e.stopped = true), stopPropagation() {} };
+    click(e);
+    return !!e.stopped;
+  };
+  assert.equal(tap(), false, "with no list it goes to Zomato, as before");
+  page.set("0-9", "", 1);
+  assert.equal(tap(), true);
+  assert.equal(page.run("opened"), 1);
+  assert.equal(tap(false), false, "other links are left alone");
+  assert.match(read("assistant.js"), /if \(history\.state\?\.assistant\) \{\s*if \(!panel\.open\) show\(\);/, "back from My order returns to an open chat");
+});

@@ -106,8 +106,9 @@ function initAssistant() {
     }
   };
   window.addEventListener("popstate", () => {
-    if (history.state?.assistant) show();
-    else if (panel.open) panel.close();
+    if (history.state?.assistant) {
+      if (!panel.open) show();
+    } else if (panel.open) panel.close();
   });
   panel.onclose = () => toggleOptions(false);
   panel.addEventListener("click", (e) => {
