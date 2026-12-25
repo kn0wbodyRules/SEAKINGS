@@ -104,6 +104,22 @@ function spokenNames(text) {
   return names;
 }
 
+// "How do I order several things?" The Worker and the page (when offline) give the same answer.
+function orderHelp(message) {
+  const t = guideText(message);
+  if (/party|birthday|bulk|celebration|பிறந்தநாள்/.test(t)) return null;
+  const asks =
+    /\bhow (?:do i|do we|can i|can we|to|should i)\b.*\b(?:order|buy)\b/.test(t) ||
+    /\b(?:epdi|eppadi|yepdi)\b.*\border\b|\border\b.*\b(?:epdi|eppadi|yepdi)\b/.test(t) ||
+    /எப்படி.*ஆர்டர்|ஆர்டர்.*எப்படி/.test(t);
+  if (!asks) return null;
+  if (/[\u0b80-\u0bff]/.test(t))
+    return "பிடிச்ச ஒவ்வொரு இனிப்புக்கும் பக்கத்துல + அழுத்துங்க. எல்லாம் My order பட்டியலில் சேரும். அதைத் திறந்து Order on Zomato அழுத்தி, அதே ஐட்டங்களை Zomatoவில் சேருங்க. கடைக்கு வந்து வாங்கணும்னா, Pickup தேர்வு செய்து கடைக்கு கூப்பிடுங்க.";
+  if (/\b(?:epdi|eppadi|yepdi)\b/.test(t))
+    return "Pidicha dessert pakkathula + tap pannunga. Ellam My order list la serum. Adha open panni Order on Zomato tap pannunga, apram adhe items ah Zomato la add pannunga. Shop la vaanganum na, Pickup select panni call pannunga.";
+  return "Tap + beside each dessert you want, and they all go into My order with an estimated total. Open My order, tap Order on Zomato, and add the same items there. Picking up instead? Choose Pickup and call the shop.";
+}
+
 function matchGuideMenu(query, products) {
   const text = guideText(query);
   const flavours = guideKeys(guideFlavours, text);

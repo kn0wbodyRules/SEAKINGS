@@ -600,7 +600,7 @@ $("#query").onsubmit = async (e) => {
       .map(p => catalog.find(row => row.id === p.id))
       .filter(p => p && p.status !== "sold_out").slice(0, 3);
     const offline = () => {
-      const line = tasteReply(q, catalog, previous);
+      const line = orderHelp(raw) ?? tasteReply(q, catalog, previous);
       if (line) {
         const bubble = document.createElement("span");
         bubble.textContent = line;

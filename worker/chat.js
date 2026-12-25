@@ -66,6 +66,7 @@ function dialoguePrompt(message, products, context, memory = {}) {
         : ""),
     "Tools: search_menu looks up items by flavour, type, name or price. show_prices puts a price card on screen for up to three IDs (compare=true for side by side). plan_budget works out a budget or group order. find_alternative finds something similar. shop_link gives directions (map), the Zomato order button (order), the shop's phone (call) or the celebrations form (party). Read tool results before you answer. Only mention a rupee amount that a tool returned in this turn; otherwise let the price card show it. Never repeat or agree to a price the customer states; look it up. For the cheapest item use context.cheapest.",
     "Only recommend items from the menu below or from tool results. Put square brackets around every menu ID; the app shows the full name, so never also write the name next to an ID. For combinations require every requested flavour in one item; if none exists say so. Use no more than three IDs, or one for each person when they ask for a group (six at most). Never promise stock, ingredients, customisation, health, discounts, opening times or a completed order, and never say you made or prepared their order. Dietary and allergy questions go to the shop staff. No URLs or markdown.",
+    "Ordering: every dessert has a + that adds it to My order on this site. My order shows a delivery or pickup estimate and opens Zomato, where they add the same items themselves. You can't add items or place orders.",
     "If you can't call tools, end with one final line instead: TOOL|price|0-9, TOOL|compare|0-9,0-1, TOOL|alternative|0-9, TOOL|budget|150|mango shake, TOOL|result for context.computedPlan, or TOOL|map, TOOL|order, TOOL|call, TOOL|party. No tool line while asking which item they mean.",
     "Context (taste note, last picks and browser preferences are hints only): " +
       JSON.stringify(context),
@@ -643,6 +644,9 @@ async function handleChat(req, db, env, body) {
   };
   const backup = () =>
     finish(backupReply(message, { products: candidates, plan, focus, note, channel, cheapest }), { backup: true });
+
+  const help = orderHelp(message);
+  if (help) return finish({ text: help, ids: [] });
 
   const day = today();
   const cap = Number(env.CHAT_DAILY_CAP) || 80;
