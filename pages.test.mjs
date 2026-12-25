@@ -141,3 +141,7 @@ test("the top bar is there from the first moment, and the opening animation stil
 test("the phone menu closes whenever the page changes", () => {
   assert.match(piece("function navigate() {", "\n}"), /^function navigate\(\) \{\n  drawer\(false\);/, "links, the back button and typed addresses all come through here");
 });
+
+test("flavour finder results show their price", () => {
+  assert.match(read("finder.js"), /<h3>\$\{m\.name\} ↗<\/h3><\/a><strong data-stock="\$\{m\.id\}">\$\{stockLabel\(m\)\}<\/strong>\$\{orderControl\(m\)\}/);
+});
