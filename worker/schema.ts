@@ -45,6 +45,19 @@ export const zomatoPrices = sqliteTable("zomato_prices", {
   source: text().notNull(),
 });
 
+// One Zomato price for each size or option (migration 0006, written by hand).
+export const zomatoSizes = sqliteTable(
+  "zomato_sizes",
+  {
+    productId: text("product_id").notNull().references(() => products.id),
+    size: text().notNull(),
+    price: integer().notNull(),
+    observed: text().notNull(),
+    source: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.size] })],
+);
+
 export const printedMenu = sqliteTable("printed_menu", {
  sku:text().primaryKey(), page:text().notNull(), variant:text().notNull(), name:text().notNull(),
  inr:integer().notNull(), productId:text("product_id").unique().references(()=>products.id),

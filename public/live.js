@@ -24,6 +24,8 @@ document.addEventListener("click", (e) => {
 let pricesChecked = false;
 const packSizes = ["500 ml", "1 L"];
 const isPack = (m) => m.name.endsWith(" · Family Pack");
+// The sizes to ask about: always for Family Packs, and for others once Zomato's sizes are known.
+const sizesOf = (m) => (isPack(m) ? packSizes : m.hasOptions === 1 ? (m.zomatoSizes || []).map((x) => x.size) : []);
 // One price for one dessert, or for one size of a Family Pack. The menu and My order both use these.
 function shopPrice(m, size = "") {
   if (!pricesChecked) return null;
@@ -40,9 +42,12 @@ function shopPrice(m, size = "") {
 // Zomato's saved price for a dessert with sizes isn't the price of one size, so it is never used as one.
 // The menu shows prices under 7 days old. My order keeps them for 30, with the day they were checked.
 function zomatoPriceOf(m, size = "", days = 6) {
-  if (!pricesChecked || size || isPack(m) || m.hasOptions !== 0) return null;
-  const inr = m.zomatoPrice,
-    checked = Date.parse(m.priceDate + "T00:00:00+05:30"),
+  if (!pricesChecked) return null;
+  const single = !size && !isPack(m) && m.hasOptions === 0,
+    row = single ? { price: m.zomatoPrice, observed: m.priceDate } : m.zomatoSizes?.find((x) => x.size === size);
+  if (!row) return null;
+  const inr = row.price,
+    checked = Date.parse(row.observed + "T00:00:00+05:30"),
     age = Math.floor((Date.now() - checked) / 86400000);
   if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= days)) return null;
   const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -53,8 +58,10 @@ function priceLabel(m) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
   const price = priceOf(m);
   if (price) return price.from + " ₹" + price.inr;
-  const sizes = isPack(m) ? packSizes.filter((size) => priceOf(m, size)) : [];
-  if (sizes.length) return "Shop " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+  for (const [from, find] of [["Shop", shopPrice], ["Zomato", zomatoPriceOf]]) {
+    const sizes = sizesOf(m).filter((size) => find(m, size));
+    if (sizes.length) return from + " " + sizes.map((size) => (size + " ₹" + find(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+  }
   return "Ask at the shop";
 }
 // "short" is for the phone menu, where the button beside the price already says Sold out.
@@ -133,6 +140,7 @@ async function refreshCatalogue() {
       if (row?.name !== m.name) {
         console.warn("Menu name does not match, price skipped: " + m.id);
         m.zomatoPrice = m.priceDate = m.price = null;
+        m.zomatoSizes = [];
         m.status = "unknown";
         m.unmatched = true;
         continue;
@@ -141,6 +149,7 @@ async function refreshCatalogue() {
       m.zomatoPrice = row.zomatoPrice;
       m.hasOptions = row.hasOptions;
       m.priceDate = row.priceDate;
+      m.zomatoSizes = (data.zomatoSizes || []).filter((x) => x.productId === m.id);
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }

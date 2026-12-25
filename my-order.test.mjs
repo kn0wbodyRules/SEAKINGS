@@ -421,3 +421,36 @@ test("an old Zomato price stays in My order for 30 days, with the day it was che
   assert.match(gone.html, /No Zomato price right now/);
   assert.doesNotMatch(gone.html, /₹248|last checked/);
 });
+
+test("each size has its own Zomato price, for packs and for other desserts with options", () => {
+  const today = "2026-12-25";
+  const sizes = (...rows) => rows.map(([size, price, observed = today]) => ({ size, price, observed }));
+  const page = openPage({
+    now: Date.parse("2026-12-26T10:00:00+05:30"),
+    printed: packRows,
+    prices: {
+      [cassata]: { zomatoPrice: 477, priceDate: today, hasOptions: 1, zomatoSizes: sizes(["500 ml", 480], ["1 L", 950, "2026-12-10"]) },
+      "4-0": { zomatoPrice: 162, priceDate: today, hasOptions: 1, zomatoSizes: sizes(["Regular", 162], ["Large", 210]) },
+      "4-1": { zomatoPrice: 162, priceDate: today, hasOptions: 1, zomatoSizes: [] },
+    },
+  });
+  page.set(cassata, "500 ml", 2);
+  page.set(cassata, "1 L", 1);
+  page.set("4-0", "Large", 1);
+  page.set("4-1", "", 1);
+  assert.deepEqual(page.sum(), { count: 5, total: 2 * 480 + 950 + 210, noPrice: 1, soldOut: 0 });
+  const html = page.run("sheetInside(orderLines())");
+  assert.match(html, /500 ml · Zomato ₹480 each/);
+  assert.match(html, /1 L · ₹950, checked 10 Dec/);
+  assert.match(html, /Large · Zomato ₹210/);
+  assert.match(html, /<strong>Jelly with Premium Ice Cream<\/strong><small>No Zomato price right now/, "its one saved price isn't used for an unknown size");
+  const ask = page.run('openSizes.add("4-0"); clearOrder(); orderControl(menu.find((m) => m.id === "4-0"))');
+  assert.match(ask, /Which size\?[\s\S]*Regular[\s\S]*Large/);
+  page.set("4-0", "Huge", 1);
+  assert.equal(page.lines().length, 0, "only sizes Zomato has");
+  page.set("4-0", "Regular", 1);
+  page.run('pricesChecked = false; menu.find((m) => m.id === "4-0").zomatoSizes = undefined');
+  assert.equal(page.lines().length, 1, "a saved size waits for the prices to load");
+  page.phone.set("seakings.order.v1", JSON.stringify({ at: page.clock.now, items: [{ id: "4-0", size: '"><img src=x>', qty: 1 }] }));
+  assert.equal(page.lines().length, 0, "nothing odd gets into the page");
+});

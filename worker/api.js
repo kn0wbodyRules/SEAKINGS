@@ -61,8 +61,18 @@ async function menuResponse(req, db, env) {
       const { results: printed } = await db.prepare(
         "SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid"
       ).all();
+      // Before migration 0006 there is no such table. The rest of the menu still works.
+      let zomatoSizes = [];
+      try {
+        ({ results: zomatoSizes } = await db
+          .prepare("SELECT product_id AS productId,size,price,observed FROM zomato_sizes ORDER BY product_id,price")
+          .all());
+      } catch (e) {
+        logProblem("zomato sizes are off", e);
+      }
       const body = JSON.stringify({
         printed,
+        zomatoSizes,
         products: results,
         delivery: delivery(env),
       });

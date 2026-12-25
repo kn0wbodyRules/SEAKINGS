@@ -20,11 +20,16 @@ function readSaved() {
   }
   return data;
 }
+// Family Packs need a size. For others, a size saved earlier waits until today's sizes have loaded.
+function goodSize(m, size) {
+  if (isPack(m)) return packSizes.includes(size);
+  return size === "" || sizesOf(m).includes(size) || (!pricesChecked && /^[\p{L}\p{N}][\p{L}\p{N} .()+\/&-]{0,39}$/u.test(size));
+}
 function readOrder() {
   // Only what fits today's menu: a real dessert, a sensible amount, and a size for Family Packs.
   return (readSaved()?.items ?? []).filter((x) => {
     const m = menu.find((m) => m.id === x?.id);
-    return m && Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= mostOfOne && (isPack(m) ? packSizes.includes(x.size) : x.size === "");
+    return m && Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= mostOfOne && goodSize(m, x.size);
   });
 }
 // Delivery adds up Zomato's prices, Pickup the shop's. Kept with the list.
@@ -53,7 +58,7 @@ function setQty(id, size, qty) {
   const items = readOrder().filter((x) => !sameLine(id, size)(x));
   const m = menu.find((m) => m.id === id);
   // A new amount has to be changed on Zomato too, so its tick goes.
-  if (qty > 0 && m && isPack(m) === packSizes.includes(size)) items.push({ id, size, qty: Math.min(qty, mostOfOne), ticked: false });
+  if (qty > 0 && m && goodSize(m, size)) items.push({ id, size, qty: Math.min(qty, mostOfOne), ticked: false });
   writeOrder(items);
 }
 function tickLine(id, size, ticked) {
@@ -89,7 +94,7 @@ function orderLines() {
       const m = menu.find((m) => m.id === x.id);
       return { m, id: x.id, size: x.size, qty: x.qty, ticked: x.ticked === true, price: priceFor(m, x.size), soldOut: m.status === "sold_out" };
     })
-    .sort((a, b) => menu.indexOf(a.m) - menu.indexOf(b.m) || packSizes.indexOf(a.size) - packSizes.indexOf(b.size));
+    .sort((a, b) => menu.indexOf(a.m) - menu.indexOf(b.m) || sizesOf(a.m).indexOf(a.size) - sizesOf(b.m).indexOf(b.size));
 }
 // Counts are amounts, so two of one dessert are two items.
 function orderSum(lines = orderLines()) {
@@ -117,12 +122,13 @@ function qtyButtons(m, size = "", big) {
   return `<span class="qty" role="group" aria-label="${what} in my order"><button data-step="-1" ${at} aria-label="One less ${what}">−</button><b>${qty}</b><button data-step="1" ${at} aria-label="One more ${what}"${soldOut || qty >= mostOfOne ? " disabled" : ""}>+</button></span>`;
 }
 function controlInside(m, big) {
-  if (!isPack(m)) return qtyButtons(m, "", big);
-  const some = packSizes.some((size) => qtyOf(m.id, size));
+  const sizes = sizesOf(m);
+  if (!sizes.length || qtyOf(m.id)) return qtyButtons(m, "", big);
+  const some = sizes.some((size) => qtyOf(m.id, size));
   if (!some && m.status === "sold_out") return qtyButtons(m);
   if (!some && !openSizes.has(m.id))
     return `<button class="${big ? "btn" : "qtyAdd"}" data-sizes="${m.id}" aria-expanded="false" aria-label="Add ${m.name} to my order: choose a size">${big ? "Add to my order" : "+"}</button>`;
-  return `<span class="packQty">${some ? "" : "<b>Which size?</b>"}${packSizes.map((size) => `<span><small>${size}</small>${qtyButtons(m, size)}</span>`).join("")}</span>`;
+  return `<span class="packQty">${some ? "" : "<b>Which size?</b>"}${sizes.map((size) => `<span><small>${size}</small>${qtyButtons(m, size)}</span>`).join("")}</span>`;
 }
 // "big" is the main button on a dessert's own page.
 const orderControl = (m, big) => `<div class="orderControl" data-order="${m.id}"${big ? " data-big" : ""}>${controlInside(m, big)}</div>`;
@@ -171,7 +177,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.sizes) {
     openSizes.add(b.dataset.sizes);
-    sayOrder("Which size? 500 ml or 1 L.");
+    sayOrder("Which size? " + sizesOf(menu.find((m) => m.id === b.dataset.sizes)).join(" or ") + ".");
     return refreshOrder(b.dataset.sizes);
   }
   const { id, size, step } = b.dataset,
