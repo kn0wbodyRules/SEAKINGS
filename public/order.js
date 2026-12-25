@@ -83,7 +83,7 @@ function undoClear() {
 
 // In the menu's order, small packs before big ones.
 function orderLines() {
-  const priceFor = orderMode() === "pickup" ? shopPrice : zomatoPriceOf;
+  const priceFor = orderMode() === "pickup" ? shopPrice : (m, size) => zomatoPriceOf(m, size, 30);
   return readOrder()
     .map((x) => {
       const m = menu.find((m) => m.id === x.id);
@@ -216,9 +216,13 @@ function placeBar() {
 
 // ---------- The order sheet ----------
 const leftOut = (n, one, many) => (n ? `<p>${n === 1 ? one : n + many}</p>` : "");
+const lineCost = ({ from, inr, checked }, qty) => {
+  const each = "₹" + inr + (qty > 1 ? " each" : "");
+  return checked ? each + ", checked " + checked : from + " " + each;
+};
 function sheetLine({ m, id, size, qty, ticked, price, soldOut }) {
   const what = m.name + (size ? ", " + size : ""),
-    cost = soldOut ? "Sold out in shop" : !pricesChecked ? "Checking price…" : price ? price.from + " ₹" + price.inr + (qty > 1 ? " each" : "") : orderMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now";
+    cost = soldOut ? "Sold out in shop" : !pricesChecked ? "Checking price…" : price ? lineCost(price, qty) : orderMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now";
   return `<li data-line="${id}|${size}">
     <label><input type="checkbox" data-tick data-id="${id}" data-size="${size}"${ticked ? " checked" : ""}><span><strong>${m.name}</strong><small>${size ? size + " · " : ""}${cost}</small></span></label>
     <div class="lineTools">${qtyButtons(m, size)}<b class="lineTotal">${price && !soldOut ? "₹" + qty * price.inr : "—"}</b><button class="under" data-remove data-id="${id}" data-size="${size}" aria-label="Remove ${what}">Remove</button></div></li>`;
@@ -238,7 +242,7 @@ function sheetInside(lines) {
     pickup
       ? leftOut(sum.noPrice, "1 item has no shop price yet, so it isn’t in the total. Ask at the shop.", " items have no shop price yet, so they aren’t in the total. Ask at the shop.")
       : leftOut(sum.noPrice, "1 item has no Zomato price right now, so it isn’t in the total.", " items have no Zomato price right now, so they aren’t in the total.")
-  }${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>${pickup ? "Estimated. The shop will confirm the price." : "Before Zomato’s fees. Estimated. Zomato prices can be different."}</p></div>
+  }${lines.some((l) => l.price?.checked && !l.soldOut) ? "<p>Some prices were last checked more than a week ago, so they may have changed.</p>" : ""}${leftOut(sum.soldOut, "1 sold-out item isn’t in the total.", " sold-out items aren’t in the total.")}<p>${pickup ? "Estimated. The shop will confirm the price." : "Before Zomato’s fees. Estimated. Zomato prices can be different."}</p></div>
   ${
     pickup
       ? '<a class="btn" href="tel:+914314976731">Call the shop to order</a>'

@@ -246,7 +246,7 @@ test("Delivery uses Zomato prices, Pickup uses the shop's, and nothing is guesse
     printed: [{ productId: "0-9", inr: 190 }, { productId: "0-8", inr: 190 }, ...packRows],
     prices: {
       "0-9": { zomatoPrice: 219, priceDate: "2026-12-25", hasOptions: 0 },
-      "0-8": { zomatoPrice: 219, priceDate: "2026-12-10", hasOptions: 0 }, // too old
+      "0-8": { zomatoPrice: 219, priceDate: "2026-11-10", hasOptions: 0 }, // too old
       "0-7": { zomatoPrice: 219, priceDate: "2026-12-25", hasOptions: 0 }, // not on the shop's menu
       [cassata]: { zomatoPrice: 300, priceDate: "2026-12-25", hasOptions: 1 }, // one price for many sizes
     },
@@ -399,4 +399,25 @@ test("the bar says which price it uses", () => {
   page.run('setOrderMode("pickup")');
   assert.equal(bar(), "2 items · ₹440 at the shop");
   assert.match(read("order.css"), /#orderBar strong,\s*#orderBar small \{\s*white-space: nowrap;/);
+});
+
+test("an old Zomato price stays in My order for 30 days, with the day it was checked", () => {
+  const page = openPage({ now: Date.parse("2026-12-25T10:00:00+05:30"), prices: { "0-9": { zomatoPrice: 248, priceDate: "2026-12-19", hasOptions: 0 } } });
+  page.set("0-9", "", 2);
+  const on = (day) => {
+    page.clock.now = Date.parse(day + "T10:00:00+05:30");
+    page.set("0-9", "", 2); // keeps the list itself from clearing after 24 hours
+    return { html: page.run("sheetInside(orderLines())"), total: page.sum().total, menu: page.run('priceLabel(menu.find((m) => m.id === "0-9"))') };
+  };
+  assert.match(on("2026-12-25").html, /<small>Zomato ₹248 each</);
+  const old = on("2026-12-26");
+  assert.match(old.html, /<small>₹248 each, checked 19 Dec</);
+  assert.equal(old.total, 496, "the total is not blank");
+  assert.match(old.html, /Some prices were last checked more than a week ago, so they may have changed\./);
+  assert.equal(old.menu, "Ask at the shop", "the menu still shows only fresh prices");
+  assert.equal(on("2027-01-18").total, 496, "30 days");
+  const gone = on("2027-01-19");
+  assert.equal(gone.total, 0);
+  assert.match(gone.html, /No Zomato price right now/);
+  assert.doesNotMatch(gone.html, /₹248|last checked/);
 });

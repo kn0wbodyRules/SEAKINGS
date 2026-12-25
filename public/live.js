@@ -19,7 +19,7 @@ document.addEventListener("click", (e) => {
   else if (a.id === "ask") countAction("guide");
 });
 // The shop's own price first: what the owner entered, then the printed shop menu.
-// Without one, a single fixed Zomato price under 7 days old (fixedPrice in sales.js).
+// Without one, a single fixed Zomato price under 7 days old (the same rule as fixedPrice in sales.js).
 // Otherwise say so. Never guess.
 let pricesChecked = false;
 const packSizes = ["500 ml", "1 L"];
@@ -37,9 +37,16 @@ function shopPrice(m, size = "") {
       );
   return printed ? { from: "Shop", inr: printed.inr } : null;
 }
-// Only a fresh, single price. Zomato's saved price for a dessert with sizes isn't the price of one size.
-function zomatoPriceOf(m, size = "") {
-  return pricesChecked && !size && !isPack(m) && fixedPrice(m) ? { from: "Zomato", inr: m.zomatoPrice } : null;
+// Zomato's saved price for a dessert with sizes isn't the price of one size, so it is never used as one.
+// The menu shows prices under 7 days old. My order keeps them for 30, with the day they were checked.
+function zomatoPriceOf(m, size = "", days = 6) {
+  if (!pricesChecked || size || isPack(m) || m.hasOptions !== 0) return null;
+  const inr = m.zomatoPrice,
+    checked = Date.parse(m.priceDate + "T00:00:00+05:30"),
+    age = Math.floor((Date.now() - checked) / 86400000);
+  if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= days)) return null;
+  const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return { from: "Zomato", inr, checked: age > 6 ? day : "" };
 }
 const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
 function priceLabel(m) {
