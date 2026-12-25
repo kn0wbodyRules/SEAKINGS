@@ -58,10 +58,29 @@ function pageFor(hash, known) {
   if (page === "item") return menu.some((m) => m.id === id) ? ["item", id] : ["menu", ""];
   return known.includes(page) ? [page, id] : ["home", ""];
 }
-// Every word has to be there, in any order.
+const menuWords = (m) => (m.name + " " + m.c.name).toLowerCase();
+// How many letters must be added, dropped or changed to turn one word into the other.
+function lettersApart(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+// "browny" for "brownie": one slip in a short word, two in a longer one, and the first letter right.
+function nearly(word, other) {
+  return word.length > 3 && word[0] === other[0] && lettersApart(word, other) <= (word.length < 6 ? 1 : 2);
+}
+// Every word has to be there, in any order. Only a word found nowhere on the menu is treated as a slip.
 function menuMatches(m, query) {
-  const text = (m.name + " " + m.c.name).toLowerCase();
-  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+  const text = menuWords(m);
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word) || (!menu.some((x) => menuWords(x).includes(word)) && text.split(/[^\p{L}]+/u).some((other) => nearly(word, other))));
 }
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>

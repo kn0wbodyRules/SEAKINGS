@@ -145,3 +145,13 @@ test("the phone menu closes whenever the page changes", () => {
 test("flavour finder results show their price", () => {
   assert.match(read("finder.js"), /<h3>\$\{m\.name\} ↗<\/h3><\/a><strong data-stock="\$\{m\.id\}">\$\{stockLabel\(m\)\}<\/strong>\$\{orderControl\(m\)\}/);
 });
+
+test("search forgives small spelling mistakes, but doesn't invent matches", () => {
+  const found = (query) => [...run(`menu.filter((m) => menuMatches(m, ${JSON.stringify(query)})).map((m) => m.name)`)];
+  for (const [typed, right] of [["browny", "brownie"], ["choclate", "chocolate"], ["strawbery", "strawberry"], ["vanila", "vanilla"], ["mago falooda", "mango falooda"], ["butterscoch", "butterscotch"], ["pistha", "pista"], ["faluda", "falooda"]]) {
+    assert.deepEqual(found(typed), found(right), typed);
+    assert.ok(found(right).length > 0);
+  }
+  assert.equal(["pizza", "burger", "biryani", "xyz"].flatMap(found).length, 0);
+  assert.equal(found("mango").length, 3, "a word spelled right only finds itself");
+});
