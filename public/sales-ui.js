@@ -90,12 +90,14 @@ function salesDisplay(result, products, text) {
         (n > 1 ? " = ₹" + p.shopPrice * n : "") +
         (p.status === "sold_out" ? " · Sold out" : "") +
         (both ? " · Zomato " + (p.delivery ? "₹" + p.delivery * n : "—") : "");
-      html +=
+      html += chatPick(
+        p.id,
         '<div class="counter-item"><strong>' +
-        escape(name) +
-        "</strong>" +
-        escape(price) +
-        "</div>";
+          escape(name) +
+          "</strong>" +
+          escape(price) +
+          "</div>",
+      );
       lines.push(name + " — " + price);
     }
     if (both && tool === "group" && choices.every((p) => p.delivery))
@@ -123,6 +125,7 @@ function salesDisplay(result, products, text) {
         <div class="food"><img src="assets/${photoPath}.webp" alt=""></div>
         <div class="amounts"><div>${say("Shop","கடை","Kadai")}<strong>₹${subtotal}</strong></div><div>Zomato<strong>₹${quantity * product.delivery}</strong></div></div>
         <b>${savings}</b>
+        ${chatPick(product.id, "Add to my order")}
         <small>${say("Estimated prices before fees.", "கட்டணங்களுக்கு முன் தோராய விலை.", "Fees ku munnaadi estimate.")}</small>
         ${maps.replace("Open in Maps ↗","Get directions")}
         <div class="more-actions">${copy}${order}</div>
@@ -191,7 +194,7 @@ function salesDisplay(result, products, text) {
       tool === "compare" ? salesFlavours(item).join(" + ") : "";
     const status = item.status === "sold_out" ? " · Sold out in shop" : "";
     html +=
-      itemRow(menu.find((m) => m.id === item.id)) +
+      chatPick(item.id, itemRow(menu.find((m) => m.id === item.id))) +
       "<small>" +
       quantity +
       amount +

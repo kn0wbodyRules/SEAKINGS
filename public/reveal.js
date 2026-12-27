@@ -13,7 +13,8 @@ const strokes = [
   "M318 174 Q300 145 306 189 Q301 211 290 201 Q289 184 319 185",
 ];
 function solarMark() {
-  return `<span class="radiance"></span><img class="solar" src="assets/sun.webp" alt=""><svg class="script" viewBox="35 125 290 110" aria-hidden="true">
+  // The still logo holds the place until the sun lands on it.
+  return `<img class="stillLogo" src="assets/seakings-logo.png" alt=""><span class="radiance"></span><img class="solar" src="assets/sun.webp" alt=""><svg class="script" viewBox="35 125 290 110" aria-hidden="true">
  <defs>
  <mask id="hand" maskUnits="userSpaceOnUse" x="35" y="125" width="290" height="110">
  ${strokes.map((d) => `<path d="${d}" pathLength="1" fill="none" stroke="white" stroke-width="22" stroke-linecap="round" stroke-dasharray="1 1" stroke-dashoffset="1"/>`).join("")}
@@ -98,6 +99,7 @@ function motion() {
   fly(sun, x, y, width);
   sun.style.clipPath = `inset(0 0 ${Math.max(0, 50 - ((horizon - y) * 100) / width)}% 0)`;
   sun.style.opacity = at(0.002, 0.04);
+  brand.querySelector(".stillLogo").style.opacity = 1 - at(0.6, 0.645);
   sun.style.filter = `brightness(${1.52 - 0.7 * flight}) saturate(${0.84 + 0.25 * flight})`;
   const phone = w < 760;
   const wordWidth = Math.min(w * (phone ? 0.75 : 0.398), 640);
@@ -127,7 +129,5 @@ function motion() {
   script.style.opacity = at(0.06, 0.09);
   header.classList.toggle("solid", p >= 0.7);
   header.classList.toggle("arriving", p < 0.7);
-  brand.style.pointerEvents = p >= 0.7 ? "auto" : "none";
-  brand.tabIndex = p >= 0.7 ? 0 : -1;
   revealCopy(hero, p);
 }

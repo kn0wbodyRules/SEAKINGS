@@ -205,6 +205,7 @@ test("the existing chat form renders the no-match reply and links real matches",
     const document = { createElement: () => ({ remove() {} }) };
     const link = (path, name) => '<a href="#' + path + '">' + name + '</a>';
     const itemRow = (item) => link("item/" + item.id, item.name);
+    const chatPick = (_, inside) => inside, chatPicks = () => "";
     const order = "Order on Zomato";
     ${fs.readFileSync(new URL("./public/guide-chat.js", import.meta.url), "utf8")}
     ${formHandler}

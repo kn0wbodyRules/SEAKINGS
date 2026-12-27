@@ -378,3 +378,22 @@ test("tables become plain lines, and 'I can't compare' is replaced by the two pr
   assert.deepEqual(both.sales.ids, ["0-9"]);
   assert.doesNotMatch(both.text, /can't compare/);
 });
+
+test("asking how to order several desserts explains My order, in the customer's language", async () => {
+  const seen = model("should not be asked");
+  for (const [message, words] of [
+    ["how do I order 3 different ice creams?", /Tap \+ .*My order/],
+    ["How can I order multiple items together", /Tap \+ .*My order/],
+    ["neraya items epdi order pannradhu?", /\+ .*tap pannunga.*My order/],
+    ["நிறைய ஐட்டம் எப்படி ஆர்டர் பண்றது?", /\+ .*My order/],
+  ]) {
+    const help = await ask(message);
+    assert.match(help.text, words, message);
+    assert.doesNotMatch(help.text, /(?:order|items) (?:is|are|was|were) placed|we.ll order/i);
+  }
+  assert.equal(seen.length, 0, "it always gets the same true answer, without using the AI");
+  const other = model("Sure!");
+  for (const message of ["mango falooda", "how do I plan a birthday party order?", "how long does an order take?", "in what order do you serve?"]) await ask(message);
+  assert.equal(other.length, 4);
+  assert.match(other[0].messages[0].content, /My order/, "the AI knows about it too");
+});

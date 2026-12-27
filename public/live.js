@@ -19,36 +19,55 @@ document.addEventListener("click", (e) => {
   else if (a.id === "ask") countAction("guide");
 });
 // The shop's own price first: what the owner entered, then the printed shop menu.
-// Without one, a single fixed Zomato price under 7 days old (fixedPrice in sales.js).
+// Without one, a single fixed Zomato price under 7 days old (the same rule as fixedPrice in sales.js).
 // Otherwise say so. Never guess.
 let pricesChecked = false;
 const packSizes = ["500 ml", "1 L"];
 const isPack = (m) => m.name.endsWith(" · Family Pack");
-// One price for one dessert, or for one size of a Family Pack. The menu and My order both use this.
-function priceOf(m, size = "") {
+// The sizes to ask about: always for Family Packs, and for others once Zomato's sizes are known.
+const sizesOf = (m) => (isPack(m) ? packSizes : m.hasOptions === 1 ? (m.zomatoSizes || []).map((x) => x.size) : []);
+// One price for one dessert, or for one size of a Family Pack. The menu and My order both use these.
+function shopPrice(m, size = "") {
   if (!pricesChecked) return null;
   // The owner's price has no size, so it can't be the price of one size.
-  if (m.price) return size ? null : { from: "In shop", inr: m.price };
+  if (m.price) return size ? null : { from: "Shop", inr: m.price };
   // The printed menu lists each pack by size, on its own page. One piece is not a pack.
   const printed = m.unmatched
     ? null
     : printedRows.find((r) =>
         size ? r.page === "F14" && r.name + " · Family Pack" === m.name && r.variant === size : r.productId === m.id,
       );
-  if (printed) return { from: "Shop menu", inr: printed.inr };
-  return !size && fixedPrice(m) ? { from: "Zomato price", inr: m.zomatoPrice } : null;
+  return printed ? { from: "Shop", inr: printed.inr } : null;
 }
+// Zomato's saved price for a dessert with sizes isn't the price of one size, so it is never used as one.
+// The menu shows prices under 7 days old. My order keeps them for 30, with the day they were checked.
+function zomatoPriceOf(m, size = "", days = 6) {
+  if (!pricesChecked) return null;
+  const single = !size && !isPack(m) && m.hasOptions === 0,
+    row = single ? { price: m.zomatoPrice, observed: m.priceDate } : m.zomatoSizes?.find((x) => x.size === size);
+  if (!row) return null;
+  const inr = row.price,
+    checked = Date.parse(row.observed + "T00:00:00+05:30"),
+    age = Math.floor((Date.now() - checked) / 86400000);
+  if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= days)) return null;
+  const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return { from: "Zomato", inr, checked: age > 6 ? day : "" };
+}
+const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
 function priceLabel(m) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
   const price = priceOf(m);
   if (price) return price.from + " ₹" + price.inr;
-  const sizes = isPack(m) ? packSizes.filter((size) => priceOf(m, size)) : [];
-  if (sizes.length) return "Shop menu " + sizes.map((size) => (size + " ₹" + priceOf(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+  for (const [from, find] of [["Shop", shopPrice], ["Zomato", zomatoPriceOf]]) {
+    const sizes = sizesOf(m).filter((size) => find(m, size));
+    if (sizes.length) return from + " " + sizes.map((size) => (size + " ₹" + find(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+  }
   return "Ask at the shop";
 }
-function stockLabel(m) {
+// "short" is for the phone menu, where the button beside the price already says Sold out.
+function stockLabel(m, short) {
   return [
-    m.status === "sold_out"
+    m.status === "sold_out" && !short
       ? "Sold out in shop"
       : m.status === "available"
         ? "Available in shop"
@@ -121,6 +140,7 @@ async function refreshCatalogue() {
       if (row?.name !== m.name) {
         console.warn("Menu name does not match, price skipped: " + m.id);
         m.zomatoPrice = m.priceDate = m.price = null;
+        m.zomatoSizes = [];
         m.status = "unknown";
         m.unmatched = true;
         continue;
@@ -129,6 +149,7 @@ async function refreshCatalogue() {
       m.zomatoPrice = row.zomatoPrice;
       m.hasOptions = row.hasOptions;
       m.priceDate = row.priceDate;
+      m.zomatoSizes = (data.zomatoSizes || []).filter((x) => x.productId === m.id);
       m.status = row.status;
       m.price = Number.isInteger(row.price) ? row.price : null;
     }
@@ -152,7 +173,7 @@ async function refreshCatalogue() {
 function showLabels() {
   document
     .querySelectorAll("[data-stock]")
-    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock))));
+    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock), "short" in el.dataset)));
   if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
   refreshOrder();
 }

@@ -16,6 +16,7 @@ function localSections() {
     `<section class="hello">${waves}<div class="k">Montfort School Road · Kattur</div><h2>Come say hello.</h2><p>${address}</p><div class="actions">${maps}${link("visit", "Plan your visit", "under")}${call}</div></section>`
   );
 }
+const quietOrder = () => order.replace("btn order", "under order");
 function detailsPage(m) {
   const { c, name } = m;
   const related = menu
@@ -30,7 +31,7 @@ function detailsPage(m) {
     productImage(m.id, name, true),
     link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
-  <div class="actions">${orderControl(m)}${order}</div>
+  <div class="actions">${orderControl(m, true)}${quietOrder()}</div>
   <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
   <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}`,
@@ -57,15 +58,37 @@ function pageFor(hash, known) {
   if (page === "item") return menu.some((m) => m.id === id) ? ["item", id] : ["menu", ""];
   return known.includes(page) ? [page, id] : ["home", ""];
 }
-// Every word has to be there, in any order.
-function menuMatches(m, query) {
-  const text = (m.name + " " + m.c.name).toLowerCase();
-  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+const menuWords = (m) => (m.name + " " + m.c.name).toLowerCase();
+// How many letters must be added, dropped or changed to turn one word into the other.
+function lettersApart(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
 }
+// "browny" for "brownie": one slip in a short word, two in a longer one, and the first letter right.
+function nearly(word, other) {
+  return word.length > 3 && word[0] === other[0] && lettersApart(word, other) <= (word.length < 6 ? 1 : 2);
+}
+// Every word has to be there, in any order. Only a word found nowhere on the menu is treated as a slip.
+function menuMatches(m, query) {
+  const text = menuWords(m);
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word) || (!menu.some((x) => menuWords(x).includes(word)) && text.split(/[^\p{L}]+/u).some((other) => nearly(word, other))));
+}
+// Phones get one short row for each dessert. Laptops keep the big photo cards.
+const phoneMenu = () => matchMedia("(max-width: 767px)");
+const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}" data-short>${stockLabel(m, true)}</strong>${orderControl(m)}</div>`;
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
- <div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}<div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
+ <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
+ ${tabs(cat?.name || "All", true)}</div><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
@@ -81,6 +104,9 @@ function menuPage(cat) {
       $(".tabs [aria-pressed=true]").parentElement.scrollLeft = 0;
     }
     show();
+    // On phones the box stays on screen, so bring the first result up under it.
+    const top = $(".menuTools")?.nextElementSibling;
+    if (phoneMenu().matches && top?.getBoundingClientRect().top < 0) top.scrollIntoView();
   };
   show();
   const tab = $(".tabs [aria-pressed=true]");

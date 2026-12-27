@@ -227,6 +227,131 @@ footer > div:last-child a {
     margin-top: 10px;
   }
 }
+/* The menu on phones: short rows, with search and categories always in reach. */
+@media (max-width: 767px) {
+  .catalogue h1 {
+    font-size: 2.4rem;
+  }
+  .catalogue .menuTools {
+    position: sticky;
+    top: var(--under-bar);
+    z-index: 5;
+    margin: 0 -6vw;
+    padding: 8px 6vw;
+    background: var(--cream);
+  }
+  /* Stuck under the top bar: cover the desserts sliding up behind it. */
+  .menuTools.stuck {
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .menuTools.stuck::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: var(--under-bar);
+    background: var(--cream);
+  }
+  .catalogue {
+    --under-bar: calc(clamp(14px, 3vh, 28px) + 62px);
+  }
+  .menuTools .actions {
+    margin: 0;
+  }
+  .menuTools .actions .under {
+    display: none; /* It is in the page list, and it would push the desserts down. */
+  }
+  .menuTools #search {
+    height: 46px;
+    padding: 8px 14px;
+  }
+  .catalogue .menuTools .tabs {
+    margin: 8px 0 0;
+  }
+  .menuTools .tabs button {
+    min-height: 40px;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+  }
+  .catalogue .count,
+  .menugroup,
+  #results {
+    scroll-margin-top: 200px;
+  }
+  .catalogue .menugroup {
+    margin-top: 20px;
+  }
+  .catalogue .menugroup h2 {
+    font-size: 1.5rem;
+    margin: 0 0 4px;
+  }
+}
+.menuRow {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 76px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.menuRow a {
+  display: contents;
+  color: inherit;
+  text-decoration: none;
+}
+.menuRow img {
+  grid-row: 1 / 3;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 13px;
+}
+.menuRow a span {
+  align-self: end;
+  font-weight: 700;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.menuRow > strong {
+  grid-column: 2;
+  align-self: start;
+  margin-top: 1px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.menuRow .orderControl {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+/* A Family Pack asking for its size needs the whole width. */
+.menuRow:has(.packQty) .orderControl {
+  grid-column: 1 / 4;
+  grid-row: 3;
+  margin-top: 8px;
+}
+.menuRow .packQty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+.menuRow .packQty > span {
+  gap: 7px;
+}
+/* Closer together, while each button is still 44px to tap. */
+.menuRow .qty b {
+  min-width: 0;
+  width: 18px;
+  margin: 0 -5px;
+}
 /* For keyboards: hidden until Tab reaches it. */
 .skip {
   position: fixed;

@@ -150,6 +150,11 @@ const placeAsk = () => {
   $("#ask").hidden =
     route === "home" &&
     scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
+  const tools = $(".menuTools");
+  tools?.classList.toggle("stuck", tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1);
+  // The dessert strip on Home is as wide as the screen, so there's no margin beside it.
+  const strip = $(".pickings")?.getBoundingClientRect();
+  $("#ask").classList.toggle("away", strip?.top < innerHeight && strip?.bottom > innerHeight - 110);
   placeBar();
 };
 function scrollUpdate() {
@@ -185,7 +190,7 @@ const menuCards = (() => {
       ready = null; // No connection? The plain links still work, and the next try loads it again.
     }));
   const warm = (e) => {
-    if (e.target.closest?.('a[href^="#menu"]')) load();
+    if (!phoneMenu().matches && e.target.closest?.('a[href^="#menu"]')) load();
   };
   ["pointerover", "touchstart", "focusin"].forEach((type) =>
     addEventListener(type, warm, { passive: true }),
@@ -227,18 +232,21 @@ function results(category, query = "") {
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
   menuCards.clear();
+  const rows = phoneMenu().matches;
   $("#results").innerHTML =
     categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="products">${items.map((m) => `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
-  menuCards.mount(matches);
+  if (!rows) menuCards.mount(matches); // The big cards' script isn't needed on phones.
   watchPhotos();
 }
+// A phone turned on its side, or a window made wider, changes between rows and cards.
+phoneMenu().addEventListener("change", () => $("#search")?.oninput());
 function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
 }
@@ -600,11 +608,11 @@ $("#query").onsubmit = async (e) => {
       .map(p => catalog.find(row => row.id === p.id))
       .filter(p => p && p.status !== "sold_out").slice(0, 3);
     const offline = () => {
-      const line = tasteReply(q, catalog, previous);
+      const line = orderHelp(raw) ?? tasteReply(q, catalog, previous);
       if (line) {
         const bubble = document.createElement("span");
         bubble.textContent = line;
-        return bubble.innerHTML;
+        return bubble.innerHTML + chatPicks(recentGuideItems.filter((p) => line.includes(p.name)));
       }
       if (/party|birthday|bulk/.test(q)) return link("party", "Plan a celebration");
       if (/\b(where|location|directions?|address|enga|near)\b/.test(q)) return maps;
@@ -688,6 +696,7 @@ history.scrollRestoration = "manual";
 let currentPath = location.hash;
 let returnPoint;
 function navigate() {
+  drawer(false);
   stopWave();
   const previous = route;
   const nextPath = location.hash;

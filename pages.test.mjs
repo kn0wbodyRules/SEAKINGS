@@ -87,7 +87,7 @@ test("typing searches the whole menu, and All keeps the text", () => {
       history: { state: null, replaceState: (_, __, to) => (at.hash = to) },
       $: (s) => (s === "#search" ? search : buttons[0]),
       document: { querySelectorAll: () => buttons },
-      tabs: () => "", link: () => "",
+      matchMedia: () => ({ matches: false }), tabs: () => "", link: () => "",
       results: (category, query) => shown.push([category, query]),
     });
     vm.runInContext(read("menu.js") + read("customer.js") + `;var currentPath = location.hash;
@@ -123,4 +123,59 @@ test("headlines leave room for the tails of g, y and p", () => {
 test("on phones there is a small gap between a dessert's title and its price", () => {
   const phone = read("customer.css").match(/@media \(max-width: 759px\) \{\s*\.text h1 \+ \[data-stock\] \{([^}]*)\}/);
   assert.match(phone[1], /display: block;\s*margin-top: 10px;/);
+});
+
+test("the top bar is there from the first moment, and the opening animation still lands on the logo", () => {
+  const html = read("index.html"), css = read("style.css"), reveal = read("reveal.js");
+  assert.match(html, /<header class="arriving">/);
+  const nav = html.match(/<nav aria-label="Main">([\s\S]*?)<\/nav>/)[1];
+  const known = Object.keys(new Function(piece("const pages = {", "};").replace("const pages =", "return") + "}")());
+  assert.deepEqual([...nav.matchAll(/href="#(\w+)"/g)].map((m) => m[1]), known, "links work before any script has run");
+  assert.doesNotMatch(css, /html:not\(\.inner\) header:has/, "it isn't hidden while the page loads");
+  assert.doesNotMatch(css, /header\.arriving :is\(nav, \.order, #toggle\) \{/, "or during the opening");
+  assert.match(reveal, /<img class="stillLogo" src="assets\/seakings-logo\.png"/);
+  assert.match(reveal, /stillLogo"\)\.style\.opacity = 1 - at\(0\.6, 0\.645\)/, "it hands over just as the sun arrives");
+  assert.doesNotMatch(reveal, /brand\.tabIndex|brand\.style\.pointerEvents/, "the logo works all the time");
+});
+
+test("the phone menu closes whenever the page changes", () => {
+  assert.match(piece("function navigate() {", "\n}"), /^function navigate\(\) \{\n  drawer\(false\);/, "links, the back button and typed addresses all come through here");
+});
+
+test("flavour finder results show their price", () => {
+  assert.match(read("finder.js"), /<h3>\$\{m\.name\} ↗<\/h3><\/a><strong data-stock="\$\{m\.id\}">\$\{stockLabel\(m\)\}<\/strong>\$\{orderControl\(m\)\}/);
+});
+
+test("search forgives small spelling mistakes, but doesn't invent matches", () => {
+  const found = (query) => [...run(`menu.filter((m) => menuMatches(m, ${JSON.stringify(query)})).map((m) => m.name)`)];
+  for (const [typed, right] of [["browny", "brownie"], ["choclate", "chocolate"], ["strawbery", "strawberry"], ["vanila", "vanilla"], ["mago falooda", "mango falooda"], ["butterscoch", "butterscotch"], ["pistha", "pista"], ["faluda", "falooda"]]) {
+    assert.deepEqual(found(typed), found(right), typed);
+    assert.ok(found(right).length > 0);
+  }
+  assert.equal(["pizza", "burger", "biryani", "xyz"].flatMap(found).length, 0);
+  assert.equal(found("mango").length, 3, "a word spelled right only finds itself");
+});
+
+test("phones get short menu rows, laptops keep the big cards", () => {
+  const results = (narrow) => {
+    const box = {}, mounted = [];
+    const scope = vm.createContext({
+      $: (s) => (s === "#results" ? box : { textContent: "" }),
+      matchMedia: () => ({ matches: narrow, addEventListener() {} }), menuCards: { clear() {}, mount: (x) => mounted.push(x.length) }, watchPhotos() {},
+      cardFace: () => "CARD", productImage: (id) => `<img src="assets/products/${id}.webp">`, stockLabel: () => "Shop ₹220", orderControl: () => "+",
+    });
+    vm.runInContext(read("menu.js") + read("customer.js") + piece("function results(", "\n}") + "\n}; results(0)", scope);
+    return { html: box.innerHTML, mounted };
+  };
+  const phone = results(true), laptop = results(false);
+  assert.equal(phone.html.match(/class="menuRow"/g).length, 12);
+  assert.match(phone.html, /<a href="#item\/0-9"><img src="assets\/products\/0-9\.webp"><span>Mango Falooda<\/span><\/a><strong data-stock="0-9" data-short>Shop ₹220<\/strong>\+/);
+  assert.deepEqual(phone.mounted, [], "the big cards' script is not loaded on phones");
+  assert.doesNotMatch(laptop.html, /menuRow/);
+  assert.equal(laptop.html.match(/CARD/g).length, 12);
+  const css = read("customer.css");
+  assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
+  assert.match(css, /-webkit-line-clamp: 2;/);
+  assert.match(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
+  assert.match(read("customer.js"), /<h1>The full menu\.<\/h1>/, "the title stays");
 });
