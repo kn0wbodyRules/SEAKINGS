@@ -1,0 +1,306 @@
+/* The curved card swipe on the menu pages. See lens.js. */
+#lens {
+  position: relative;
+  left: 50%;
+  width: 100vw;
+  height: clamp(540px, 82svh, 800px);
+  margin: 26px 0 34px -50vw;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--ink);
+  color: var(--cream);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#lens[hidden] {
+  display: none;
+}
+#lens:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: -3px;
+}
+.lensGlow {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(50% 40% at 50% 46%, #ff9b8433, transparent 70%);
+  pointer-events: none;
+}
+.lensGrain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#lens canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+}
+#lens canvas:active {
+  cursor: grabbing;
+}
+/* Words stay easy to read where they cross a bright card. */
+.lensShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#092f35d9, transparent 15%),
+    linear-gradient(transparent 58%, #092f35d9 77%, var(--ink) 90%);
+}
+.lensTop {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: clamp(18px, 3.4vw, 34px);
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.lensTop b {
+  color: var(--coral);
+}
+.lensTop span {
+  opacity: 0.7;
+}
+.lensCopy {
+  position: absolute;
+  left: 7%;
+  bottom: clamp(24px, 4vw, 44px);
+  max-width: min(660px, 62%);
+  pointer-events: none;
+}
+.lensCopy :is(a, button) {
+  pointer-events: auto;
+}
+.lensKicker {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--coral);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#lens .lensTitle {
+  margin: 0;
+  font-size: clamp(2.6rem, 4.9vw, 5.2rem);
+  line-height: 0.98;
+}
+#lens .lensTitle.long {
+  font-size: clamp(2.1rem, 3.3vw, 3.4rem);
+}
+.lensLine {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.08em 0.14em 0;
+}
+.lensWord {
+  display: inline-block;
+  white-space: nowrap;
+}
+.lensLetter {
+  display: inline-block;
+  transform: translateY(105%) rotate(6deg);
+  opacity: 0;
+  transition:
+    transform 0.9s cubic-bezier(0.2, 0.9, 0.1, 1),
+    opacity 0.6s ease;
+}
+.lensBuy {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+  margin-top: 8px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.7s ease 0.25s,
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.1, 1) 0.25s;
+}
+.in .lensLetter,
+.in .lensBuy {
+  opacity: 1;
+  transform: none;
+}
+#lens .qtyAdd:not(:disabled) {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--ink);
+}
+/* Family Pack sizes sit side by side, so they don't cover the photo. */
+#lens .packQty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+#lens .qty {
+  color: var(--ink);
+}
+#lens .qtyAdd:disabled {
+  border-color: #fff2db55;
+}
+.lensSide {
+  position: absolute;
+  right: 7%;
+  bottom: clamp(24px, 4vw, 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+}
+.lensCount {
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+.lensCount i {
+  font-style: normal;
+  opacity: 0.6;
+}
+.lensBar {
+  width: 132px;
+  height: 3px;
+  border-radius: 3px;
+  background: #fff2db2e;
+  overflow: hidden;
+}
+.lensBar i {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+  transform-origin: 0 50%;
+  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.1, 1);
+}
+.lensButtons {
+  display: flex;
+  gap: 10px;
+}
+.lensButtons button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 99px;
+  border: 1px solid #fff2db3d;
+  background: linear-gradient(#fff2db2b, #fff2db0a);
+  box-shadow:
+    inset 0 1px 0 #fff2db38,
+    0 10px 30px -10px #00161ab3;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
+    background 0.3s,
+    border-color 0.3s;
+}
+@media (hover: hover) {
+  .lensButtons button:hover {
+    transform: translateY(-2px) scale(1.06);
+    border-color: #fff2db80;
+    background: linear-gradient(#fff2db47, #fff2db14);
+  }
+}
+.lensButtons button:active {
+  transform: scale(0.94);
+}
+.lensButtons svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Only where the browser can't bend the cards. */
+#lens .lensStill {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  height: 42%;
+  width: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 14px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#lens .lensStill[hidden] {
+  display: none;
+}
+@media (max-width: 640px) {
+  #lens {
+    height: clamp(460px, calc(100svh - 280px), 600px); /* Fits between the search and the bottom bar. */
+    margin-top: 14px;
+    margin-bottom: 22px;
+  }
+  .lensCopy {
+    right: 7%;
+    max-width: none;
+    bottom: 72px;
+  }
+  #lens .lensTitle {
+    font-size: clamp(1.9rem, 9.4vw, 2.7rem);
+  }
+  #lens .lensTitle.long {
+    font-size: clamp(1.5rem, 7.4vw, 2.1rem);
+  }
+  .lensTop {
+    top: 16px;
+    font-size: 0.68rem;
+  }
+  .lensKicker {
+    margin-bottom: 6px;
+  }
+  .lensBuy {
+    margin-top: 2px;
+  }
+  .lensBuy:has(.packQty) {
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    font-size: 0.95rem;
+  }
+  .lensShade {
+    background:
+      linear-gradient(#092f35d9, transparent 15%),
+      linear-gradient(transparent 50%, #092f35d9 68%, var(--ink) 84%);
+  }
+  .lensSide {
+    left: 7%;
+    bottom: 16px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lensBar {
+    width: 96px;
+  }
+  #lens .lensStill {
+    top: 33%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lensLetter,
+  .lensBuy,
+  .lensBar i,
+  .lensButtons button {
+    transition: opacity 0.2s ease;
+    transform: none;
+  }
+  .lensBar i {
+    transition: none;
+  }
+}

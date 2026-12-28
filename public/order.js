@@ -153,7 +153,8 @@ function keepFocus(draw) {
   const { step, size, tick } = was?.dataset ?? {};
   draw();
   if (!host || document.contains(was)) return;
-  const again = document.querySelector((document.querySelector("dialog[open]") ? "dialog[open] " : "main ") + spot);
+  // The same dessert can be on the page twice, in the card swipe and in the list. Stay in the one that was tapped.
+  const again = document.contains(host) ? host : document.querySelector((document.querySelector("dialog[open]") ? "dialog[open] " : "main ") + spot);
   const same = step && again?.querySelector(`[data-step="${step}"][data-size="${size}"]:not(:disabled)`);
   (same || (tick != null && again?.querySelector("[data-tick]")) || again?.querySelector("button:not(:disabled)") || document.querySelector("dialog[open] h2"))?.focus({ preventScroll: true });
 }
