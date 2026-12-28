@@ -193,4 +193,5 @@ addEventListener("DOMContentLoaded", () => {
   initialCatalogue = refreshCatalogue();
   setInterval(refreshCatalogue, 60000);
 });
-document.addEventListener("visibilitychange", refreshCatalogue);
+// Not before every script has arrived: prices read too early are lost when the later ones start.
+document.addEventListener("visibilitychange", () => initialCatalogue && refreshCatalogue());

@@ -130,3 +130,27 @@ test("one failed load isn't shown as an answer: it tries again within seconds", 
   assert.equal(offline.label("0-0"), "Ask at the shop", "after that it says so");
   assert.equal(offline.waits.length, 3, "and goes back to trying once a minute");
 });
+
+test("hiding the page while it is still loading doesn't check prices too early", () => {
+  const events = {}, asked = [];
+  const listen = (name, run) => (events[name] = run);
+  const page = vm.createContext({
+    Date: FakeDate,
+    AbortSignal,
+    navigator: {},
+    menu: [],
+    document: { hidden: false, addEventListener: listen, querySelectorAll: () => [] },
+    addEventListener: listen,
+    setInterval() {},
+    setTimeout() {},
+    fetch: async (url) => {
+      asked.push(url);
+      throw Error("offline");
+    },
+  });
+  vm.runInContext(fs.readFileSync("public/live.js", "utf8"), page);
+  events.visibilitychange();
+  assert.deepEqual(asked, [], "the other scripts may not have arrived");
+  events.DOMContentLoaded();
+  assert.equal(asked.length, 1);
+});
