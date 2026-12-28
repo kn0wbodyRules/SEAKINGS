@@ -1,6 +1,6 @@
 // The curved card swipe on the menu pages. The middle card is flat, and cards bend and grow towards the edges.
 // Plain-JavaScript version of "3D Curved Carousel" by @kedhareswer (21st.dev), in this site's colours and fonts.
-// Drag, flick, arrow keys or the buttons. It settles on a spring and goes round and round.
+// Swipe, drag, two fingers on a trackpad, arrow keys or the wave dial. It settles on a spring and goes round and round.
 const lensWrap = (i, n) => (n > 0 ? ((i % n) + n) % n : 0);
 // Where a flick comes to rest: the nearest whole card, at most three further on.
 const lensRest = (pos, velocity, max = 3) => Math.round(pos + Math.max(-max, Math.min(max, velocity * 0.18)));
@@ -21,6 +21,13 @@ function lensPlaces(pos, w, step) {
   for (let k = Math.ceil(pos - reach); k <= pos + reach; k++) places.push(k);
   return places;
 }
+// Where the dial's orb is for a place in the row, from 0 to 1. Between the last card and the first it glides back.
+function lensAlong(pos, n) {
+  const p = lensWrap(pos, n);
+  return n < 2 ? 0 : p <= n - 1 ? p / (n - 1) : n - p;
+}
+// The dial's wave: how high it is at each point along it, in pixels from the middle.
+const lensRipple = (along) => 6 * Math.sin(along * 6 * Math.PI);
 const lensTwo = (n) => String(n).padStart(2, "0");
 
 const lensVertex = `attribute vec2 aPos;
@@ -121,7 +128,7 @@ function lensLetters(text) {
 function lensCopy(m) {
   const [name, size] = m.name.split(" · ");
   return `<span class="lensKicker">${m.c.name}${size ? " · " + size : ""}</span>
-<h2 class="lensTitle${name.length > 22 ? " long" : name.length > 17 ? " mid" : ""}"><a href="#item/${m.id}" aria-label="${m.name}"><span class="lensLine" aria-hidden="true">${lensLetters(name)}</span></a></h2>
+<h2 class="lensTitle${name.length > 22 ? " long" : name.length > 17 ? " mid" : ""}"><a href="#item/${m.id}" aria-label="${m.name}" draggable="false"><span class="lensLine" aria-hidden="true">${lensLetters(name)}</span></a></h2>
 <div class="lensBuy"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div>`;
 }
 // One edge of the section: a glowing line on a slow wave, with a softer wave behind it. Each drawing is two equal
@@ -139,17 +146,21 @@ function lensEdge(side) {
   const front = lensWave(side === "top" ? 0 : 2, 20), back = lensWave(side === "top" ? 2.4 : 4.6, 24);
   return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `<path class="glow" d="${front}"/><path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
 }
-const lensShell = (label) => `<div class="lensGlow" aria-hidden="true"></div>
+function lensDial(n) {
+  const points = Array.from({ length: 101 }, (_, i) => i * 3 + " " + (14 - lensRipple(i / 100)).toFixed(1));
+  const wave = (cls) => `<svg class="${cls}" viewBox="0 0 300 28" preserveAspectRatio="none"><path d="M${points.join("L")}"/></svg>`;
+  return `<div class="lensDial" role="slider" tabindex="0" aria-label="Move through the desserts" aria-valuemin="1" aria-valuemax="${n}">
+<b class="lensNow"></b><div class="lensRail">${wave("sea")}${wave("lit")}<span class="lensOrb"></span></div><span class="lensAll">${lensTwo(n)}</span></div>`;
+}
+const lensShell = (label, n) => `<div class="lensGlow" aria-hidden="true"></div>
 <canvas aria-hidden="true"></canvas>
 <img class="lensStill" alt="" width="310" height="310" hidden>
 <div class="lensGrain" aria-hidden="true"></div>
 ${lensEdge("top")}${lensEdge("bottom")}
-<div class="lensTop" aria-hidden="true"><b>${label}</b><span>Drag to explore</span></div>
+<div class="lensTop" aria-hidden="true"><b>${label}</b><span>Swipe to explore</span></div>
 <div class="lensRoom"></div>
 <div class="lensCopy"></div>
-<div class="lensSide">
-<div class="lensMeter" aria-hidden="true"><span class="lensCount"></span><span class="lensBar"><i></i></span></div>
-<div class="lensButtons"><button type="button" data-turn="-1" aria-label="Previous dessert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-turn="1" aria-label="Next dessert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+${lensDial(n)}
 <p class="orderSay lensSay" role="status"></p>`;
 
 const menuLens = (() => {
@@ -176,19 +187,20 @@ const menuLens = (() => {
 })();
 
 function startLens(root, items, label, start, moved) {
-  root.innerHTML = lensShell(label);
+  root.innerHTML = lensShell(label, items.length);
   root.setAttribute("aria-label", label + ", " + items.length + " desserts");
   const $in = (s) => root.querySelector(s);
-  const canvas = $in("canvas"), still = $in(".lensStill"), n = items.length;
+  const canvas = $in("canvas"), dial = $in(".lensDial"), orb = $in(".lensOrb"), lit = $in(".lit"), still = $in(".lensStill"), n = items.length;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const done = new AbortController(), on = { signal: done.signal };
   let painter = lensPainter(canvas), blank;
   let photos = new Map(); // place in the list → its photo on the graphics card
-  let W = 1, H = 1, cw = 0, ch = 1, step = 1, lift = 0;
+  let W = 1, H = 1, railWidth = 1, cw = 0, ch = 1, step = 1, lift = 0;
   let fit = { cw: 1, lift: 0 }; // The size and place the cards are moving to.
   let pos = start, vel = 0, target = start, current = -1;
   let intro = calm.matches ? 1.5 : 0, introStart = -1;
   let drag = null, raf = 0, before = 0, visible = false, stopped = false, touched = false;
+  let slid = false, wheelEnds = 0;
 
   function describe(index) {
     current = index;
@@ -198,9 +210,16 @@ function startLens(root, items, label, start, moved) {
     copy.classList.remove("in");
     copy.innerHTML = lensCopy(m);
     requestAnimationFrame(() => requestAnimationFrame(() => visible && copy.classList.add("in")));
-    $in(".lensCount").innerHTML = `${lensTwo(index + 1)} <i>/ ${lensTwo(n)}</i>`;
-    $in(".lensBar i").style.transform = `scaleX(${(index + 1) / n})`;
+    $in(".lensNow").innerHTML = `<i>${lensTwo(index + 1)}</i>`; // A new number rolls up into place.
+    dial.setAttribute("aria-valuenow", index + 1);
+    dial.setAttribute("aria-valuetext", m.name);
     if (!painter) still.src = `assets/products/${m.id}.webp`;
+  }
+  // The orb rides the wave exactly as far as the cards have moved.
+  function drawDial() {
+    const along = lensAlong(pos, n);
+    orb.style.transform = `translate(${(along * railWidth).toFixed(1)}px,${(-lensRipple(along)).toFixed(1)}px)`;
+    lit.style.clipPath = `inset(-12px ${((1 - along) * 100).toFixed(2)}% -12px -12px)`;
   }
   const photoOf = (index) => {
     let entry = photos.get(index);
@@ -283,9 +302,10 @@ function startLens(root, items, label, start, moved) {
     const index = lensWrap(Math.round(pos), n);
     if (index !== current) describe(index);
     if (painter) draw();
+    drawDial();
     if (rested) {
       before = 0;
-      if (touched) $in(".lensSay").textContent = items[index].name + ", " + (index + 1) + " of " + n;
+      if (touched && !dial.contains(document.activeElement)) $in(".lensSay").textContent = items[index].name + ", " + (index + 1) + " of " + n;
       touched = false;
     } else if (visible) raf = requestAnimationFrame(tick);
   }
@@ -298,17 +318,24 @@ function startLens(root, items, label, start, moved) {
     kick();
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, from: pos, lastX: e.clientX, lastT: e.timeStamp, flick: 0, far: 0, still: Math.abs(vel) < 0.5 };
-    canvas.setPointerCapture(e.pointerId);
+  // A swipe can start anywhere in the section, on the name too. Up and down still scrolls the page.
+  root.addEventListener("pointerdown", (e) => {
+    slid = false;
+    if (e.button !== 0 || !e.isPrimary || e.target.closest("button,.lensDial")) return;
+    clearTimeout(wheelEnds);
+    drag = { x: e.clientX, from: pos, lastX: e.clientX, lastT: e.timeStamp, flick: 0, far: 0, still: Math.abs(vel) < 0.5 };
     kick();
   }, on);
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+  root.addEventListener("pointermove", (e) => {
+    if (!drag || drag.wheel || !e.isPrimary) return;
     const seconds = Math.max(1, e.timeStamp - drag.lastT) / 1000;
     drag.flick = drag.flick * 0.6 + (-(e.clientX - drag.lastX) / step / seconds) * 0.4;
     drag.far = Math.max(drag.far, Math.abs(e.clientX - drag.x));
+    if (drag.far >= 6 && !slid) {
+      slid = true;
+      root.setPointerCapture(e.pointerId); // Keeps hold when the finger or mouse leaves the section.
+      root.classList.add("held");
+    }
     drag.lastX = e.clientX;
     drag.lastT = e.timeStamp;
     vel = drag.flick;
@@ -316,16 +343,18 @@ function startLens(root, items, label, start, moved) {
     kick();
   }, on);
   const letGo = (e) => {
-    if (!drag) return;
-    const { flick, far, still: wasStill } = drag;
+    if (!drag || drag.wheel || !e.isPrimary) return;
+    const { far, still: wasStill } = drag;
+    const flick = e.timeStamp - drag.lastT > 90 ? 0 : drag.flick; // Held still before letting go: no throw.
     drag = null;
+    root.classList.remove("held");
     if (e.type === "pointerup" && far < 6) {
       // A tap: the middle card opens its dessert, any other card comes to the middle.
       const box = canvas.getBoundingClientRect();
       const place = Math.round(pos + (e.clientX - box.left - W / 2) / step);
       const onCard = Math.abs(e.clientY - box.top - (H / 2) * (1 - lift)) < ch * 0.75;
       vel = 0;
-      if (!onCard) goTo(Math.round(pos));
+      if (!onCard || e.target.closest("a")) goTo(Math.round(pos));
       else if (place === Math.round(pos) && wasStill) location.hash = "item/" + items[lensWrap(place, n)].id;
       else goTo(place);
       return;
@@ -333,17 +362,66 @@ function startLens(root, items, label, start, moved) {
     vel = flick;
     goTo(lensRest(pos, flick));
   };
-  canvas.addEventListener("pointerup", letGo, on);
-  canvas.addEventListener("pointercancel", letGo, on);
+  addEventListener("pointerup", letGo, on);
+  addEventListener("pointercancel", letGo, on);
+  // Letting go of a swipe on the name must not open the dessert.
   root.addEventListener("click", (e) => {
-    const turn = e.target.closest("[data-turn]");
-    if (turn) goTo(Math.round(target) + Number(turn.dataset.turn));
-  }, on);
-  root.addEventListener("keydown", (e) => {
-    const turn = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!turn) return;
+    if (!slid || !e.target.closest("a") || !e.detail) return;
     e.preventDefault();
-    goTo(Math.round(target) + turn);
+    e.stopPropagation();
+  }, { ...on, capture: true });
+
+  // Two fingers sideways on a laptop's trackpad. Even a small one moves on by a card.
+  root.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.ctrlKey) return;
+    e.preventDefault(); // Also stops the browser from going back a page.
+    e.stopPropagation();
+    if (drag && !drag.wheel) return;
+    drag ??= { wheel: true, from: Math.round(pos) };
+    vel = 0;
+    pos += (e.deltaX * (e.deltaMode ? 16 : 1)) / step;
+    kick();
+    clearTimeout(wheelEnds);
+    wheelEnds = setTimeout(() => {
+      const gone = pos - drag.from;
+      const cards = Math.abs(gone) < 0.08 ? 0 : Math.sign(gone) * Math.max(1, Math.round(Math.abs(gone)));
+      goTo(drag.from + cards);
+      drag = null;
+    }, 110);
+  }, { ...on, passive: false });
+
+  // The dial: hold the orb and travel through the desserts, or tap anywhere along the wave.
+  let dialling = false;
+  const dialTo = (e, whole) => {
+    const box = $in(".lensRail").getBoundingClientRect();
+    const along = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * (n - 1);
+    goTo(Math.floor(Math.round(pos) / n) * n + (whole ? Math.round(along) : along));
+  };
+  dial.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    dialling = true;
+    dial.setPointerCapture(e.pointerId);
+    dial.classList.add("held");
+    dialTo(e);
+  }, on);
+  dial.addEventListener("pointermove", (e) => dialling && dialTo(e), on);
+  const dialDone = (e) => {
+    if (!dialling) return;
+    dialling = false;
+    dial.classList.remove("held");
+    if (e.type === "pointerup") dialTo(e, true);
+    else goTo(Math.round(target));
+  };
+  dial.addEventListener("pointerup", dialDone, on);
+  dial.addEventListener("pointercancel", dialDone, on);
+  root.addEventListener("keydown", (e) => {
+    const onDial = e.target === dial, first = Math.floor(Math.round(target) / n) * n;
+    const turn = { ArrowRight: 1, ArrowLeft: -1, ...(onDial && { ArrowUp: 1, ArrowDown: -1 }) }[e.key];
+    if (turn) goTo(Math.round(target) + turn);
+    else if (onDial && e.key === "Home") goTo(first);
+    else if (onDial && e.key === "End") goTo(first + n - 1);
+    else return;
+    e.preventDefault();
   }, on);
   // A phone may take the graphics card away from a page in the background, then give it back.
   canvas.addEventListener("webglcontextlost", (e) => {
@@ -369,6 +447,8 @@ function startLens(root, items, label, start, moved) {
     [W, H] = [w, h];
     fit = { cw: lensCard(W, room.offsetHeight)[0], lift: 1 - (room.offsetTop + room.offsetHeight / 2) / (H / 2) };
     still.style.cssText = `top:${room.offsetTop}px;height:${room.offsetHeight}px`;
+    railWidth = $in(".lensRail").clientWidth;
+    drawDial();
     if (changed) {
       const sharp = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.round(W * sharp);
@@ -396,6 +476,7 @@ function startLens(root, items, label, start, moved) {
   return () => {
     stopped = true;
     cancelAnimationFrame(raf);
+    clearTimeout(wheelEnds);
     sizes.disconnect();
     seen.disconnect();
     done.abort();

@@ -15,13 +15,15 @@
   color: var(--cream);
   user-select: none;
   -webkit-user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+}
+#lens.held,
+#lens.held :is(a, canvas) {
+  cursor: grabbing;
 }
 #lens[hidden] {
   display: none;
-}
-#lens:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: -3px;
 }
 .lensGlow {
   position: absolute;
@@ -43,11 +45,6 @@
   width: 100%;
   height: 100%;
   display: block;
-  cursor: grab;
-  touch-action: pan-y;
-}
-#lens canvas:active {
-  cursor: grabbing;
 }
 /* The glowing waves where the section meets the page. */
 .lensEdge {
@@ -213,88 +210,115 @@
 #lens .qtyAdd:disabled {
   border-color: #fff2db55;
 }
-/* Laptops: how far along on the left, the arrows on the right, level with the price. */
-.lensSide {
-  position: absolute;
-  left: 7%;
-  right: 7%;
-  bottom: var(--edge);
+/* The wave dial: the orb shows how far along you are, and can be dragged. */
+.lensDial {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
+  gap: 24px;
+  width: min(100%, 470px);
+  height: 52px;
+  margin: 14px auto 0;
+  border-radius: 26px;
+  cursor: pointer;
+  touch-action: none;
 }
-.lensButtons {
-  pointer-events: auto;
+.lensDial:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: -2px;
 }
-.lensMeter {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.lensCount {
-  font-size: 0.85rem;
-  letter-spacing: 0.14em;
+.lensNow {
+  overflow: hidden;
+  min-width: 1.75em;
+  text-align: right;
+  font: 700 1.75rem/1.2 Fraunces, Georgia, serif;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
-.lensCount i {
-  font-style: normal;
-  opacity: 0.6;
-}
-.lensBar {
-  width: 132px;
-  height: 3px;
-  border-radius: 3px;
-  background: #fff2db2e;
-  overflow: hidden;
-}
-.lensBar i {
+.lensNow i {
   display: block;
-  height: 100%;
-  background: var(--orange);
-  transform-origin: 0 50%;
-  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.1, 1);
+  font-style: normal;
+  animation: lensRoll 0.45s cubic-bezier(0.2, 0.9, 0.1, 1);
 }
-.lensButtons {
-  display: flex;
-  gap: 10px;
-}
-.lensButtons button {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 99px;
-  border: 1px solid #fff2db3d;
-  background: linear-gradient(#fff2db2b, #fff2db0a);
-  box-shadow:
-    inset 0 1px 0 #fff2db38,
-    0 10px 30px -10px #00161ab3;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition:
-    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
-    background 0.3s,
-    border-color 0.3s;
-}
-@media (hover: hover) {
-  .lensButtons button:hover {
-    transform: translateY(-2px) scale(1.06);
-    border-color: #fff2db80;
-    background: linear-gradient(#fff2db47, #fff2db14);
+@keyframes lensRoll {
+  from {
+    transform: translateY(80%);
+    opacity: 0;
   }
 }
-.lensButtons button:active {
-  transform: scale(0.94);
+.lensAll {
+  min-width: 3em;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
 }
-.lensButtons svg {
-  width: 18px;
-  height: 18px;
+.lensRail {
+  position: relative;
+  flex: 1;
+  height: 28px;
+}
+.lensRail svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lensRail path {
   fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
   stroke-linecap: round;
-  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.lensRail .sea path {
+  stroke: #fff2db3d;
+  stroke-width: 2;
+}
+.lensRail .lit {
+  filter: drop-shadow(0 0 5px var(--orange));
+}
+.lensRail .lit path {
+  stroke: var(--orange);
+  stroke-width: 3;
+}
+.lensOrb {
+  position: absolute;
+  left: -11px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+}
+.lensOrb::before,
+.lensOrb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.lensOrb::before {
+  inset: -13px;
+  background: radial-gradient(#ff6b0099, #ff9b8440 45%, transparent 70%);
+}
+.lensOrb::after {
+  background: radial-gradient(circle at 34% 28%, #fffaf2, #ffc48a 30%, var(--orange) 74%);
+  box-shadow: 0 0 0 2px #fff2db, 0 3px 10px #00161a80;
+}
+.seen .lensOrb::before {
+  animation: lensPulse 2.8s ease-in-out infinite;
+}
+@keyframes lensPulse {
+  50% {
+    transform: scale(1.3);
+  }
+}
+.lensDial.held .lensOrb::after {
+  transform: scale(1.3);
+}
+@media (hover: hover) {
+  .lensDial:hover .lensOrb::after {
+    transform: scale(1.18);
+  }
 }
 /* Only where the browser can't bend the cards. */
 #lens .lensStill {
@@ -324,7 +348,7 @@
     font-size: 0.68rem;
   }
   .lensRoom {
-    margin: 12px 0;
+    margin: 12px 0 18px;
   }
   .lensKicker {
     margin-bottom: 4px;
@@ -354,41 +378,28 @@
   #lens .packQty {
     justify-content: center;
   }
-  /* One row in the middle: arrow, how far along, arrow. */
-  .lensSide {
-    position: relative;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    justify-content: center;
-    gap: 18px;
-    margin-top: 10px;
+  .lensDial {
+    gap: 20px;
+    height: 48px;
+    margin-top: 6px;
   }
-  .lensButtons {
-    display: contents;
+  .lensNow {
+    font-size: 1.5rem;
   }
-  .lensButtons button {
-    pointer-events: auto;
-  }
-  .lensButtons button:first-child {
-    order: -1;
-  }
-  .lensBar {
-    width: 84px;
+  .lensAll {
+    min-width: 2.4em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lensEdge svg {
+  .lensEdge svg,
+  .lensNow i,
+  .seen .lensOrb::before {
     animation: none;
   }
   .lensLetter,
   .lensBuy,
-  .lensBar i,
-  .lensButtons button {
+  .lensOrb::after {
     transition: opacity 0.2s ease;
     transform: none;
-  }
-  .lensBar i {
-    transition: none;
   }
 }

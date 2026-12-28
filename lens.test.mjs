@@ -32,14 +32,14 @@ test("the name sits in the middle, with the photos kept to their own space above
     assert.ok(ch * 1.42 <= room + 2, w + " wide: a bent card still fits its space");
     assert.ok(cw > 90);
   }
-  const css = read("lens.css"), shell = vm.runInContext('lensShell("x")', page);
+  const css = read("lens.css"), shell = vm.runInContext('lensShell("x", 12)', page);
   assert.match(css, /\.lensCopy \{[^}]*text-align: center;/);
   assert.match(css, /\.lensBuy \{[^}]*justify-content: center;/);
   assert.ok(shell.indexOf("lensRoom") < shell.indexOf("lensCopy"), "photos first, then the words");
 });
 
 test("both edges are glowing waves that repeat without a jump", () => {
-  const shell = vm.runInContext('lensShell("x")', page);
+  const shell = vm.runInContext('lensShell("x", 12)', page);
   for (const side of ["top", "bottom"]) assert.match(shell, new RegExp(`class="lensEdge ${side}"`));
   assert.equal(shell.match(/class="glow"/g).length, 2);
   const heights = run("lensWave(2, 20)").slice(1).split("L").map((p) => Number(p.split(" ")[1]));
@@ -49,13 +49,23 @@ test("both edges are glowing waves that repeat without a jump", () => {
   const css = read("lens.css");
   assert.match(css, /\.lensEdge \.land \{\s*fill: var\(--cream\);/, "it joins the page's own colour");
   assert.match(css, /\.lensEdge \.glow \{\s*stroke: var\(--orange\);/);
-  assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg \{\s*animation: none;/);
+  assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg,[^{]*\{\s*animation: none;/);
+});
+
+test("a wave dial shows how far along you are, and there are no arrow buttons", () => {
+  const shell = vm.runInContext('lensShell("x", 12)', page), js = read("lens.js");
+  assert.doesNotMatch(shell, /<button/);
+  assert.match(shell, /class="lensDial" role="slider" tabindex="0" aria-label="[^"]+" aria-valuemin="1" aria-valuemax="12"/, "keyboards and screen readers can use it");
+  assert.deepEqual(run("[0, 5.5, 11, 11.5, 12, -1].map((p) => lensAlong(p, 12))"), [0, 0.5, 1, 0.5, 0, 1], "it glides back between the last card and the first");
+  assert.equal(run("lensAlong(3, 1)"), 0);
+  for (const type of ["pointerdown", "pointermove", "wheel"]) assert.ok(js.includes(`root.addEventListener("${type}"`), type + " works anywhere in the section");
+  assert.match(read("lens.css"), /#lens \{[^}]*touch-action: pan-y;/, "up and down still scrolls the page on a phone");
 });
 
 test("each card shows the dessert's name, live price and + button", () => {
   const html = vm.runInContext('lensCopy(menu.find((m) => m.name === "Cassata · Family Pack"))', page);
   const id = run('menu.find((m) => m.name === "Cassata · Family Pack").id');
-  assert.ok(html.includes(`<a href="#item/${id}" aria-label="Cassata · Family Pack">`), "screen readers get the whole name, not letters");
+  assert.ok(html.includes(`<a href="#item/${id}" aria-label="Cassata · Family Pack"`), "screen readers get the whole name, not letters");
   assert.match(html, /<span class="lensLine" aria-hidden="true">/);
   assert.ok(html.includes("Ice Creams · Family Pack</span>"));
   assert.ok(html.includes(`<strong data-stock="${id}">`), "live.js keeps the price up to date");
