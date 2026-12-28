@@ -44,7 +44,8 @@ function revealCopy(hero, p) {
   show(".k", 0.715, 0.77);
   show("p", 0.855, 0.945);
   show(".btn", 0.9, 0.97);
-  copy.querySelectorAll("svg").forEach((svg, i) => {
+  copy.querySelectorAll("h1 svg").forEach( // Only the headline: the button has a drawn arrow.
+   (svg, i) => {
     const q = p - i * 0.04;
     const line = svg.querySelector("text");
     const draw = stages(q, 0.74, 0.85);

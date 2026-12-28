@@ -846,7 +846,11 @@ function playWave(swap) {
     }
     run.pause();
     run.currentTime = 325; // The middle, fully covered.
-    swap();
+    try {
+      swap();
+    } catch (e) {
+      console.error(e); // A page that fails to draw must not leave the wave over the whole screen.
+    }
     pageReady(location.hash).then(() => wave === run && run.play());
   }
   waveTimer = requestAnimationFrame(waitForCover);
