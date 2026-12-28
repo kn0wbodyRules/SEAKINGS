@@ -88,9 +88,9 @@ function drawFinder(interactive = false, again = false) {
     <${heading} tabindex="-1">${title}</${heading}>
     <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · " + (few && results.length ? "That’s every one we have. " : "") + "Illustrative images."}</p>
     <div class="choices ${stage === 2 ? "matches" : ""}">
-    ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ↗</h3></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">↗</b></button>`).join("")}
+    ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ${icon("out")}</h3></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">${icon("out")}</b></button>`).join("")}
     </div><div class="actions">
-    ${stage ? '<button class="under" data-back>← Back</button>' : ""}
+    ${stage ? `<button class="under" data-back>${icon("left")} Back</button>` : ""}
     ${stage === 2 ? '<button data-reset class="under">Start again</button>' : '<button data-surprise class="under">Surprise me</button>'}
     ${link("menu", "Full menu", "under")}${stage !== 2 ? "" : !few ? temptButton : format !== 3 ? `<button class="tempt" data-more>${swirl}More ${tastes[taste][0].toLowerCase()}</button>` : ""}</div>
     ${stage === 2 ? '<div class="actions">' + order + maps + "</div>" : ""}</div>`;

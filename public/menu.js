@@ -1,3 +1,12 @@
+// Drawn, not typed: a typed arrow comes from the device's own fonts, and iPhones and iPads show ↗ as a blue emoji.
+const iconLines = {
+  out: "M5 19 19 5M8 5h11v11",
+  left: "M20 12H4m7-7-7 7 7 7",
+  right: "M4 12h16m-7-7 7 7-7 7",
+  down: "M12 4v16m-7-7 7 7 7-7",
+  close: "M5 5l14 14M19 5 5 19",
+};
+const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconLines[name]}"/></svg>`;
 const flavours =
   "Butterscotch|Caramel Crunch|Blackcurrant|Strawberry|Blueberry|Vanilla|Chocolate|Lychee|Mango|Pista|Raspberry|Oreo|Very Berry|Irish Coffee|Nut".split(
     "|",

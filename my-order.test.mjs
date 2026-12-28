@@ -212,7 +212,7 @@ test("Order on Zomato waits under a second, then opens the shop's page in a way 
     page.run(`countAction = (x) => spy.counted.push(x); sayOrder = (x) => spy.said.push(x); drawSheet = () => {};
       document.querySelector = (s) => (s === ".order" ? { href: "https://zomato.example/shop" } : s === "#goZomato" ? spy.button : null); goToZomato(); goToZomato();`);
     assert.equal(waits.length, 1, "a double tap opens one page");
-    assert.equal(button.textContent, "Getting your order ready…");
+    assert.equal(button.innerHTML, "Getting your order ready…");
     assert.equal(opened.length, 0);
     assert.ok(waits[0][1] >= 400 && waits[0][1] < 1000);
     waits[0][0]();
@@ -222,7 +222,7 @@ test("Order on Zomato waits under a second, then opens the shop's page in a way 
   assert.deepEqual(ok.opened, [["https://zomato.example/shop", "_blank"]]);
   assert.equal(ok.tab.opener, null, "Zomato's page can't reach back into ours");
   assert.equal(ok.where.href, undefined);
-  assert.equal(ok.button.textContent, "Order on Zomato ↗");
+  assert.equal(ok.button.innerHTML.replace(/<svg.*svg>/, "drawn arrow"), "Order on Zomato drawn arrow");
   assert.deepEqual(ok.counted, ["zomato"]);
   assert.equal(ok.page.lines().length, 1, "the list stays");
   const blocked = go(true);

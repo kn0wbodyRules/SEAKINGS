@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s),
 const order = $(".order").outerHTML,
   call = '<a class="btn outline" href="tel:+914314976731">Call the shop</a>';
 const maps =
-  '<a class="btn" href="https://www.google.com/maps/search/?api=1&query=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy" target="_blank" rel="noopener">Open in Maps ↗</a>';
+  `<a class="btn" href="https://www.google.com/maps/search/?api=1&query=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy" target="_blank" rel="noopener">Open in Maps ${icon("out")}</a>`;
 const pages = {
   home: "Home",
   menu: "Menu",
@@ -111,8 +111,8 @@ const home = () => `<section class="journey"><div class="hero">
 <div class="shade"></div><div class="heroCopy"><div class="k">Near Montfort School · Trichy</div>
 <div class="intro"><h1 aria-label="Scoops by the wave.">${strokeTitle()}</h1><p>Ice creams, faloodas and sundaes by the scoop, glass and bowl.</p></div>
 
-${link("menu", "Explore the menu ↓", "btn light")}</div>
-<button class="hint" data-explore><span>↓</span> Scroll to explore</button>
+${link("menu", "Explore the menu " + icon("down"), "btn light")}</div>
+<button class="hint" data-explore><span>${icon("down")}</span> Scroll to explore</button>
 </div></section><section id="collections"><div class="lead"><div class="k">Explore all seven collections</div><h2>What are you craving?</h2></div><div class="carousel"></div></section>
 ${localSections()}`;
 function showcase(next, dir = 1) {
@@ -122,7 +122,7 @@ function showcase(next, dir = 1) {
   node.style.background = c.color;
   node.innerHTML = `<div class="description" aria-live="polite"><div class="k">Collection 0${slide + 1} of 07 · ${c.name}</div><h2>${c.id === 4 ? "Fruit Salad with Ice Cream" : c.feature}</h2><p>${c.description}</p><div class="actions">${link("menu/" + slide, "Explore " + c.name.toLowerCase())}${link("menu", "Full menu", "under")}</div></div>
 <div class="deck"><a href="#item/${slide}-0">${photo(c)}</a><button data-move="1" aria-label="Next collection">${photo(categories[(slide + 1) % 7])}</button></div>
-<div class="controls">${tabs(c.name)}<div class="actions"><button class="arrow" aria-label="Previous collection" data-move="-1">←</button><button class="arrow" aria-label="Next collection" data-move="1">→</button></div></div>`;
+<div class="controls">${tabs(c.name)}<div class="actions"><button class="arrow" aria-label="Previous collection" data-move="-1">${icon("left")}</button><button class="arrow" aria-label="Next collection" data-move="1">${icon("right")}</button></div></div>`;
   getReady([2, 6].map((n) => categories[(slide + n) % 7].image));
   if (!reduced.matches) {
     $(".deck a").animate(
@@ -263,7 +263,7 @@ function info(page) {
     return split(
       story,
       '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration ↗", "under")}`,
+      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
     );
   if (page === "visit") return visitPage();
   if (page === "party")
