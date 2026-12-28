@@ -263,7 +263,7 @@ const menuCards = (() => {
     },
     mount(items) {
       shown = items;
-      load();
+      setTimeout(() => shown === items && load(), 1000); // After the page has opened. Until then a card is a plain link.
     },
   };
 })();
@@ -271,7 +271,11 @@ function cardFace(m, first) {
   const [name, size] = m.name.split(" · ");
   return `<a class="cardFace" href="#item/${m.id}" style="--tint:${m.c.color}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
 }
+// Opening the menu draws the first group at once. The others follow one by one, just after the page has appeared.
+// Going back to a place further down needs them all straight away.
+let wholeMenu = false, restOfMenu;
 function results(category, query = "") {
+  clearTimeout(restOfMenu);
   const matches = menu.filter(
     (m) =>
       (category < 0 || m.c.id === category) && menuMatches(m, query),
@@ -283,17 +287,26 @@ function results(category, query = "") {
   const typed = query.trim() && location.hash !== "#menu/3/family";
   menuLens.show(typed ? [] : matches, query && !typed ? "Family packs" : category < 0 ? "The full menu" : categories[category].name);
   const rows = phoneMenu().matches;
-  $("#results").innerHTML =
-    categories
+  const groups = categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
         return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
-      .join("") ||
+      .filter(Boolean);
+  const box = $("#results");
+  box.innerHTML =
+    (wholeMenu ? groups.splice(0).join("") : groups.shift()) ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
   if (!rows) menuCards.mount(matches); // The big cards' script isn't needed on phones.
   watchPhotos();
+  const next = () => {
+    if (!groups.length || !box.isConnected) return;
+    box.insertAdjacentHTML("beforeend", groups.shift());
+    watchPhotos();
+    restOfMenu = setTimeout(next, 30);
+  };
+  if (groups.length) restOfMenu = setTimeout(next, 450);
 }
 // A phone turned on its side, or a window made wider, changes between rows and cards.
 phoneMenu().addEventListener("change", () => $("#search")?.oninput());
@@ -769,7 +782,9 @@ function navigate() {
     if (nextPath !== location.hash) return;
     scrollTo(0, 0);
     if (restore?.search) searchText = restore.search;
+    wholeMenu = !!restore;
     render();
+    wholeMenu = false;
     currentPath = nextPath;
     if (restore) {
       scrollTo(0, restore.scroll);
@@ -846,7 +861,11 @@ function playWave(swap) {
     }
     run.pause();
     run.currentTime = 325; // The middle, fully covered.
-    swap();
+    try {
+      swap();
+    } catch (e) {
+      console.error(e); // A page that fails to draw must not leave the wave over the whole screen.
+    }
     pageReady(location.hash).then(() => wave === run && run.play());
   }
   waveTimer = requestAnimationFrame(waitForCover);

@@ -1,17 +1,4 @@
 /* Motion layer styles. See motion.js. */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis:not(.lenis-autoToggle).lenis-stopped {
-  overflow: clip;
-}
-.lenis [data-lenis-prevent],
-.lenis dialog,
-.lenis #drawer {
-  overscroll-behavior: contain;
-}
-
 /* Split headlines: each word clips its letters so they rise like a wave. */
 h1 .word-mask,
 h2 .word-mask {

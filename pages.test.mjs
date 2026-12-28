@@ -171,11 +171,12 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   const results = (narrow) => {
     const box = {}, mounted = [];
     const scope = vm.createContext({
+      setTimeout() {}, clearTimeout() {},
       $: (s) => (s === "#results" ? box : { textContent: "" }),
       matchMedia: () => ({ matches: narrow, addEventListener() {} }), menuCards: { clear() {}, mount: (x) => mounted.push(x.length) }, menuLens: { show() {} }, watchPhotos() {},
       cardFace: () => "CARD", productImage: (id) => `<img src="assets/products/${id}.webp">`, stockLabel: () => "Shop ₹220", orderControl: () => "+",
     });
-    vm.runInContext(read("menu.js") + read("customer.js") + piece("function results(", "\n}") + "\n}; results(0)", scope);
+    vm.runInContext(read("menu.js") + read("customer.js") + piece("let wholeMenu", "\n}\n") + "\n}; results(0)", scope);
     return { html: box.innerHTML, mounted };
   };
   const phone = results(true), laptop = results(false);
