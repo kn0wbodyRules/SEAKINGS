@@ -44,3 +44,22 @@ test("the orange wave clears even if drawing the new page fails", async () => {
   assert.equal(played.length, 1, "the wave rolls away");
   assert.equal(logged.length, 1, "and the failure is not hidden");
 });
+
+test("the browser does the scrolling, with nothing holding it back", () => {
+  assert.doesNotMatch(read("index.html") + read("motion.js").replace(/\/\/.*/g, "") + read("motion.css"), /lenis/i);
+  assert.doesNotMatch(read("motion.js"), /scrub: 0/, "the dessert strip moves with the scroll, not after it");
+  for (const file of ["app.js", "motion.js", "reveal.js", "customer.js", "order.js"])
+    assert.doesNotMatch(read(file), /addEventListener\("(wheel|touchmove)"/, file);
+});
+
+test("a weak graphics chip gets a lighter sea instead of a slow page", () => {
+  const code = piece("ocean.js", "  let quality = 1,", "\n  }\n");
+  const page = vm.createContext({});
+  const run = (js) => vm.runInContext(js, page);
+  run(code + "; let now = 1; const frames = (gap, n) => { for (let i = 0; i < n; i++) keepUp((now += gap)); }");
+  run("frames(16, 500); frames(60, 5); frames(16, 50)");
+  assert.equal(run("quality"), 1, "a short hiccup changes nothing");
+  run("frames(40, 200)");
+  assert.equal(run("quality"), 0.5);
+  assert.equal(run("halfRate"), true);
+});

@@ -3,13 +3,12 @@
 // - GSAP ScrollTrigger reveals for sections below the hero
 // - GSAP SplitText "wave" headlines
 // - a swipeable product showcase (pinned and scrolled sideways on laptops)
-// - Lenis smooth scroll on laptops only (phones keep native touch scroll)
+// Scrolling itself is left to the browser: a smooth-scroll script made every wheel turn arrive 0.4 seconds late.
 // - tap ripples and soft presses on buttons
 // The hero (sunrise, logo flight, WebGL sea) is left to reveal.js and ocean.js.
 (() => {
   if (!window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger, window.SplitText);
-  const laptop = matchMedia("(min-width: 900px) and (pointer: fine)");
   const picks = ["0-0", "1-14", "2-1", "0-9", "1-0", "6-8", "4-0", "5-0"];
   const skip = ".journey, .carousel, #results, #flavour-quiz, #lens";
   const revealable = [
@@ -23,43 +22,9 @@
     "footer > div",
   ].join(",");
   const headlines = "main h2, .split h1, .page > h1";
-  let ctx = null,
-    lenis = null;
+  let ctx = null;
 
-  // ---------- Smooth scroll (laptops only) ----------
-  const tick = (time) => lenis?.raf(time * 1000);
-  function startLenis() {
-    if (lenis || !window.Lenis || reduced.matches || !laptop.matches) return;
-    lenis = new Lenis({
-      autoRaf: false,
-      lerp: 0.09,
-      allowNestedScroll: true,
-      // Chat, drawer and sideways lists keep their own native scrolling.
-      prevent: (node) =>
-        node.matches?.("dialog, #drawer, .tabs, .strip, #messages"),
-    });
-    lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-  }
-  function stopLenis() {
-    if (!lenis) return;
-    gsap.ticker.remove(tick);
-    gsap.ticker.lagSmoothing(500, 33);
-    lenis.destroy();
-    lenis = null;
-  }
-  const syncLenis = () => (reduced.matches || !laptop.matches ? stopLenis() : startLenis());
-  laptop.addEventListener("change", syncLenis);
-  reduced.addEventListener("change", () => {
-    syncLenis();
-    enhance();
-  });
-  // Pause page scrolling while Ask Seakings is open.
-  new MutationObserver(() => {
-    if (!lenis) return;
-    $("#guide").open ? lenis.stop() : lenis.start();
-  }).observe($("#guide"), { attributes: true, attributeFilter: ["open"] });
+  reduced.addEventListener("change", () => enhance());
 
   // ---------- Product showcase ----------
   function showcaseSection() {
@@ -112,7 +77,7 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
           start: "top top",
           end: () => "+=" + distance(),
           pin: true,
-          scrub: 0.6,
+          scrub: true, // Moves with the hand, not after it.
           invalidateOnRefresh: true,
         },
       });
@@ -217,8 +182,6 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
   render = function () {
     ctx?.revert();
     ctx = null;
-    // navigate() has just jumped to the top; keep Lenis in step with it.
-    lenis?.scrollTo(scrollY, { immediate: true, force: true });
     baseRender();
     enhance();
   };
@@ -241,7 +204,6 @@ ${link("menu", "See all 109 on the menu", "under")}</section>`;
     { passive: true },
   );
 
-  startLenis();
   enhance();
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
   addEventListener("load", () => ScrollTrigger.refresh());

@@ -12,6 +12,21 @@ function startOcean(hero) {
     request,
     visible = true,
     light = 0;
+  // A weak graphics chip draws a softer sea, then every other frame, so scrolling stays smooth.
+  let quality = 1,
+    late = 0,
+    last = 0,
+    halfRate = false,
+    skip = false;
+  function keepUp(now) {
+    const gap = last ? now - last : 0;
+    last = now;
+    late = gap > 21 && gap < 400 ? late + 1 : Math.max(0, late - 0.5);
+    if (late < 12) return;
+    late = 0;
+    if (quality > 0.5) quality = Math.max(0.5, quality * 0.75);
+    else halfRate = true;
+  }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     schedule();
@@ -21,8 +36,10 @@ function startOcean(hero) {
     if (!stopped && visible && paint && !request)
       request = requestAnimationFrame((t) => {
         request = 0;
-        if (!visible || stopped) return;
-        paint(t / 1000, light);
+        if (!visible || stopped) return void (last = 0);
+        keepUp(t);
+        skip = halfRate && !skip;
+        if (!skip) paint(t / 1000, light);
         if (!reduced.matches) schedule();
       });
   }
@@ -146,7 +163,7 @@ function startOcean(hero) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
-      const scale = Math.min(devicePixelRatio, 1.5, 1550 / w);
+      const scale = Math.min(devicePixelRatio, 1.5, 1550 / w) * quality;
       if (
         canvas.width !== Math.round(w * scale) ||
         canvas.height !== Math.round(h * scale)
