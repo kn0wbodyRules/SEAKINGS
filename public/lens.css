@@ -1,0 +1,410 @@
+/* The curved card swipe on the menu pages. See lens.js. */
+#lens {
+  --edge: 84px;
+  position: relative;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: clamp(620px, 92svh, 900px);
+  margin: 10px 0 14px -50vw;
+  padding: var(--edge) 7vw;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--ink);
+  color: var(--cream);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+}
+#lens.held,
+#lens.held :is(a, canvas) {
+  cursor: grabbing;
+}
+#lens[hidden] {
+  display: none;
+}
+.lensGlow {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(50% 40% at 50% 46%, #ff9b8433, transparent 70%);
+  pointer-events: none;
+}
+.lensGrain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#lens canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The glowing waves where the section meets the page. */
+.lensEdge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--edge);
+  pointer-events: none;
+}
+.lensEdge.bottom {
+  top: auto;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+.lensEdge svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(200%, 1900px);
+  height: 100%;
+  overflow: visible;
+  animation: lensDrift 26s linear infinite paused;
+}
+.lensEdge .back {
+  height: 128%;
+  animation-duration: 38s;
+  animation-direction: reverse;
+}
+.seen .lensEdge svg {
+  animation-play-state: running;
+}
+@keyframes lensDrift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.lensEdge path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.lensEdge .land {
+  fill: var(--cream);
+}
+.lensEdge .mist {
+  fill: #ff9b8426;
+}
+.lensEdge .thin {
+  stroke: #ff9b8499;
+  stroke-width: 1.5;
+}
+.lensEdge .glow {
+  stroke: var(--orange);
+  stroke-width: 16;
+  filter: blur(11px);
+}
+.lensEdge .line {
+  stroke: var(--orange);
+  stroke-width: 3;
+}
+.lensTop {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.lensTop b {
+  color: var(--coral);
+}
+.lensTop span {
+  opacity: 0.7;
+}
+/* The photos fill this space and no more, so they never reach the words. */
+.lensRoom {
+  flex: 1;
+  min-height: 0;
+  margin: 18px 0;
+  pointer-events: none;
+}
+.lensCopy {
+  position: relative;
+  text-align: center;
+  pointer-events: none;
+}
+.lensCopy :is(a, button) {
+  pointer-events: auto;
+}
+.lensKicker {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--coral);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+/* Always the same height, so the photos don't move when a longer name comes up. */
+#lens .lensTitle {
+  display: grid;
+  place-content: center;
+  height: clamp(2.9rem, 4.9vw, 4.9rem);
+  margin: 0;
+  font-size: clamp(2.5rem, 4.2vw, 4.2rem);
+  line-height: 1;
+}
+#lens .lensTitle.long {
+  font-size: clamp(1.81rem, 3.05vw, 3.05rem);
+}
+.lensLine {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.08em 0.16em;
+}
+.lensWord {
+  display: inline-block;
+  white-space: nowrap;
+}
+.lensLetter {
+  display: inline-block;
+  transform: translateY(105%) rotate(6deg);
+  opacity: 0;
+  transition:
+    transform 0.9s cubic-bezier(0.2, 0.9, 0.1, 1),
+    opacity 0.6s ease;
+}
+.lensBuy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 44px;
+  margin-top: 8px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.7s ease 0.25s,
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.1, 1) 0.25s;
+}
+.in .lensLetter,
+.in .lensBuy {
+  opacity: 1;
+  transform: none;
+}
+#lens .qtyAdd:not(:disabled) {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--ink);
+}
+/* Family Pack sizes sit side by side, so they don't cover the photo. */
+#lens .packQty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+#lens .qty {
+  color: var(--ink);
+}
+#lens .qtyAdd:disabled {
+  border-color: #fff2db55;
+}
+/* The wave dial: the orb shows how far along you are, and can be dragged. */
+.lensDial {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 470px);
+  height: 52px;
+  margin: 14px auto 0;
+  border-radius: 26px;
+  cursor: pointer;
+  touch-action: none;
+}
+.lensDial:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: -2px;
+}
+.lensNow {
+  overflow: hidden;
+  min-width: 1.75em;
+  text-align: right;
+  font: 700 1.75rem/1.2 Fraunces, Georgia, serif;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.lensNow i {
+  display: block;
+  font-style: normal;
+  animation: lensRoll 0.45s cubic-bezier(0.2, 0.9, 0.1, 1);
+}
+@keyframes lensRoll {
+  from {
+    transform: translateY(80%);
+    opacity: 0;
+  }
+}
+.lensAll {
+  min-width: 3em;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.lensRail {
+  position: relative;
+  flex: 1;
+  height: 28px;
+}
+.lensRail svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lensRail path {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.lensRail .sea path {
+  stroke: #fff2db3d;
+  stroke-width: 2;
+}
+.lensRail .lit {
+  filter: drop-shadow(0 0 5px var(--orange));
+}
+.lensRail .lit path {
+  stroke: var(--orange);
+  stroke-width: 3;
+}
+.lensOrb {
+  position: absolute;
+  left: -11px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+}
+.lensOrb::before,
+.lensOrb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.lensOrb::before {
+  inset: -13px;
+  background: radial-gradient(#ff6b0099, #ff9b8440 45%, transparent 70%);
+}
+.lensOrb::after {
+  background: radial-gradient(circle at 34% 28%, #fffaf2, #ffc48a 30%, var(--orange) 74%);
+  box-shadow: 0 0 0 2px #fff2db, 0 3px 10px #00161a80;
+}
+.seen .lensOrb::before {
+  animation: lensPulse 2.8s ease-in-out infinite;
+}
+@keyframes lensPulse {
+  50% {
+    transform: scale(1.3);
+  }
+}
+.lensDial.held .lensOrb::after {
+  transform: scale(1.3);
+}
+@media (hover: hover) {
+  .lensDial:hover .lensOrb::after {
+    transform: scale(1.18);
+  }
+}
+/* Only where the browser can't bend the cards. */
+#lens .lensStill {
+  position: absolute;
+  left: 50%;
+  width: auto;
+  aspect-ratio: 4 / 5;
+  box-sizing: border-box;
+  padding: 7px;
+  object-fit: cover;
+  border: 1px solid #fff2db66;
+  border-radius: 26px;
+  background: #fff2db1f;
+  box-shadow: 0 14px 30px #00161a80;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#lens .lensStill[hidden] {
+  display: none;
+}
+@media (max-width: 640px) {
+  #lens {
+    --edge: 46px;
+    height: clamp(505px, calc(100svh - 232px), 640px); /* About what fits between the search and the bottom bar. */
+    margin: 4px 0 8px -50vw;
+    padding: var(--edge) 7vw calc(var(--edge) * 0.9);
+  }
+  .lensEdge svg {
+    width: max(200%, 1000px);
+  }
+  .lensTop {
+    font-size: 0.68rem;
+  }
+  .lensRoom {
+    margin: 12px 0 18px;
+  }
+  .lensKicker {
+    margin-bottom: 4px;
+    font-size: 0.7rem;
+  }
+  #lens .lensTitle {
+    height: clamp(2.6rem, 12.6vw, 3.6rem);
+    font-size: clamp(1.75rem, 8.8vw, 2.5rem);
+  }
+  #lens .lensTitle.mid {
+    font-size: clamp(1.35rem, 7.1vw, 2rem);
+  }
+  #lens .lensTitle.long {
+    font-size: clamp(1.25rem, 5.9vw, 1.7rem);
+  }
+  .lensLine {
+    text-wrap: balance;
+  }
+  .lensBuy {
+    margin-top: 2px;
+  }
+  .lensBuy:has(.packQty) {
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    font-size: 0.95rem;
+  }
+  #lens .packQty {
+    justify-content: center;
+  }
+  .lensDial {
+    gap: 20px;
+    height: 48px;
+    margin-top: 6px;
+  }
+  .lensNow {
+    font-size: 1.5rem;
+  }
+  .lensAll {
+    min-width: 2.4em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lensEdge svg,
+  .lensNow i,
+  .seen .lensOrb::before {
+    animation: none;
+  }
+  .lensLetter,
+  .lensBuy,
+  .lensOrb::after {
+    transition: opacity 0.2s ease;
+    transform: none;
+  }
+}

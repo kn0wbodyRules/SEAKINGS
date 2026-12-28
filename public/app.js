@@ -232,6 +232,9 @@ function results(category, query = "") {
   $(".count").textContent =
     matches.length + " " + (matches.length === 1 ? "item" : "items");
   menuCards.clear();
+  // Someone typing wants the list, so the card swipe makes room for it.
+  const typed = query.trim() && location.hash !== "#menu/3/family";
+  menuLens.show(typed ? [] : matches, query && !typed ? "Family packs" : category < 0 ? "The full menu" : categories[category].name);
   const rows = phoneMenu().matches;
   $("#results").innerHTML =
     categories
@@ -301,6 +304,7 @@ function info(page) {
 }
 function render() {
   menuCards.clear();
+  menuLens.clear();
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");

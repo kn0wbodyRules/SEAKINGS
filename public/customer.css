@@ -108,6 +108,46 @@
   justify-content: center;
   margin-top: 24px;
 }
+/* Three more picks. The swirl turns on each tap. */
+.tempt {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 20px 8px 15px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--cream);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.tempt svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: temptSwirl 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes temptSwirl {
+  from {
+    transform: rotate(-360deg);
+  }
+}
+@media (hover: hover) {
+  .tempt:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 18px #092f3533;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tempt svg {
+    animation: none;
+  }
+}
 .choices article {
   background: #fffaf2;
   border: 1px solid var(--line);

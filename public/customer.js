@@ -88,7 +88,7 @@ const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productIm
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
  <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
- ${tabs(cat?.name || "All", true)}</div><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
+ ${tabs(cat?.name || "All", true)}</div><section id="lens" aria-roledescription="carousel" hidden></section><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";
   search.value = searchText;
@@ -105,7 +105,7 @@ function menuPage(cat) {
     }
     show();
     // On phones the box stays on screen, so bring the first result up under it.
-    const top = $(".menuTools")?.nextElementSibling;
+    const top = $(".count");
     if (phoneMenu().matches && top?.getBoundingClientRect().top < 0) top.scrollIntoView();
   };
   show();
