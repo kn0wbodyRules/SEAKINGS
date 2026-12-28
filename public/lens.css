@@ -326,8 +326,13 @@
   left: 50%;
   width: auto;
   aspect-ratio: 4 / 5;
+  box-sizing: border-box;
+  padding: 7px;
   object-fit: cover;
-  border-radius: 14px;
+  border: 1px solid #fff2db66;
+  border-radius: 26px;
+  background: #fff2db1f;
+  box-shadow: 0 14px 30px #00161a80;
   transform: translateX(-50%);
   pointer-events: none;
 }

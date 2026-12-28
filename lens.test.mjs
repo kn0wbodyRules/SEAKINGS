@@ -52,6 +52,17 @@ test("both edges are glowing waves that repeat without a jump", () => {
   assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg,[^{]*\{\s*animation: none;/);
 });
 
+test("the cards are glass: bent and split at the rim, lit by a moving light, over the untouched photo", () => {
+  const glass = vm.runInContext("lensFragment", page), js = read("lens.js");
+  assert.match(glass, /bent=vPx-n\*steep/, "the rim bends the photo");
+  assert.match(glass, /p1=u-vec2\([^)]*vX/, "the light slides as the card moves");
+  const [, reach, pull] = glass.match(/w=uSize\.x\*(\.\d+)[\s\S]*steep\*w\*(\.\d+);/);
+  assert.ok(Number(reach) < 0.12 && 2 * Number(pull) < 1, "never so strongly that the photo folds over or its toppings stretch");
+  for (const name of new Set([...(glass + vm.runInContext("lensVertex", page)).matchAll(/\bu(?!v)[A-Z]\w+/g)].map((m) => m[0])))
+    if (name !== "uTex") assert.ok(js.includes(`set("${name}"`), name + " gets a value");
+  assert.match(js, /photo\(img\)/, "the photo files are only read");
+});
+
 test("a wave dial shows how far along you are, and there are no arrow buttons", () => {
   const shell = vm.runInContext('lensShell("x", 12)', page), js = read("lens.js");
   assert.doesNotMatch(shell, /<button/);

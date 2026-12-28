@@ -30,37 +30,80 @@ function lensAlong(pos, n) {
 const lensRipple = (along) => 6 * Math.sin(along * 6 * Math.PI);
 const lensTwo = (n) => String(n).padStart(2, "0");
 
+// Each card is drawn a little larger than it is (lensHalo pixels all round), for its shadow and glow.
+const lensHalo = 30;
 const lensVertex = `attribute vec2 aPos;
 uniform vec2 uRes,uSize;uniform float uX,uBend,uVel,uIntro,uLift;
-varying vec2 vUv;varying float vX;
+varying vec2 vPx;varying float vX;
 void main(){
-  vec2 p=vec2(uX+(aPos.x-.5)*uSize.x,(aPos.y-.5)*uSize.y);
-  p.y-=(1.-uIntro)*uSize.y*.9;
+  vPx=(aPos-.5)*(uSize+${2 * lensHalo}.);
+  vec2 p=vec2(uX+vPx.x,vPx.y-(1.-uIntro)*uSize.y*.9);
   vec2 n=p/(uRes*.5);
   float x=clamp(n.x,-1.4,1.4);
   n.y*=1.+uBend*x*x;
   n.y+=uVel*.05*sin(aPos.x*3.14159)*(aPos.y-.5);
   n.x*=1.-.06*uBend*x*x;n.y+=uLift;
-  vUv=aPos;vX=x;
+  vX=x;
   gl_Position=vec4(n,0.,1.);
 }`;
+// Liquid glass: the photo lies under a thick, rounded piece of glass. The glass bends it near the rim, splits its
+// colours a little there, and catches a light that slides across as the card moves.
 const lensFragment = `precision highp float;
-uniform sampler2D uTex;uniform vec2 uSize;uniform float uAspect,uVelF,uIntroF,uShift,uReady;
-varying vec2 vUv;varying float vX;
+uniform sampler2D uTex;uniform vec2 uSize;uniform float uAspect,uVelF,uIntroF,uShift,uReady,uFocus;
+varying vec2 vPx;varying float vX;
 float box(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
-void main(){
-  float a=uSize.x/uSize.y;vec2 uv=vUv-.5;
+vec2 spot(vec2 px){
+  vec2 uv=px/uSize;float a=uSize.x/uSize.y;
   if(uAspect>a)uv.x*=a/uAspect;else uv.y*=uAspect/a;
-  uv=uv/1.12+.5;uv.x+=uShift;
-  float ca=(.0012+.0045*vX*vX)*(1.+abs(uVelF)*1.2);
-  vec3 c=vec3(texture2D(uTex,uv+vec2(ca,0.)).r,texture2D(uTex,uv).g,texture2D(uTex,uv-vec2(ca,0.)).b);
+  uv=uv/.9+.5;uv.x+=uShift; /* nearly the whole height shows inside the rim */ return clamp(uv,.004,.996);
+}
+void main(){
+  vec2 b=uSize*.5;float r=uSize.x*.15;
+  float d=box(vPx,b,r);
+  // The photo sits a little inside, with a rim of clear glass round it.
+  float edge=max(5.,uSize.x*.042),in1=box(vPx,b-edge,r-edge);
+  vec2 e=vec2(1.,0.);
+  vec2 g=vec2(box(vPx+e.xy,b,r)-box(vPx-e.xy,b,r),box(vPx+e.yx,b,r)-box(vPx-e.yx,b,r));
+  vec2 n=g/max(length(g),.001);
+  // How steep the glass is here: flat in the middle, rounding off towards the rim.
+  float w=uSize.x*.085,t=clamp(1.+in1/w,0.,1.),steep=t*t;
+  vec2 bent=vPx-n*steep*w*.36;
+  vec2 split=n*steep*w*.08+vec2((.25+1.1*vX*vX)*(1.+abs(uVelF)*1.2),0.);
+  vec3 c=vec3(texture2D(uTex,spot(bent+split)).r,texture2D(uTex,spot(bent)).g,texture2D(uTex,spot(bent-split)).b);
   c=mix(vec3(.09,.27,.3),c,uReady);
-  c*=1.-.42*min(1.,vX*vX);
-  float d=box((vUv-.5)*uSize,uSize*.5,14.);
-  c+=smoothstep(-5.,0.,d)*.10;
-  c+=.07*smoothstep(.55,1.,vUv.y)*(1.-abs(vX));
-  float al=smoothstep(.75,-.75,d)*uIntroF;
-  gl_FragColor=vec4(c*al,al);
+  c*=1.-.12*smoothstep(-uSize.x*.04,0.,in1);
+  // The rim picks up the photo's colours, blurred, and lets the background through.
+  vec2 along=vec2(-n.y,n.x)*uSize.x*.05,deep=vPx-n*(edge*1.3);
+  vec3 rim=(texture2D(uTex,spot(deep)).rgb*2.+texture2D(uTex,spot(deep+along)).rgb+texture2D(uTex,spot(deep-along)).rgb+texture2D(uTex,spot(deep-n*edge)).rgb)*.2;
+  rim=mix(vec3(.09,.27,.3),rim,uReady);
+  rim=max(mix(vec3(dot(rim,vec3(.3,.59,.11))),rim,1.5),0.)*.85+vec3(.03,.07,.07);
+  float shade=1.-.42*min(1.,vX*vX);
+  // Two lights: a bright one at the top left and a warm one opposite. They slide along the rim as the card travels.
+  vec2 u=vPx/b,p1=u-vec2(-.72-vX*1.1-uVelF,1.),p2=u-vec2(.72-vX*1.1-uVelF,-1.);
+  float cool=exp(-dot(p1,p1)*1.5),warm=exp(-dot(p2,p2)*1.8);
+  float ph=smoothstep(.7,-.7,in1);
+  float outer=smoothstep(1.5,.2,abs(d+1.)),inner=smoothstep(1.1,.1,abs(in1-.2));
+  vec3 lit=outer*(vec3(.20)+cool*vec3(1.,.98,.94)+warm*vec3(1.,.66,.44)*.8);
+  lit+=inner*(vec3(.05)+warm*vec3(1.,.8,.62)*.4+cool*.16);
+  lit+=(1.-ph)*(vec3(.03)+cool*.30+warm*vec3(1.,.58,.34)*.26);
+  // A soft gloss over the top, and a streak that crosses the card during a swipe.
+  float dome=length(vec2(u.x*.62,u.y-1.6));
+  lit+=ph*.10*smoothstep(1.3,.55,dome);
+  float line=u.x*.9+u.y*.42+1.02+vX*2.6+uVelF*1.4;
+  lit+=ph*(.12*exp(-line*line*24.)+.06*exp(-(line-.36)*(line-.36)*190.));
+  float body=ph+(1.-ph)*.42;
+  vec3 card=(c*ph+rim*(1.-ph)*.42)*shade+lit*(.55+.45*shade);
+  float solid=max(body,min(1.,max(lit.r,max(lit.g,lit.b))*(1.-ph)));
+  float al=smoothstep(.75,-.75,d);
+  // Underneath: a soft shadow, and a warm glow round the card in the middle.
+  float dark=box(vPx+vec2(0.,9.),b-4.,r),out1=max(d,0.);
+  float fade=smoothstep(${lensHalo - 1}.,${lensHalo - 14}.,out1);
+  float shadow=.42*smoothstep(22.,-6.,dark)*fade;
+  float glow=uFocus*fade*(.15*exp(-out1*.13)+.09*exp(-out1*.045));
+  vec4 under=vec4(vec3(0.,.05,.06)*shadow+vec3(1.,.50,.24)*glow,shadow+glow*.35);
+  vec4 o=vec4(min(card,1.),solid)*al;
+  o+=under*(1.-o.a);
+  gl_FragColor=o*uIntroF;
 }`;
 
 // The drawing part. Returns null when the browser can't do WebGL.
@@ -259,7 +302,9 @@ function startLens(root, items, label, start, moved) {
     set("uVelF", speed);
     set("uLift", lift);
     const near = new Set();
-    for (const k of lensPlaces(pos, W, step)) {
+    // From the sides to the middle, so the middle card's shadow falls on its neighbours.
+    const places = lensPlaces(pos, W, step).sort((a, b) => Math.abs(b - pos) - Math.abs(a - pos));
+    for (const k of places) {
       const d = k - pos, index = lensWrap(k, n), entry = photoOf(index);
       near.add(index);
       const t = Math.max(0, Math.min(1, (intro - Math.abs(d) * 0.12) / 0.6)), up = 1 - (1 - t) ** 3;
@@ -268,6 +313,7 @@ function startLens(root, items, label, start, moved) {
       set("uIntroF", up);
       set("uAspect", entry.aspect);
       set("uReady", entry.texture ? 1 : 0);
+      set("uFocus", Math.max(0, 1 - Math.abs(d) * 1.4));
       set("uShift", Math.max(-0.05, Math.min(0.05, -d * 0.035)));
       card(entry.texture ?? (blank ??= painter.photo()));
     }
