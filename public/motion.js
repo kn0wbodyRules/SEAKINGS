@@ -11,7 +11,7 @@
   gsap.registerPlugin(ScrollTrigger, window.SplitText);
   const laptop = matchMedia("(min-width: 900px) and (pointer: fine)");
   const picks = ["0-0", "1-14", "2-1", "0-9", "1-0", "6-8", "4-0", "5-0"];
-  const skip = ".journey, .carousel, #results, #flavour-quiz";
+  const skip = ".journey, .carousel, #results, #flavour-quiz, #lens";
   const revealable = [
     ".lead > .k",
     ".page > :not(h1):not(h2)",

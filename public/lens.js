@@ -244,6 +244,7 @@ function startLens(root, items, label, start, moved) {
   let intro = calm.matches ? 1.5 : 0, introStart = -1;
   let drag = null, raf = 0, before = 0, visible = false, stopped = false, touched = false;
   let slid = false, wheelEnds = 0;
+  let sharp = Math.min(2, devicePixelRatio || 1), late = 0;
 
   function describe(index) {
     current = index;
@@ -277,7 +278,7 @@ function startLens(root, items, label, start, moved) {
       entry.aspect = img.naturalWidth / img.naturalHeight;
       kick();
     };
-    img.onerror = () => photos.get(index) === entry && photos.delete(index); // The next move tries again.
+    img.onerror = () => photos.get(index) === entry && photos.delete(index) && setTimeout(kick, 1500); // Then try again.
     img.src = `assets/products/${items[index].id}.webp`;
     return entry;
   };
@@ -329,8 +330,22 @@ function startLens(root, items, label, start, moved) {
     step = cw * 1.14;
     return there;
   }
+  function sizeCanvas() {
+    canvas.width = Math.round(W * sharp);
+    canvas.height = Math.round(H * sharp);
+    painter?.gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  // A slow phone draws a slightly softer picture instead of a jerky one. Ten late frames in a row-ish decide it.
+  function keepUp(gap) {
+    late = gap > 24 && gap < 400 ? late + 1 : Math.max(0, late - 0.5);
+    if (late < 10 || sharp <= 1) return;
+    late = 0;
+    sharp = Math.max(1, sharp * 0.75);
+    sizeCanvas();
+  }
   function tick(time) {
     raf = 0;
+    if (before) keepUp(time - before);
     const dt = before ? Math.min(0.05, (time - before) / 1000) : 1 / 60;
     before = time;
     const fits = settle(calm.matches ? 1 : Math.min(1, dt * 10));
@@ -496,10 +511,7 @@ function startLens(root, items, label, start, moved) {
     railWidth = $in(".lensRail").clientWidth;
     drawDial();
     if (changed) {
-      const sharp = Math.min(2, devicePixelRatio || 1);
-      canvas.width = Math.round(W * sharp);
-      canvas.height = Math.round(H * sharp);
-      painter?.gl.viewport(0, 0, canvas.width, canvas.height);
+      sizeCanvas();
       settle(1);
       if (visible && painter) draw(); // Setting the size wipes the picture, so draw it again at once.
     }

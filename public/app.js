@@ -47,7 +47,8 @@ function firstPhotos(hash) {
   const [page, id] = hash.slice(1).split("/");
   const ids =
     page === "menu"
-      ? menu.filter((m) => !id || String(m.c.id) === id).slice(0, 4).map((m) => m.id)
+      ? // The middle card of the swipe, then its neighbours. It goes round, so the last ones sit on the left.
+        ((all) => [...new Set([0, 1, -1, 2, -2, 3].map((i) => all.at(i)?.id))].filter(Boolean))(menu.filter((m) => !id || String(m.c.id) === id))
       : page === "item" && menu.some((m) => m.id === id)
         ? [id]
         : ({ story: ["story"], party: ["party"], finder: ["1-0", "berries", "tropical", "classics"] })[page] || [];
@@ -82,6 +83,16 @@ function watchPhotos() {
     .querySelectorAll('img[loading="lazy"]:not(.rmc-slide)')
     .forEach((img) => nearPhotos.observe(img.closest(".strip") || img));
 }
+// A photo that failed on a weak connection gets one more try, so no empty box stays behind.
+addEventListener(
+  "error",
+  ({ target: img }) => {
+    if (!img.matches?.("main img") || img.dataset.again || !img.getAttribute("src")) return;
+    img.dataset.again = "1";
+    setTimeout(() => (img.src = img.getAttribute("src")), 1500);
+  },
+  true,
+);
 addEventListener("load", () => {
   watchPhotos();
   // Then the first photos of the other pages, one page at a time. Not on data saver or a
