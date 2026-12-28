@@ -9,9 +9,10 @@ function lensSpring(pos, vel, target, dt, omega = 11) {
   const v = vel + ((target - pos) * omega * omega - vel * 2 * omega) * dt;
   return [pos + v * dt, v];
 }
-// Upright cards, taking a smaller share of a wide screen.
-function lensCard(w, h) {
-  const cw = Math.min(w < 640 ? w * 0.56 : w * 0.22, h * 0.34);
+// Upright cards that fit the space above the name. A card near the side of the screen is 1.42 times as tall
+// as the middle one, so that is what has to fit.
+function lensCard(w, room) {
+  const cw = Math.min(w * (w < 640 ? 0.56 : w < 1100 ? 0.32 : 0.22), room / 1.42 / 1.25);
   return [Math.round(cw), Math.round(cw * 1.25)];
 }
 // The places in the row that can be seen. Two desserts still fill a wide screen, because the row repeats.
@@ -120,17 +121,34 @@ function lensLetters(text) {
 function lensCopy(m) {
   const [name, size] = m.name.split(" · ");
   return `<span class="lensKicker">${m.c.name}${size ? " · " + size : ""}</span>
-<h2 class="lensTitle${name.length > 22 ? " long" : ""}"><a href="#item/${m.id}" aria-label="${m.name}"><span class="lensLine" aria-hidden="true">${lensLetters(name)}</span></a></h2>
+<h2 class="lensTitle${name.length > 22 ? " long" : name.length > 17 ? " mid" : ""}"><a href="#item/${m.id}" aria-label="${m.name}"><span class="lensLine" aria-hidden="true">${lensLetters(name)}</span></a></h2>
 <div class="lensBuy"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div>`;
+}
+// One edge of the section: a glowing line on a slow wave, with a softer wave behind it. Each drawing is two equal
+// halves, so it can slide by one half and start again without a jump.
+function lensWave(phase, tall) {
+  const points = [];
+  for (let x = 0; x <= 2400; x += 15) {
+    const turn = (x / 1200) * 2 * Math.PI;
+    points.push(x + " " + (46 + tall * (0.72 * Math.sin(2 * turn + phase) + 0.28 * Math.sin(3 * turn + 2 * phase))).toFixed(1));
+  }
+  return "M" + points.join("L");
+}
+const lensDrawing = (cls, inside) => `<svg class="${cls}" viewBox="0 0 2400 100" preserveAspectRatio="none">${inside}</svg>`;
+function lensEdge(side) {
+  const front = lensWave(side === "top" ? 0 : 2, 20), back = lensWave(side === "top" ? 2.4 : 4.6, 24);
+  return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `<path class="glow" d="${front}"/><path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
 }
 const lensShell = (label) => `<div class="lensGlow" aria-hidden="true"></div>
 <canvas aria-hidden="true"></canvas>
 <img class="lensStill" alt="" width="310" height="310" hidden>
-<div class="lensGrain" aria-hidden="true"></div><div class="lensShade" aria-hidden="true"></div>
+<div class="lensGrain" aria-hidden="true"></div>
+${lensEdge("top")}${lensEdge("bottom")}
 <div class="lensTop" aria-hidden="true"><b>${label}</b><span>Drag to explore</span></div>
+<div class="lensRoom"></div>
 <div class="lensCopy"></div>
 <div class="lensSide">
-<span class="lensCount" aria-hidden="true"></span><span class="lensBar" aria-hidden="true"><i></i></span>
+<div class="lensMeter" aria-hidden="true"><span class="lensCount"></span><span class="lensBar"><i></i></span></div>
 <div class="lensButtons"><button type="button" data-turn="-1" aria-label="Previous dessert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-turn="1" aria-label="Next dessert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
 <p class="orderSay lensSay" role="status"></p>`;
 
@@ -166,7 +184,8 @@ function startLens(root, items, label, start, moved) {
   const done = new AbortController(), on = { signal: done.signal };
   let painter = lensPainter(canvas), blank;
   let photos = new Map(); // place in the list → its photo on the graphics card
-  let W = 1, H = 1, cw = 1, ch = 1, step = 1, lift = 0;
+  let W = 1, H = 1, cw = 0, ch = 1, step = 1, lift = 0;
+  let fit = { cw: 1, lift: 0 }; // The size and place the cards are moving to.
   let pos = start, vel = 0, target = start, current = -1;
   let intro = calm.matches ? 1.5 : 0, introStart = -1;
   let drag = null, raf = 0, before = 0, visible = false, stopped = false, touched = false;
@@ -235,10 +254,21 @@ function startLens(root, items, label, start, moved) {
     }
     tidy(near);
   }
+  // The cards glide to a new size, when a Family Pack asks which size and needs another line.
+  function settle(part) {
+    cw += (fit.cw - cw) * part;
+    lift += (fit.lift - lift) * part;
+    const there = Math.abs(fit.cw - cw) < 0.2 && Math.abs(fit.lift - lift) < 0.0005;
+    if (there) ({ cw, lift } = fit);
+    ch = cw * 1.25;
+    step = cw * 1.14;
+    return there;
+  }
   function tick(time) {
     raf = 0;
     const dt = before ? Math.min(0.05, (time - before) / 1000) : 1 / 60;
     before = time;
+    const fits = settle(calm.matches ? 1 : Math.min(1, dt * 10));
     // It runs a little past 1, so the cards furthest out finish rising too.
     if (intro < 1.5) {
       if (introStart < 0) introStart = time;
@@ -248,7 +278,7 @@ function startLens(root, items, label, start, moved) {
       if (calm.matches || !painter) [pos, vel] = [target, 0];
       else [pos, vel] = lensSpring(pos, vel, target, dt);
     }
-    const rested = !drag && Math.abs(target - pos) < 0.0005 && Math.abs(vel) < 0.001 && (intro >= 1.5 || !painter);
+    const rested = !drag && fits && Math.abs(target - pos) < 0.0005 && Math.abs(vel) < 0.001 && (intro >= 1.5 || !painter);
     if (rested) pos = target;
     const index = lensWrap(Math.round(pos), n);
     if (index !== current) describe(index);
@@ -333,21 +363,25 @@ function startLens(root, items, label, start, moved) {
     if (!painter && current >= 0) still.src = `assets/products/${items[current].id}.webp`;
   }
 
-  const sizes = new ResizeObserver(([{ contentRect: r }]) => {
-    W = Math.max(1, r.width);
-    H = Math.max(1, r.height);
-    const sharp = Math.min(2, devicePixelRatio || 1);
-    canvas.width = Math.round(W * sharp);
-    canvas.height = Math.round(H * sharp);
-    [cw, ch] = lensCard(W, H);
-    step = cw * 1.14;
-    lift = W < 640 ? 0.3 : 0.15;
-    painter?.gl.viewport(0, 0, canvas.width, canvas.height);
-    if (visible && painter) draw(); // Setting the size wipes the picture, so draw it again at once.
+  const room = $in(".lensRoom");
+  const sizes = new ResizeObserver(() => {
+    const w = Math.max(1, root.clientWidth), h = Math.max(1, root.clientHeight), changed = w !== W || h !== H;
+    [W, H] = [w, h];
+    fit = { cw: lensCard(W, room.offsetHeight)[0], lift: 1 - (room.offsetTop + room.offsetHeight / 2) / (H / 2) };
+    still.style.cssText = `top:${room.offsetTop}px;height:${room.offsetHeight}px`;
+    if (changed) {
+      const sharp = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(W * sharp);
+      canvas.height = Math.round(H * sharp);
+      painter?.gl.viewport(0, 0, canvas.width, canvas.height);
+      settle(1);
+      if (visible && painter) draw(); // Setting the size wipes the picture, so draw it again at once.
+    }
     kick();
   });
   const seen = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    root.classList.toggle("seen", visible); // The waves only move while someone can see them.
     if (!visible) return;
     $in(".lensCopy").classList.add("in");
     before = 0;
@@ -356,6 +390,7 @@ function startLens(root, items, label, start, moved) {
   showStill();
   describe(lensWrap(start, n));
   sizes.observe(root);
+  sizes.observe(room);
   seen.observe(root);
 
   return () => {

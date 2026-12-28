@@ -1,10 +1,14 @@
 /* The curved card swipe on the menu pages. See lens.js. */
 #lens {
+  --edge: 84px;
   position: relative;
   left: 50%;
+  display: flex;
+  flex-direction: column;
   width: 100vw;
-  height: clamp(540px, 82svh, 800px);
-  margin: 26px 0 34px -50vw;
+  height: clamp(620px, 92svh, 900px);
+  margin: 10px 0 14px -50vw;
+  padding: var(--edge) 7vw;
   overflow: hidden;
   isolation: isolate;
   background: var(--ink);
@@ -45,20 +49,67 @@
 #lens canvas:active {
   cursor: grabbing;
 }
-/* Words stay easy to read where they cross a bright card. */
-.lensShade {
+/* The glowing waves where the section meets the page. */
+.lensEdge {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--edge);
   pointer-events: none;
-  background:
-    linear-gradient(#092f35d9, transparent 15%),
-    linear-gradient(transparent 58%, #092f35d9 77%, var(--ink) 90%);
+}
+.lensEdge.bottom {
+  top: auto;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+.lensEdge svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(200%, 1900px);
+  height: 100%;
+  overflow: visible;
+  animation: lensDrift 26s linear infinite paused;
+}
+.lensEdge .back {
+  height: 128%;
+  animation-duration: 38s;
+  animation-direction: reverse;
+}
+.seen .lensEdge svg {
+  animation-play-state: running;
+}
+@keyframes lensDrift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.lensEdge path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.lensEdge .land {
+  fill: var(--cream);
+}
+.lensEdge .mist {
+  fill: #ff9b8426;
+}
+.lensEdge .thin {
+  stroke: #ff9b8499;
+  stroke-width: 1.5;
+}
+.lensEdge .glow {
+  stroke: var(--orange);
+  stroke-width: 16;
+  filter: blur(11px);
+}
+.lensEdge .line {
+  stroke: var(--orange);
+  stroke-width: 3;
 }
 .lensTop {
-  position: absolute;
-  left: 7%;
-  right: 7%;
-  top: clamp(18px, 3.4vw, 34px);
+  position: relative;
   display: flex;
   justify-content: space-between;
   font-size: 0.75rem;
@@ -73,11 +124,16 @@
 .lensTop span {
   opacity: 0.7;
 }
+/* The photos fill this space and no more, so they never reach the words. */
+.lensRoom {
+  flex: 1;
+  min-height: 0;
+  margin: 18px 0;
+  pointer-events: none;
+}
 .lensCopy {
-  position: absolute;
-  left: 7%;
-  bottom: clamp(24px, 4vw, 44px);
-  max-width: min(660px, 62%);
+  position: relative;
+  text-align: center;
   pointer-events: none;
 }
 .lensCopy :is(a, button) {
@@ -85,25 +141,29 @@
 }
 .lensKicker {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   color: var(--coral);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+/* Always the same height, so the photos don't move when a longer name comes up. */
 #lens .lensTitle {
+  display: grid;
+  place-content: center;
+  height: clamp(2.9rem, 4.9vw, 4.9rem);
   margin: 0;
-  font-size: clamp(2.6rem, 4.9vw, 5.2rem);
-  line-height: 0.98;
+  font-size: clamp(2.5rem, 4.2vw, 4.2rem);
+  line-height: 1;
 }
 #lens .lensTitle.long {
-  font-size: clamp(2.1rem, 3.3vw, 3.4rem);
+  font-size: clamp(1.81rem, 3.05vw, 3.05rem);
 }
 .lensLine {
   display: block;
   overflow: hidden;
-  padding: 0 0.08em 0.14em 0;
+  padding: 0 0.08em 0.16em;
 }
 .lensWord {
   display: inline-block;
@@ -120,6 +180,7 @@
 .lensBuy {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 18px;
   min-height: 44px;
   margin-top: 8px;
@@ -152,13 +213,23 @@
 #lens .qtyAdd:disabled {
   border-color: #fff2db55;
 }
+/* Laptops: how far along on the left, the arrows on the right, level with the price. */
 .lensSide {
   position: absolute;
+  left: 7%;
   right: 7%;
-  bottom: clamp(24px, 4vw, 44px);
+  bottom: var(--edge);
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.lensButtons {
+  pointer-events: auto;
+}
+.lensMeter {
+  display: flex;
+  align-items: center;
   gap: 16px;
 }
 .lensCount {
@@ -229,13 +300,11 @@
 #lens .lensStill {
   position: absolute;
   left: 50%;
-  top: 40%;
-  height: 42%;
   width: auto;
   aspect-ratio: 4 / 5;
   object-fit: cover;
   border-radius: 14px;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 #lens .lensStill[hidden] {
@@ -243,27 +312,36 @@
 }
 @media (max-width: 640px) {
   #lens {
-    height: clamp(460px, calc(100svh - 280px), 600px); /* Fits between the search and the bottom bar. */
-    margin-top: 14px;
-    margin-bottom: 22px;
+    --edge: 46px;
+    height: clamp(505px, calc(100svh - 232px), 640px); /* About what fits between the search and the bottom bar. */
+    margin: 4px 0 8px -50vw;
+    padding: var(--edge) 7vw calc(var(--edge) * 0.9);
   }
-  .lensCopy {
-    right: 7%;
-    max-width: none;
-    bottom: 72px;
-  }
-  #lens .lensTitle {
-    font-size: clamp(1.9rem, 9.4vw, 2.7rem);
-  }
-  #lens .lensTitle.long {
-    font-size: clamp(1.5rem, 7.4vw, 2.1rem);
+  .lensEdge svg {
+    width: max(200%, 1000px);
   }
   .lensTop {
-    top: 16px;
     font-size: 0.68rem;
   }
+  .lensRoom {
+    margin: 12px 0;
+  }
   .lensKicker {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
+    font-size: 0.7rem;
+  }
+  #lens .lensTitle {
+    height: clamp(2.6rem, 12.6vw, 3.6rem);
+    font-size: clamp(1.75rem, 8.8vw, 2.5rem);
+  }
+  #lens .lensTitle.mid {
+    font-size: clamp(1.35rem, 7.1vw, 2rem);
+  }
+  #lens .lensTitle.long {
+    font-size: clamp(1.25rem, 5.9vw, 1.7rem);
+  }
+  .lensLine {
+    text-wrap: balance;
   }
   .lensBuy {
     margin-top: 2px;
@@ -273,26 +351,36 @@
     gap: 2px 18px;
     font-size: 0.95rem;
   }
-  .lensShade {
-    background:
-      linear-gradient(#092f35d9, transparent 15%),
-      linear-gradient(transparent 50%, #092f35d9 68%, var(--ink) 84%);
+  #lens .packQty {
+    justify-content: center;
   }
+  /* One row in the middle: arrow, how far along, arrow. */
   .lensSide {
-    left: 7%;
-    bottom: 16px;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+    position: relative;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 10px;
+  }
+  .lensButtons {
+    display: contents;
+  }
+  .lensButtons button {
+    pointer-events: auto;
+  }
+  .lensButtons button:first-child {
+    order: -1;
   }
   .lensBar {
-    width: 96px;
-  }
-  #lens .lensStill {
-    top: 33%;
+    width: 84px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .lensEdge svg {
+    animation: none;
+  }
   .lensLetter,
   .lensBuy,
   .lensBar i,

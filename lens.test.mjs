@@ -26,6 +26,32 @@ test("a flick stops on a whole card, three further at most, without bouncing pas
   assert.ok(Math.max(...path) < 1.001);
 });
 
+test("the name sits in the middle, with the photos kept to their own space above it", () => {
+  for (const [w, room] of [[360, 230], [768, 560], [1280, 300], [1440, 470], [1920, 520]]) {
+    const [cw, ch] = run(`lensCard(${w}, ${room})`);
+    assert.ok(ch * 1.42 <= room + 2, w + " wide: a bent card still fits its space");
+    assert.ok(cw > 90);
+  }
+  const css = read("lens.css"), shell = vm.runInContext('lensShell("x")', page);
+  assert.match(css, /\.lensCopy \{[^}]*text-align: center;/);
+  assert.match(css, /\.lensBuy \{[^}]*justify-content: center;/);
+  assert.ok(shell.indexOf("lensRoom") < shell.indexOf("lensCopy"), "photos first, then the words");
+});
+
+test("both edges are glowing waves that repeat without a jump", () => {
+  const shell = vm.runInContext('lensShell("x")', page);
+  for (const side of ["top", "bottom"]) assert.match(shell, new RegExp(`class="lensEdge ${side}"`));
+  assert.equal(shell.match(/class="glow"/g).length, 2);
+  const heights = run("lensWave(2, 20)").slice(1).split("L").map((p) => Number(p.split(" ")[1]));
+  const half = (heights.length - 1) / 2;
+  for (let i = 0; i <= half; i++) assert.equal(heights[i], heights[i + half]);
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 25, "a real curve");
+  const css = read("lens.css");
+  assert.match(css, /\.lensEdge \.land \{\s*fill: var\(--cream\);/, "it joins the page's own colour");
+  assert.match(css, /\.lensEdge \.glow \{\s*stroke: var\(--orange\);/);
+  assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg \{\s*animation: none;/);
+});
+
 test("each card shows the dessert's name, live price and + button", () => {
   const html = vm.runInContext('lensCopy(menu.find((m) => m.name === "Cassata · Family Pack"))', page);
   const id = run('menu.find((m) => m.name === "Cassata · Family Pack").id');
