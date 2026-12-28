@@ -173,11 +173,12 @@ const itemRow = (m) =>
     `${productImage(m.id)}<span>${m.name}</span>`,
     "itemrow",
   );
-// The menu's photo cards run on React (morph.js, by far the biggest script), and
-// only the menu page needs them. So they load when someone reaches for the menu.
-// Until a card has its photo, cardFace shows the dessert as a plain link that looks the same.
+// The menu's photo cards open to show a line about the dessert. That runs on React (morph.js, by far the biggest
+// script), and a hundred of those cards at once made tablets and laptops stutter. So every card starts as cardFace,
+// a plain link that looks the same, and only the one someone points at or taps wakes up.
 const menuCards = (() => {
-  let ready, shown;
+  let ready, shown, finger = false, resting, queue = Promise.resolve();
+  const awake = new Set();
   const load = () =>
     (ready ??= new Promise((done, failed) => {
       const script = document.createElement("script");
@@ -189,37 +190,72 @@ const menuCards = (() => {
     }).catch(() => {
       ready = null; // No connection? The plain links still work, and the next try loads it again.
     }));
-  const warm = (e) => {
-    if (!phoneMenu().matches && e.target.closest?.('a[href^="#menu"]')) load();
+  const allAsleep = () => {
+    window.MenuMorph?.clear();
+    awake.forEach((slot) => slot.classList.remove("live"));
+    awake.clear();
   };
-  ["pointerover", "touchstart", "focusin"].forEach((type) =>
-    addEventListener(type, warm, { passive: true }),
+  async function wake(slot) {
+    if (awake.has(slot) || !window.MenuMorph || !slot.isConnected) return;
+    if (awake.size > 7) allAsleep();
+    awake.add(slot);
+    const card = slot.querySelector(".cardLive"), m = shown?.find((m) => m.id === card.dataset.card);
+    if (!m) return;
+    // mount() starts every card marked data-product, so only this one may be marked.
+    card.dataset.product = m.id;
+    window.MenuMorph.mount([m]);
+    for (let n = 0; n < 30 && !card.firstChild; n++) await new Promise((done) => setTimeout(done, 16));
+    delete card.dataset.product;
+  }
+  const inTurn = (slot) => (queue = queue.then(() => wake(slot)));
+  addEventListener("pointerdown", (e) => (finger = e.pointerType !== "mouse"), { passive: true, capture: true });
+  main.addEventListener("pointerover", (e) => {
+    const slot = e.pointerType === "mouse" && e.target.closest(".morphSlot");
+    if (!slot || awake.has(slot)) return;
+    clearTimeout(resting); // Cards passing under a still mouse while scrolling don't count.
+    resting = setTimeout(() => slot.matches(":hover") && inTurn(slot), 70);
+  });
+  main.addEventListener("click", (e) => {
+    const slot = e.target.closest(".cardFace")?.parentNode;
+    if (!slot || !finger || !e.detail || !window.MenuMorph) return; // Otherwise it's a link to the dessert.
+    e.preventDefault();
+    slot.dataset.tapped = "";
+    inTurn(slot);
+  });
+  // Swap to the live card only once its photo can be drawn, so the photo never blinks.
+  main.addEventListener(
+    "load",
+    ({ target }) => {
+      if (!target.matches(".rmc-slide")) return;
+      target.decoding = "sync";
+      target
+        .decode()
+        .catch(() => {})
+        .then(() => {
+          const slot = target.closest(".morphSlot"), card = target.closest(".rmc-card");
+          if (!slot) return;
+          slot.classList.add("live");
+          // Pass on what woke it: the tap, or the mouse that is already over it.
+          const tapped = "tapped" in slot.dataset;
+          delete slot.dataset.tapped;
+          if (tapped) card.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
+          else if (slot.matches(":hover")) card.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+        });
+    },
+    true,
   );
   return {
     clear() {
       shown = null;
-      window.MenuMorph?.clear();
+      clearTimeout(resting);
+      allAsleep();
     },
     mount(items) {
       shown = items;
-      // They may have left the menu or changed the filter while the script loaded.
-      load().then(() => shown === items && window.MenuMorph?.mount(items));
+      load();
     },
   };
 })();
-// Swap to the live card only once its photo can be drawn, so the photo never blinks.
-main.addEventListener(
-  "load",
-  ({ target }) => {
-    if (!target.matches(".rmc-slide")) return;
-    target.decoding = "sync";
-    target
-      .decode()
-      .catch(() => {})
-      .then(() => target.closest(".morphSlot")?.classList.add("live"));
-  },
-  true,
-);
 function cardFace(m, first) {
   const [name, size] = m.name.split(" · ");
   return `<a class="cardFace" href="#item/${m.id}" style="--tint:${m.c.color}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
@@ -241,7 +277,7 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";

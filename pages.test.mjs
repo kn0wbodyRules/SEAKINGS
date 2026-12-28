@@ -184,6 +184,13 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   assert.deepEqual(phone.mounted, [], "the big cards' script is not loaded on phones");
   assert.doesNotMatch(laptop.html, /menuRow/);
   assert.equal(laptop.html.match(/CARD/g).length, 12);
+  // A hundred React cards at once made scrolling stutter: none may start until someone reaches for it.
+  assert.doesNotMatch(laptop.html, /data-product/);
+  assert.equal(laptop.html.match(/data-card="/g).length, 12);
+  const cards = piece("const menuCards", "\n})();");
+  assert.match(cards, /slot\.matches\(":hover"\) && inTurn\(slot\)/);
+  assert.match(cards, /if \(awake\.size > 7\) allAsleep\(\)/);
+  assert.doesNotMatch(cards.slice(cards.indexOf("mount(items)")), /MenuMorph/, "showing the menu starts none");
   const css = read("customer.css");
   assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
   assert.match(css, /-webkit-line-clamp: 2;/);
