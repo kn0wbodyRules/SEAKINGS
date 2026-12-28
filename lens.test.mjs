@@ -41,14 +41,15 @@ test("the name sits in the middle, with the photos kept to their own space above
 test("both edges are glowing waves that repeat without a jump", () => {
   const shell = vm.runInContext('lensShell("x", 12)', page);
   for (const side of ["top", "bottom"]) assert.match(shell, new RegExp(`class="lensEdge ${side}"`));
-  assert.equal(shell.match(/class="glow"/g).length, 2);
+  assert.equal(shell.match(/class="glow"/g).length, 10, "five soft lines on each edge");
+  assert.doesNotMatch(read("lens.css"), /filter: (?!none)|mix-blend-mode/, "iPhones and iPads don't blur inside a drawing, and it is slow");
   const heights = run("lensWave(2, 20)").slice(1).split("L").map((p) => Number(p.split(" ")[1]));
   const half = (heights.length - 1) / 2;
   for (let i = 0; i <= half; i++) assert.equal(heights[i], heights[i + half]);
   assert.ok(Math.max(...heights) - Math.min(...heights) > 25, "a real curve");
   const css = read("lens.css");
   assert.match(css, /\.lensEdge \.land \{\s*fill: var\(--cream\);/, "it joins the page's own colour");
-  assert.match(css, /\.lensEdge \.glow \{\s*stroke: var\(--orange\);/);
+  assert.match(css, /\.lensEdge \.glow \{[^}]*stroke: #ff6b00/);
   assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg,[^{]*\{\s*animation: none;/);
 });
 
