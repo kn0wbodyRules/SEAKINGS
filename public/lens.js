@@ -184,10 +184,13 @@ function lensWave(phase, tall) {
   }
   return "M" + points.join("L");
 }
+// A soft glow from many thin layers, faint outside and strong at the line. Each step is too small to see.
+const lensGlow = (line) =>
+  Array.from({ length: 22 }, (_, i) => `<path class="glow" d="${line}" stroke-width="${48 - i * 2}" stroke-opacity="${(0.012 + 0.075 * (i / 21) ** 2).toFixed(3)}"/>`).join("");
 const lensDrawing = (cls, inside) => `<svg class="${cls}" viewBox="0 0 2400 100" preserveAspectRatio="none">${inside}</svg>`;
 function lensEdge(side) {
   const front = lensWave(side === "top" ? 0 : 2, 20), back = lensWave(side === "top" ? 2.4 : 4.6, 24);
-  return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `${[40, 30, 21, 13, 7].map((wide) => `<path class="glow" d="${front}" stroke-width="${wide}"/>`).join("")}<path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
+  return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `${lensGlow(front)}<path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
 }
 function lensDial(n) {
   const points = Array.from({ length: 101 }, (_, i) => i * 3 + " " + (14 - lensRipple(i / 100)).toFixed(1));

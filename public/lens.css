@@ -96,8 +96,8 @@
   stroke-width: 1.5;
 }
 .lensEdge .glow {
-  /* Five see-through lines on top of each other. A real blur shows as a flat stripe on iPhones and iPads. */
-  stroke: #ff6b0026;
+  /* Many see-through lines on top of each other. A real blur shows as a flat stripe on iPhones and iPads. */
+  stroke: var(--orange);
 }
 .lensEdge .line {
   stroke: var(--orange);
