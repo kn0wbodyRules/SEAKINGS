@@ -29,7 +29,7 @@ function detailsPage(m) {
     .slice(0, 3);
   return split(
     productImage(m.id, name, true),
-    link("menu/" + c.id, "← " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
+    link("menu/" + c.id, icon("left") + " " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
   <div class="actions">${orderControl(m, true)}${quietOrder()}</div>
   <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
@@ -39,7 +39,7 @@ function detailsPage(m) {
 }
 function visitPage() {
   return split(
-    `<div class="map"><button class="btn dark" id="loadMap">Load Google Map ↗</button><small>Connects to Google Maps</small></div>`,
+    `<div class="map"><button class="btn dark" id="loadMap">Load Google Map ${icon("out")}</button><small>Connects to Google Maps</small></div>`,
     '<div class="k">Find us · Trichy</div><h1>Meet in Kattur.</h1>',
     `<p>Near Montfort School</p><address>${address}</address><p>Call <a href="tel:+914314976731">0431 497 6731</a> for today’s hours.</p><div class="actions">${maps}${call}</div><h3>Staying in?</h3><p>Check delivery to your address on Zomato.</p>${order}`,
   );
@@ -87,7 +87,7 @@ const phoneMenu = () => matchMedia("(max-width: 767px)");
 const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}" data-short>${stockLabel(m, true)}</strong>${orderControl(m)}</div>`;
 function menuPage(cat) {
   main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
- <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour ↗", "under")}</div>
+ <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour " + icon("out"), "under")}</div>
  ${tabs(cat?.name || "All", true)}</div><section id="lens" aria-roledescription="carousel" hidden></section><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";

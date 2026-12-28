@@ -343,12 +343,12 @@ setInterval(() => inOrder && !readOrder().length && refreshOrder(), 60000);
 // If one is still blocked, the same tab opens Zomato, and the list is here on the way back.
 const zomatoWait = 700;
 let goingToZomato = false;
-const zomatoLabel = () => (goingToZomato ? "Getting your order ready…" : "Order on Zomato ↗");
+const zomatoLabel = () => (goingToZomato ? "Getting your order ready…" : "Order on Zomato " + icon("out"));
 function goToZomato() {
   if (goingToZomato) return;
   const label = () => {
     const b = document.querySelector("#goZomato");
-    if (b) b.textContent = zomatoLabel();
+    if (b) b.innerHTML = zomatoLabel();
   };
   goingToZomato = true;
   label();

@@ -41,14 +41,17 @@ test("the name sits in the middle, with the photos kept to their own space above
 test("both edges are glowing waves that repeat without a jump", () => {
   const shell = vm.runInContext('lensShell("x", 12)', page);
   for (const side of ["top", "bottom"]) assert.match(shell, new RegExp(`class="lensEdge ${side}"`));
-  assert.equal(shell.match(/class="glow"/g).length, 2);
+  assert.equal(shell.match(/class="glow"/g).length, 44, "a soft glow on each edge");
+  const steps = [...shell.matchAll(/stroke-opacity="([\d.]+)"/g)].map((m) => Number(m[1]));
+  assert.ok(Math.max(...steps) < 0.1, "no layer is strong enough to show as a stripe");
+  assert.doesNotMatch(read("lens.css"), /filter: (?!none)|mix-blend-mode/, "iPhones and iPads don't blur inside a drawing, and it is slow");
   const heights = run("lensWave(2, 20)").slice(1).split("L").map((p) => Number(p.split(" ")[1]));
   const half = (heights.length - 1) / 2;
   for (let i = 0; i <= half; i++) assert.equal(heights[i], heights[i + half]);
   assert.ok(Math.max(...heights) - Math.min(...heights) > 25, "a real curve");
   const css = read("lens.css");
   assert.match(css, /\.lensEdge \.land \{\s*fill: var\(--cream\);/, "it joins the page's own colour");
-  assert.match(css, /\.lensEdge \.glow \{\s*stroke: var\(--orange\);/);
+  assert.match(css, /\.lensEdge \.glow \{[^}]*stroke: var\(--orange\)/);
   assert.match(css.slice(css.indexOf("prefers-reduced-motion")), /\.lensEdge svg,[^{]*\{\s*animation: none;/);
 });
 
@@ -61,6 +64,24 @@ test("the cards are glass: bent and split at the rim, lit by a moving light, ove
   for (const name of new Set([...(glass + vm.runInContext("lensVertex", page)).matchAll(/\bu(?!v)[A-Z]\w+/g)].map((m) => m[0])))
     if (name !== "uTex") assert.ok(js.includes(`set("${name}"`), name + " gets a value");
   assert.match(js, /photo\(img\)/, "the photo files are only read");
+});
+
+test("a slow phone gets a softer picture, not a jerky one, and photos that failed come back", () => {
+  const js = read("lens.js"), app = read("app.js");
+  const keepUp = js.slice(js.indexOf("  function keepUp("), js.indexOf("  function tick("));
+  const phone = vm.createContext({ sharp: 2, late: 0, resized: 0, sizeCanvas() { phone.resized++; } });
+  vm.runInContext(keepUp, phone);
+  const frames = (gap, n) => vm.runInContext(`for (let i = 0; i < ${n}; i++) keepUp(${gap})`, phone);
+  frames(8, 300);
+  frames(30, 4);
+  assert.equal(phone.sharp, 2, "a short hiccup changes nothing");
+  frames(8, 20);
+  frames(40, 60);
+  assert.equal(phone.sharp, 1, "it stops at normal sharpness");
+  assert.match(js, /photos\.delete\(index\) && setTimeout\(kick, 1500\)/);
+  assert.match(app, /img\.dataset\.again = "1";/);
+  assert.match(read("motion.js"), /#flavour-quiz, #lens"/, "the headline effect leaves the card section alone");
+  for (const font of ["fraunces", "dm-sans"]) assert.match(read("index.html"), new RegExp(`rel="preload"\\s+href="assets/${font}\\.woff2"`));
 });
 
 test("a wave dial shows how far along you are, and there are no arrow buttons", () => {

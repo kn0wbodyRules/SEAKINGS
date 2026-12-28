@@ -11,7 +11,7 @@ class FakeDate extends Date {
   }
 }
 function openMenu() {
-  const warnings = [];
+  const warnings = [], waits = [];
   const page = vm.createContext({
     Date: FakeDate,
     AbortSignal,
@@ -19,6 +19,7 @@ function openMenu() {
     document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
     addEventListener() {},
     setInterval() {},
+    setTimeout: (again, wait) => waits.push({ again, wait }),
     console: { warn: (...args) => warnings.push(args.join(" ")) },
   });
   for (const file of ["menu", "live", "guide-menu", "sales", "order"])
@@ -28,6 +29,7 @@ function openMenu() {
   const products = JSON.parse(run("JSON.stringify(menu.map((m) => ({ id: m.id, name: m.name, status: 'unknown', price: null })))"));
   return {
     warnings,
+    waits,
     products,
     async load(data) {
       page.fetch = async () => {
@@ -72,6 +74,7 @@ test("prices: the shop's own first, then a fresh Zomato price, then ask at the s
   assert.match(menu.label("0-0"), /Shop ₹200/);
   const offline = openMenu();
   await offline.load(new Error("offline"));
+  await offline.load(new Error("offline"));
   assert.equal(offline.label("0-0"), "Ask at the shop");
 });
 
@@ -110,4 +113,20 @@ test("in a phone row, Sold out is said once and the price stays", async () => {
   await menu.load({ products: menu.products, printed: [], version: "1" });
   assert.equal(menu.run("stockLabel(menu[0], true)"), "Shop ₹240");
   assert.equal(menu.label("0-0"), "Sold out in shop · Shop ₹240", "cards and dessert pages are unchanged");
+});
+
+test("one failed load isn't shown as an answer: it tries again within seconds", async () => {
+  const menu = openMenu();
+  await menu.load(new Error("503"));
+  assert.doesNotMatch(menu.label("0-0"), /Ask/, "still loading, as far as anyone can see");
+  assert.ok(menu.waits[0].wait <= 1500, "not a minute");
+  Object.assign(menu.products[0], { price: 200 });
+  await menu.load({ products: menu.products, printed: [], version: "1" });
+  assert.equal(menu.label("0-0"), "Shop ₹200");
+  assert.equal(menu.run("misses"), 0);
+
+  const offline = openMenu();
+  for (let i = 0; i < 6; i++) await offline.load(new Error("offline"));
+  assert.equal(offline.label("0-0"), "Ask at the shop", "after that it says so");
+  assert.equal(offline.waits.length, 3, "and goes back to trying once a minute");
 });

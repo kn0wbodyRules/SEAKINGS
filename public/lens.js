@@ -184,14 +184,17 @@ function lensWave(phase, tall) {
   }
   return "M" + points.join("L");
 }
+// A soft glow from many thin layers, faint outside and strong at the line. Each step is too small to see.
+const lensGlow = (line) =>
+  Array.from({ length: 22 }, (_, i) => `<path class="glow" d="${line}" stroke-width="${48 - i * 2}" stroke-opacity="${(0.012 + 0.075 * (i / 21) ** 2).toFixed(3)}"/>`).join("");
 const lensDrawing = (cls, inside) => `<svg class="${cls}" viewBox="0 0 2400 100" preserveAspectRatio="none">${inside}</svg>`;
 function lensEdge(side) {
   const front = lensWave(side === "top" ? 0 : 2, 20), back = lensWave(side === "top" ? 2.4 : 4.6, 24);
-  return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `<path class="glow" d="${front}"/><path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
+  return `<div class="lensEdge ${side}" aria-hidden="true">${lensDrawing("back", `<path class="mist" d="${back}V0H0Z"/><path class="thin" d="${back}"/>`)}${lensDrawing("front", `${lensGlow(front)}<path class="land" d="${front}V-5H0Z"/><path class="line" d="${front}"/>`)}</div>`;
 }
 function lensDial(n) {
   const points = Array.from({ length: 101 }, (_, i) => i * 3 + " " + (14 - lensRipple(i / 100)).toFixed(1));
-  const wave = (cls) => `<svg class="${cls}" viewBox="0 0 300 28" preserveAspectRatio="none"><path d="M${points.join("L")}"/></svg>`;
+  const wave = (cls) => `<svg class="${cls}" viewBox="0 0 300 28" preserveAspectRatio="none">${cls === "lit" ? `<path class="halo" d="M${points.join("L")}"/>` : ""}<path d="M${points.join("L")}"/></svg>`;
   return `<div class="lensDial" role="slider" tabindex="0" aria-label="Move through the desserts" aria-valuemin="1" aria-valuemax="${n}">
 <b class="lensNow"></b><div class="lensRail">${wave("sea")}${wave("lit")}<span class="lensOrb"></span></div><span class="lensAll">${lensTwo(n)}</span></div>`;
 }
@@ -244,6 +247,7 @@ function startLens(root, items, label, start, moved) {
   let intro = calm.matches ? 1.5 : 0, introStart = -1;
   let drag = null, raf = 0, before = 0, visible = false, stopped = false, touched = false;
   let slid = false, wheelEnds = 0;
+  let sharp = Math.min(2, devicePixelRatio || 1), late = 0;
 
   function describe(index) {
     current = index;
@@ -277,7 +281,7 @@ function startLens(root, items, label, start, moved) {
       entry.aspect = img.naturalWidth / img.naturalHeight;
       kick();
     };
-    img.onerror = () => photos.get(index) === entry && photos.delete(index); // The next move tries again.
+    img.onerror = () => photos.get(index) === entry && photos.delete(index) && setTimeout(kick, 1500); // Then try again.
     img.src = `assets/products/${items[index].id}.webp`;
     return entry;
   };
@@ -329,8 +333,22 @@ function startLens(root, items, label, start, moved) {
     step = cw * 1.14;
     return there;
   }
+  function sizeCanvas() {
+    canvas.width = Math.round(W * sharp);
+    canvas.height = Math.round(H * sharp);
+    painter?.gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  // A slow phone draws a slightly softer picture instead of a jerky one. Ten late frames in a row-ish decide it.
+  function keepUp(gap) {
+    late = gap > 24 && gap < 400 ? late + 1 : Math.max(0, late - 0.5);
+    if (late < 10 || sharp <= 1) return;
+    late = 0;
+    sharp = Math.max(1, sharp * 0.75);
+    sizeCanvas();
+  }
   function tick(time) {
     raf = 0;
+    if (before) keepUp(time - before);
     const dt = before ? Math.min(0.05, (time - before) / 1000) : 1 / 60;
     before = time;
     const fits = settle(calm.matches ? 1 : Math.min(1, dt * 10));
@@ -496,10 +514,7 @@ function startLens(root, items, label, start, moved) {
     railWidth = $in(".lensRail").clientWidth;
     drawDial();
     if (changed) {
-      const sharp = Math.min(2, devicePixelRatio || 1);
-      canvas.width = Math.round(W * sharp);
-      canvas.height = Math.round(H * sharp);
-      painter?.gl.viewport(0, 0, canvas.width, canvas.height);
+      sizeCanvas();
       settle(1);
       if (visible && painter) draw(); // Setting the size wipes the picture, so draw it again at once.
     }

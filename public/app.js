@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s),
 const order = $(".order").outerHTML,
   call = '<a class="btn outline" href="tel:+914314976731">Call the shop</a>';
 const maps =
-  '<a class="btn" href="https://www.google.com/maps/search/?api=1&query=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy" target="_blank" rel="noopener">Open in Maps ↗</a>';
+  `<a class="btn" href="https://www.google.com/maps/search/?api=1&query=Seakings+Ice+Creams+Montfort+School+Road+Kattur+Trichy" target="_blank" rel="noopener">Open in Maps ${icon("out")}</a>`;
 const pages = {
   home: "Home",
   menu: "Menu",
@@ -47,7 +47,8 @@ function firstPhotos(hash) {
   const [page, id] = hash.slice(1).split("/");
   const ids =
     page === "menu"
-      ? menu.filter((m) => !id || String(m.c.id) === id).slice(0, 4).map((m) => m.id)
+      ? // The middle card of the swipe, then its neighbours. It goes round, so the last ones sit on the left.
+        ((all) => [...new Set([0, 1, -1, 2, -2, 3].map((i) => all.at(i)?.id))].filter(Boolean))(menu.filter((m) => !id || String(m.c.id) === id))
       : page === "item" && menu.some((m) => m.id === id)
         ? [id]
         : ({ story: ["story"], party: ["party"], finder: ["1-0", "berries", "tropical", "classics"] })[page] || [];
@@ -82,6 +83,16 @@ function watchPhotos() {
     .querySelectorAll('img[loading="lazy"]:not(.rmc-slide)')
     .forEach((img) => nearPhotos.observe(img.closest(".strip") || img));
 }
+// A photo that failed on a weak connection gets one more try, so no empty box stays behind.
+addEventListener(
+  "error",
+  ({ target: img }) => {
+    if (!img.matches?.("main img") || img.dataset.again || !img.getAttribute("src")) return;
+    img.dataset.again = "1";
+    setTimeout(() => (img.src = img.getAttribute("src")), 1500);
+  },
+  true,
+);
 addEventListener("load", () => {
   watchPhotos();
   // Then the first photos of the other pages, one page at a time. Not on data saver or a
@@ -111,8 +122,8 @@ const home = () => `<section class="journey"><div class="hero">
 <div class="shade"></div><div class="heroCopy"><div class="k">Near Montfort School · Trichy</div>
 <div class="intro"><h1 aria-label="Scoops by the wave.">${strokeTitle()}</h1><p>Ice creams, faloodas and sundaes by the scoop, glass and bowl.</p></div>
 
-${link("menu", "Explore the menu ↓", "btn light")}</div>
-<button class="hint" data-explore><span>↓</span> Scroll to explore</button>
+${link("menu", "Explore the menu " + icon("down"), "btn light")}</div>
+<button class="hint" data-explore><span>${icon("down")}</span> Scroll to explore</button>
 </div></section><section id="collections"><div class="lead"><div class="k">Explore all seven collections</div><h2>What are you craving?</h2></div><div class="carousel"></div></section>
 ${localSections()}`;
 function showcase(next, dir = 1) {
@@ -122,7 +133,7 @@ function showcase(next, dir = 1) {
   node.style.background = c.color;
   node.innerHTML = `<div class="description" aria-live="polite"><div class="k">Collection 0${slide + 1} of 07 · ${c.name}</div><h2>${c.id === 4 ? "Fruit Salad with Ice Cream" : c.feature}</h2><p>${c.description}</p><div class="actions">${link("menu/" + slide, "Explore " + c.name.toLowerCase())}${link("menu", "Full menu", "under")}</div></div>
 <div class="deck"><a href="#item/${slide}-0">${photo(c)}</a><button data-move="1" aria-label="Next collection">${photo(categories[(slide + 1) % 7])}</button></div>
-<div class="controls">${tabs(c.name)}<div class="actions"><button class="arrow" aria-label="Previous collection" data-move="-1">←</button><button class="arrow" aria-label="Next collection" data-move="1">→</button></div></div>`;
+<div class="controls">${tabs(c.name)}<div class="actions"><button class="arrow" aria-label="Previous collection" data-move="-1">${icon("left")}</button><button class="arrow" aria-label="Next collection" data-move="1">${icon("right")}</button></div></div>`;
   getReady([2, 6].map((n) => categories[(slide + n) % 7].image));
   if (!reduced.matches) {
     $(".deck a").animate(
@@ -173,11 +184,12 @@ const itemRow = (m) =>
     `${productImage(m.id)}<span>${m.name}</span>`,
     "itemrow",
   );
-// The menu's photo cards run on React (morph.js, by far the biggest script), and
-// only the menu page needs them. So they load when someone reaches for the menu.
-// Until a card has its photo, cardFace shows the dessert as a plain link that looks the same.
+// The menu's photo cards open to show a line about the dessert. That runs on React (morph.js, by far the biggest
+// script), and a hundred of those cards at once made tablets and laptops stutter. So every card starts as cardFace,
+// a plain link that looks the same, and only the one someone points at or taps wakes up.
 const menuCards = (() => {
-  let ready, shown;
+  let ready, shown, finger = false, resting, queue = Promise.resolve();
+  const awake = new Set();
   const load = () =>
     (ready ??= new Promise((done, failed) => {
       const script = document.createElement("script");
@@ -189,37 +201,72 @@ const menuCards = (() => {
     }).catch(() => {
       ready = null; // No connection? The plain links still work, and the next try loads it again.
     }));
-  const warm = (e) => {
-    if (!phoneMenu().matches && e.target.closest?.('a[href^="#menu"]')) load();
+  const allAsleep = () => {
+    window.MenuMorph?.clear();
+    awake.forEach((slot) => slot.classList.remove("live"));
+    awake.clear();
   };
-  ["pointerover", "touchstart", "focusin"].forEach((type) =>
-    addEventListener(type, warm, { passive: true }),
+  async function wake(slot) {
+    if (awake.has(slot) || !window.MenuMorph || !slot.isConnected) return;
+    if (awake.size > 7) allAsleep();
+    awake.add(slot);
+    const card = slot.querySelector(".cardLive"), m = shown?.find((m) => m.id === card.dataset.card);
+    if (!m) return;
+    // mount() starts every card marked data-product, so only this one may be marked.
+    card.dataset.product = m.id;
+    window.MenuMorph.mount([m]);
+    for (let n = 0; n < 30 && !card.firstChild; n++) await new Promise((done) => setTimeout(done, 16));
+    delete card.dataset.product;
+  }
+  const inTurn = (slot) => (queue = queue.then(() => wake(slot)));
+  addEventListener("pointerdown", (e) => (finger = e.pointerType !== "mouse"), { passive: true, capture: true });
+  main.addEventListener("pointerover", (e) => {
+    const slot = e.pointerType === "mouse" && e.target.closest(".morphSlot");
+    if (!slot || awake.has(slot)) return;
+    clearTimeout(resting); // Cards passing under a still mouse while scrolling don't count.
+    resting = setTimeout(() => slot.matches(":hover") && inTurn(slot), 70);
+  });
+  main.addEventListener("click", (e) => {
+    const slot = e.target.closest(".cardFace")?.parentNode;
+    if (!slot || !finger || !e.detail || !window.MenuMorph) return; // Otherwise it's a link to the dessert.
+    e.preventDefault();
+    slot.dataset.tapped = "";
+    inTurn(slot);
+  });
+  // Swap to the live card only once its photo can be drawn, so the photo never blinks.
+  main.addEventListener(
+    "load",
+    ({ target }) => {
+      if (!target.matches(".rmc-slide")) return;
+      target.decoding = "sync";
+      target
+        .decode()
+        .catch(() => {})
+        .then(() => {
+          const slot = target.closest(".morphSlot"), card = target.closest(".rmc-card");
+          if (!slot) return;
+          slot.classList.add("live");
+          // Pass on what woke it: the tap, or the mouse that is already over it.
+          const tapped = "tapped" in slot.dataset;
+          delete slot.dataset.tapped;
+          if (tapped) card.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
+          else if (slot.matches(":hover")) card.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+        });
+    },
+    true,
   );
   return {
     clear() {
       shown = null;
-      window.MenuMorph?.clear();
+      clearTimeout(resting);
+      allAsleep();
     },
     mount(items) {
       shown = items;
-      // They may have left the menu or changed the filter while the script loaded.
-      load().then(() => shown === items && window.MenuMorph?.mount(items));
+      load();
     },
   };
 })();
-// Swap to the live card only once its photo can be drawn, so the photo never blinks.
-main.addEventListener(
-  "load",
-  ({ target }) => {
-    if (!target.matches(".rmc-slide")) return;
-    target.decoding = "sync";
-    target
-      .decode()
-      .catch(() => {})
-      .then(() => target.closest(".morphSlot")?.classList.add("live"));
-  },
-  true,
-);
 function cardFace(m, first) {
   const [name, size] = m.name.split(" · ");
   return `<a class="cardFace" href="#item/${m.id}" style="--tint:${m.c.color}">${productImage(m.id, "", first)}<span>${name}<small>${size || m.c.name}</small></span><b aria-hidden="true">View</b></a>`;
@@ -241,7 +288,7 @@ function results(category, query = "") {
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-product="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .join("") ||
     "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
@@ -263,7 +310,7 @@ function info(page) {
     return split(
       story,
       '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration ↗", "under")}`,
+      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
     );
   if (page === "visit") return visitPage();
   if (page === "party")

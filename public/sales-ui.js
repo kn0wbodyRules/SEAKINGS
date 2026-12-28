@@ -127,7 +127,7 @@ function salesDisplay(result, products, text) {
         <b>${savings}</b>
         ${chatPick(product.id, "Add to my order")}
         <small>${say("Estimated prices before fees.", "கட்டணங்களுக்கு முன் தோராய விலை.", "Fees ku munnaadi estimate.")}</small>
-        ${maps.replace("Open in Maps ↗","Get directions")}
+        ${maps.replace("Open in Maps " + icon("out"),"Get directions")}
         <div class="more-actions">${copy}${order}</div>
       </div>`;
     }

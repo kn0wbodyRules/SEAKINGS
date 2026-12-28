@@ -112,6 +112,9 @@ async function deliver(form, btn) {
     btn.disabled = false;
   }
 }
+// After a failed try, wait this long before the next one. Later tries wait for the usual minute.
+const retryWaits = [1200, 3000, 8000];
+let misses = 0;
 let tag,
   busy = false,
   lastCheck = 0;
@@ -157,15 +160,23 @@ async function refreshCatalogue() {
     tag = data.version;
     directMail = data.delivery === true;
     enableMail();
+    misses = 0;
   } catch {
     tag = null;
+    const wait = retryWaits[misses++];
+    if (wait)
+      setTimeout(() => {
+        lastCheck = 0;
+        refreshCatalogue();
+      }, wait);
     for (const m of menu) {
       // Stock can change any minute. Prices already loaded on this visit can stay.
       if (m.status !== "sold_out") m.status = "unknown";
     }
   } finally {
     busy = false;
-    pricesChecked = true;
+    // One slip isn't an answer: only say "Ask at the shop" once a second try has failed too.
+    if (misses !== 1) pricesChecked = true;
     // Also when nothing new arrived, because a Zomato price can turn 7 days old on an open page.
     if (old !== menu.map(stockLabel).join("|")) showLabels();
   }

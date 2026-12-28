@@ -32,6 +32,17 @@ test("keyboard users can skip the header and filters", () => {
   assert.match(read("customer.css"), /\.skip:not\(:focus\) \{[^}]*clip-path/, "it only shows when reached by keyboard");
 });
 
+test("no arrow or symbol is left to the device's own fonts, where it can turn into an emoji", () => {
+  for (const file of fs.readdirSync("public").filter((f) => /\.(js|html|css)$/.test(f) && f !== "morph.js")) {
+    const shown = read(file).replace(/^\s*\/\/.*$|\/\*[\s\S]*?\*\/|(?<=[;{}] )\/\/.*$/gm, "");
+    // © and ® aside, anything here could show as a coloured picture, or as an empty box.
+    assert.deepEqual([...shown.matchAll(/[\u2190-\u21ff\u2300-\u27bf\u2900-\u2bff\u{1f000}-\u{1faff}]/gu)].map((m) => m[0]), [], file);
+  }
+  const icons = JSON.parse(run('JSON.stringify(Object.keys(iconLines).map(icon))'));
+  assert.ok(icons.length === 5 && icons.every((svg) => /^<svg class="icon"[^>]*aria-hidden="true"><path d="M/.test(svg)));
+  assert.equal(read("index.html").match(/class="icon"/g).length, 3, "the ones there before any script are drawn too");
+});
+
 test("footer links are easy to tap without moving them apart", () => {
   const css = read("customer.css");
   assert.match(css, /footer > div:last-child \{[^}]*row-gap: 0;/);
@@ -143,7 +154,7 @@ test("the phone menu closes whenever the page changes", () => {
 });
 
 test("flavour finder results show their price", () => {
-  assert.match(read("finder.js"), /<h3>\$\{m\.name\} ↗<\/h3><\/a><strong data-stock="\$\{m\.id\}">\$\{stockLabel\(m\)\}<\/strong>\$\{orderControl\(m\)\}/);
+  assert.match(read("finder.js"), /<h3>\$\{m\.name\} \$\{icon\("out"\)\}<\/h3><\/a><strong data-stock="\$\{m\.id\}">\$\{stockLabel\(m\)\}<\/strong>\$\{orderControl\(m\)\}/);
 });
 
 test("search forgives small spelling mistakes, but doesn't invent matches", () => {
@@ -173,6 +184,13 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   assert.deepEqual(phone.mounted, [], "the big cards' script is not loaded on phones");
   assert.doesNotMatch(laptop.html, /menuRow/);
   assert.equal(laptop.html.match(/CARD/g).length, 12);
+  // A hundred React cards at once made scrolling stutter: none may start until someone reaches for it.
+  assert.doesNotMatch(laptop.html, /data-product/);
+  assert.equal(laptop.html.match(/data-card="/g).length, 12);
+  const cards = piece("const menuCards", "\n})();");
+  assert.match(cards, /slot\.matches\(":hover"\) && inTurn\(slot\)/);
+  assert.match(cards, /if \(awake\.size > 7\) allAsleep\(\)/);
+  assert.doesNotMatch(cards.slice(cards.indexOf("mount(items)")), /MenuMorph/, "showing the menu starts none");
   const css = read("customer.css");
   assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
   assert.match(css, /-webkit-line-clamp: 2;/);
