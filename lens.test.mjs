@@ -108,9 +108,9 @@ test("it is on the full menu and every category, and steps aside for a search", 
   const app = read("app.js");
   assert.match(read("customer.js"), /<section id="lens"[^>]*hidden><\/section>/);
   const shown = (category, query, hash) => {
-    const seen = [], from = app.indexOf("function results(");
+    const seen = [], from = app.indexOf("let wholeMenu");
     const scope = vm.createContext({
-      $: () => ({}), location: { hash }, matchMedia: () => ({ matches: true, addEventListener() {} }), watchPhotos() {},
+      $: () => ({}), location: { hash }, matchMedia: () => ({ matches: true, addEventListener() {} }), watchPhotos() {}, setTimeout() {}, clearTimeout() {},
       menuCards: { clear() {}, mount() {} }, menuLens: { show: (items, label) => seen.push([label, items.length]) },
       productImage: () => "", stockLabel: () => "", orderControl: () => "",
     });

@@ -63,3 +63,35 @@ test("a weak graphics chip gets a lighter sea instead of a slow page", () => {
   assert.equal(run("quality"), 0.5);
   assert.equal(run("halfRate"), true);
 });
+
+test("the menu shows its first group at once and the rest right after, with nothing missing", () => {
+  const timers = [], box = { innerHTML: "", isConnected: true, insertAdjacentHTML: (_, html) => (box.innerHTML += html) };
+  const page = vm.createContext({
+    $: (s) => (s === "#results" ? box : {}),
+    location: { hash: "#menu" },
+    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    menuCards: { clear() {}, mount() {} },
+    menuLens: { show() {} },
+    watchPhotos() {},
+    stockLabel: () => "",
+    orderControl: () => "",
+    productImage: () => "",
+    setTimeout: (run) => timers.push(run),
+    clearTimeout: () => (timers.length = 0),
+  });
+  vm.runInContext(read("menu.js") + read("customer.js") + piece("app.js", "let wholeMenu", "\n}\n"), page);
+  const run = (code) => vm.runInContext(code, page), rows = () => (box.innerHTML.match(/class="menuRow"/g) ?? []).length;
+  run("results(-1)");
+  assert.equal(rows(), 12);
+  while (timers.length) timers.shift()();
+  assert.equal(rows(), 109);
+  run("results(-1)");
+  timers.shift()();
+  run('results(-1, "mango")');
+  while (timers.length) timers.shift()();
+  assert.equal(rows(), 3, "a search never gets leftovers from the full menu");
+  run("wholeMenu = true; results(-1)");
+  assert.equal(rows(), 109, "coming back from a dessert needs its place on the page");
+  run('wholeMenu = false; results(-1, "zzzz")');
+  assert.match(box.innerHTML, /No matches/);
+});
