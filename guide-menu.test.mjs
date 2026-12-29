@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const context = vm.createContext({});
-for (const file of ["menu.js", "guide-menu.js", "guide-memory.js"]) {
+for (const file of ["shared.js", "menu.js", "guide-menu.js", "guide-memory.js"]) {
   vm.runInContext(
     fs.readFileSync(new URL("./public/" + file, import.meta.url), "utf8"),
     context,
@@ -251,7 +251,7 @@ function openGuideBrowser(storage = new Map(), now = () => Date.now()) {
       removeItem: (key) => storage.delete(key),
     },
   });
-  for (const file of ["menu.js", "guide-menu.js", "guide-memory.js"]) {
+  for (const file of ["shared.js", "menu.js", "guide-menu.js", "guide-memory.js"]) {
     vm.runInContext(
       fs.readFileSync(new URL("./public/" + file, import.meta.url), "utf8"),
       browser,

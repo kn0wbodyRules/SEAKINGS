@@ -7,7 +7,7 @@ import vm from "node:vm";
 const read = (file) => fs.readFileSync("public/" + file, "utf8").replaceAll("\r\n", "\n");
 function finder() {
   const page = vm.createContext({ document: { addEventListener() {} }, getReady() {} });
-  vm.runInContext(read("menu.js") + read("finder.js") + read("guide-menu.js"), page);
+  vm.runInContext(read("shared.js") + read("menu.js") + read("finder.js"), page);
   return (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, page));
 }
 const run = finder();

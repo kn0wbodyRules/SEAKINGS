@@ -1,4 +1,3 @@
-let printedRows = [];
 function purchaseChannel(message, fallback = "zomato") {
   const t = guideText(message);
   const shop =

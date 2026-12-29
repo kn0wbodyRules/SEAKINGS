@@ -1,4 +1,3 @@
-const guideMemoryKey = "seakings.guide.preferences.v1";
 const guideMemoryLifetime = 30 * 24 * 60 * 60 * 1000;
 const guideHistoryLimit = 24;
 const guideFormatNames = {

@@ -6,6 +6,7 @@ import vm from "node:vm";
 function openChat(soldOut = "") {
   const context = vm.createContext({ soldOut });
   for (const name of [
+    "shared",
     "menu",
     "guide-menu",
     "guide-memory",

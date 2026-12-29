@@ -22,7 +22,7 @@ function openMenu() {
     setTimeout: (again, wait) => waits.push({ again, wait }),
     console: { warn: (...args) => warnings.push(args.join(" ")) },
   });
-  for (const file of ["menu", "live", "guide-menu", "sales", "order"])
+  for (const file of ["shared", "menu", "live", "order"])
     vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), page);
   vm.runInContext("let format = null; drawBar = () => {}", page);
   const run = (code) => vm.runInContext(code, page);

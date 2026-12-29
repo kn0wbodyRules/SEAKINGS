@@ -28,7 +28,7 @@ function openPage({ mode, phone = new Map(), now = Date.parse("2026-12-26T10:00:
     document: { hidden: false, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null },
     addEventListener() {}, setInterval() {},
   });
-  for (const file of ["menu.js", "live.js", "guide-menu.js", "sales.js", "order.js"]) vm.runInContext(read(file), page);
+  for (const file of ["shared.js", "menu.js", "live.js", "order.js"]) vm.runInContext(read(file), page);
   Object.assign(page, { testPrices: prices, testPrinted: printed });
   vm.runInContext("pricesChecked = true; printedRows = testPrinted; for (const m of menu) { m.status = 'unknown'; Object.assign(m, testPrices[m.id]); }", page);
   const run = (code) => vm.runInContext(code, page);
@@ -342,6 +342,7 @@ test("the chat puts a + beside each dessert it suggests", () => {
   assert.equal(page.run('chatPick("shop-kiddies-scoop", "Kiddies")'), '<div class="chatPick"><div>Kiddies</div></div>', "not on the site's menu, so it can't be added");
   // The shop, Zomato and side-by-side cards all use it.
   Object.assign(page.run("globalThis"), { itemRow: (m) => m.name, maps: "", order: "", call: "", recentGuideItems: [] });
+  vm.runInContext(read("guide-menu.js") + read("sales.js"), page.context);
   vm.runInContext(read("sales-ui.js").replace(/document\.addEventListener[\s\S]*$/, ""), page.context);
   const row = '{ id: "0-9", name: "Mango Falooda", shopPrice: 190, delivery: 219, zomatoPrice: 219, status: "unknown" }';
   for (const [channel, tool] of [["shop", "price"], ["zomato", "price"], ["both", "price"]])

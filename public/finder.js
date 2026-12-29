@@ -17,7 +17,7 @@ const finderShell =
 const waves =
   '<svg class="waves" aria-hidden="true" viewBox="0 0 1440 84" preserveAspectRatio="none"><path fill="currentColor" d="M0 36 Q160 -22 365 36 T745 36 T1115 36 T1440 36 V84 H0Z"/></svg>';
 // The name says most of it. For names that don't, like Cloud 9, the scoops inside do (guideCombinations in
-// guide-menu.js). Vanilla goes with everything, so it only counts when it is in the name.
+// shared.js). Vanilla goes with everything, so it only counts when it is in the name.
 const flavourWords = (m) => [m.name, ...(guideCombinations.get(m.name) ?? []).filter((f) => f !== "vanilla")].join(" ");
 // Classics also takes every dessert that fits no other taste, so nothing on the menu is left out.
 const hasTaste = (m, t) =>

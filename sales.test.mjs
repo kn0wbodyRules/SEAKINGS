@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const scope = vm.createContext({});
-for (const file of ["menu", "guide-menu", "sales"])
+for (const file of ["shared", "menu", "guide-menu", "sales"])
   vm.runInContext(fs.readFileSync("public/" + file + ".js", "utf8"), scope);
 const { menu, salesRequest, runSalesTool } = vm.runInContext(
   "({menu,salesRequest,runSalesTool})",
