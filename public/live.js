@@ -19,8 +19,7 @@ document.addEventListener("click", (e) => {
   else if (a.id === "ask") countAction("guide");
 });
 // The shop's own price first: what the owner entered, then the printed shop menu.
-// Without one, a single fixed Zomato price under 7 days old (the same rule as fixedPrice in sales.js).
-// Otherwise say so. Never guess.
+// Without one, a single fixed Zomato price checked in the last 30 days. Otherwise say so. Never guess.
 let pricesChecked = false;
 const packSizes = ["500 ml", "1 L"];
 const isPack = (m) => m.name.endsWith(" · Family Pack");
@@ -40,8 +39,8 @@ function shopPrice(m, size = "") {
   return printed ? { from: "Shop", inr: printed.inr } : null;
 }
 // Zomato's saved price for a dessert with sizes isn't the price of one size, so it is never used as one.
-// The menu shows prices under 7 days old. My order keeps them for 30, with the day they were checked.
-function zomatoPriceOf(m, size = "", days = 6) {
+// Shown for 30 days. After 7, the day it was checked goes beside it.
+function zomatoPriceOf(m, size = "") {
   if (!pricesChecked) return null;
   const single = !size && !isPack(m) && m.hasOptions === 0,
     row = single ? { price: m.zomatoPrice, observed: m.priceDate } : m.zomatoSizes?.find((x) => x.size === size);
@@ -49,7 +48,7 @@ function zomatoPriceOf(m, size = "", days = 6) {
   const inr = row.price,
     checked = Date.parse(row.observed + "T00:00:00+05:30"),
     age = Math.floor((Date.now() - checked) / 86400000);
-  if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= days)) return null;
+  if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= 30)) return null;
   const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return { from: "Zomato", inr, checked: age > 6 ? day : "" };
 }
@@ -57,10 +56,12 @@ const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
 function priceLabel(m) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
   const price = priceOf(m);
-  if (price) return price.from + " ₹" + price.inr;
+  const dated = (text, day) => text + (day ? " · checked\u00a0on\u00a0" + day.replace(" ", "\u00a0") : "");
+  if (price) return dated(price.from + " ₹" + price.inr, price.checked);
   for (const [from, find] of [["Shop", shopPrice], ["Zomato", zomatoPriceOf]]) {
     const sizes = sizesOf(m).filter((size) => find(m, size));
-    if (sizes.length) return from + " " + sizes.map((size) => (size + " ₹" + find(m, size).inr).replaceAll(" ", "\u00a0")).join(" · ");
+    const day = sizes.map((size) => find(m, size).checked).find(Boolean);
+    if (sizes.length) return dated(from + " " + sizes.map((size) => (size + " ₹" + find(m, size).inr).replaceAll(" ", "\u00a0")).join(" · "), day);
   }
   return "Ask at the shop";
 }

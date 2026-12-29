@@ -364,7 +364,7 @@ footer > div:last-child a {
   margin-top: 1px;
   font-size: 0.86rem;
   font-weight: 500;
-  white-space: nowrap;
+  line-height: 1.3;
 }
 .menuRow .orderControl {
   grid-column: 3;

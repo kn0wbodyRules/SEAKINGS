@@ -88,7 +88,7 @@ function undoClear() {
 
 // In the menu's order, small packs before big ones.
 function orderLines() {
-  const priceFor = orderMode() === "pickup" ? shopPrice : (m, size) => zomatoPriceOf(m, size, 30);
+  const priceFor = orderMode() === "pickup" ? shopPrice : zomatoPriceOf;
   return readOrder()
     .map((x) => {
       const m = menu.find((m) => m.id === x.id);

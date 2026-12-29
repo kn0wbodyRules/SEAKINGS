@@ -54,6 +54,8 @@ test("prices: the shop's own first, then a fresh Zomato price, then ask at the s
   zomato("0-1", 267, "2026-12-24");
   zomato("0-2", 248, "2026-12-19"); // 6 days old
   zomato("0-3", 248, "2026-12-18"); // 7 days old
+  zomato("0-7", 248, "2026-11-25"); // 30 days old
+  zomato("0-8", 248, "2026-11-24"); // 31 days old
   zomato("0-4", 248, "2026-12-26"); // a date in the future is a mistake
   zomato("0-5", 248, "2026-12-24", 1); // has sizes to choose, so one price would mislead
   const printed = [
@@ -65,7 +67,9 @@ test("prices: the shop's own first, then a fresh Zomato price, then ask at the s
   assert.equal(menu.label("0-0"), "Shop ₹200");
   assert.equal(menu.label("0-1"), "Shop ₹240");
   assert.equal(menu.label("0-2"), "Zomato ₹248");
-  for (const id of ["0-3", "0-4", "0-5", "0-6"]) assert.equal(menu.label(id), "Ask at the shop", id);
+  assert.equal(menu.label("0-3"), "Zomato ₹248 · checked\u00a0on\u00a018\u00a0Dec", "a week old: still useful, but say when it was checked");
+  assert.equal(menu.label("0-7"), "Zomato ₹248 · checked\u00a0on\u00a025\u00a0Nov");
+  for (const id of ["0-4", "0-5", "0-6", "0-8"]) assert.equal(menu.label(id), "Ask at the shop", id);
   menu.products[0].status = "sold_out";
   await menu.load({ products: menu.products, printed, version: "2" });
   assert.equal(menu.label("0-0"), "Sold out in shop · Shop ₹200");

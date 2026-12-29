@@ -414,10 +414,11 @@ test("an old Zomato price stays in My order for 30 days, with the day it was che
   assert.match(old.html, /<small>₹248 each, checked 19 Dec</);
   assert.equal(old.total, 496, "the total is not blank");
   assert.match(old.html, /Some prices were last checked more than a week ago, so they may have changed\./);
-  assert.equal(old.menu, "Ask at the shop", "the menu still shows only fresh prices");
+  assert.equal(old.menu, "Zomato ₹248 · checked\u00a0on\u00a019\u00a0Dec", "the menu follows the same rule");
   assert.equal(on("2027-01-18").total, 496, "30 days");
   const gone = on("2027-01-19");
   assert.equal(gone.total, 0);
+  assert.equal(gone.menu, "Ask at the shop");
   assert.match(gone.html, /No Zomato price right now/);
   assert.doesNotMatch(gone.html, /₹248|last checked/);
 });

@@ -195,6 +195,6 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   const css = read("customer.css");
   assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
   assert.match(css, /-webkit-line-clamp: 2;/);
-  assert.match(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
+  assert.doesNotMatch(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
   assert.match(read("customer.js"), /<h1>The full menu\.<\/h1>/, "the title stays");
 });
