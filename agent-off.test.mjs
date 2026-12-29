@@ -116,7 +116,7 @@ test("Help & Privacy promises no chat, and holds the Forget me button", () => {
 test("Quick help has only buttons that work today", () => {
   const panel = page.slice(page.indexOf('<dialog id="quickHelp"'), page.indexOf("</dialog>", page.indexOf('<dialog id="quickHelp"')));
   assert.deepEqual([...panel.matchAll(/<a [^>]*?href="([^"]+)"[^>]*>([^<]+?) </g)].map((m) => [m[2], m[1].replace(/^https.*/, "zomato")]), [
-    ["Menu", "#menu"], ["Find my flavour", "#finder"], ["Plan a party", "#party"], ["Find us", "#visit"], ["Order online", "zomato"],
+    ["Menu", "#menu"], ["Find my flavour", "#finder"], ["Plan a party", "#plan"], ["Find us", "#visit"], ["Order online", "zomato"],
   ]);
   assert.match(panel, /<a class="order"/, "so a list opens My order first, like every other order button");
   assert.match(page, /<button id="quick"[^>]*aria-label="Quick help"/);

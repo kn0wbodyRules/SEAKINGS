@@ -15,13 +15,20 @@ const pages = {
   visit: "Find Us",
   help: "Help & Privacy",
 };
+// Not in the top bar, where there is no room, but in the phone menu, the footer and links on the pages.
+const morePages = { plan: "Plan by budget", media: "Our Media" },
+  allPages = [...Object.keys(pages), ...Object.keys(morePages), "group"];
 const pageLinks = Object.entries(pages)
   .map(([path, label]) => linkToPage(path, label))
   .join("");
 function linkToPage(path, label) {
   return `<a href="#${path}">${label}</a>`;
 }
-$("nav").innerHTML = $("#drawer").innerHTML = pageLinks;
+const moreLinks = Object.entries(morePages)
+  .map(([path, label]) => linkToPage(path, label))
+  .join("");
+$("nav").innerHTML = pageLinks;
+$("#drawer").innerHTML = pageLinks + moreLinks;
 function productImage(id, alt = "", eager = false) {
   return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? 'eager" fetchpriority="high' : "lazy"}" decoding="sync" width="310" height="310">`;
 }
@@ -300,7 +307,7 @@ function results(category, query = "") {
   const box = $("#results");
   box.innerHTML =
     (wholeMenu ? groups.splice(0).join("") : groups.shift()) ||
-    "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
+    `<p>No matches for that. ${typed ? "These are the closest:" : "Try another flavour or select All."}</p>${typed ? `<div class="menuRows nearest" data-via="search">${closestDesserts(query).map(menuRow).join("")}</div>` : ""}<button class=under id=clearSearch>Clear filters</button>`;
   if (!rows) menuCards.mount(matches); // The big cards' script isn't needed on phones.
   watchPhotos();
   const next = () => {
@@ -326,7 +333,7 @@ function info(page) {
     return split(
       story,
       '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
+      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}${link("media", "Our Media", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
     );
   if (page === "visit") return visitPage();
   if (page === "party")
@@ -337,7 +344,7 @@ function info(page) {
         true,
       ),
       '<div class="k">Celebrations</div><h1>Planning a party?</h1>',
-      `<p>Ask about options and pricing. Your email app will open a draft to <a href="mailto:tryseakings@gmail.com">tryseakings@gmail.com</a>. Review it and press Send there.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" maxlength="100" placeholder="Optional"></label><div class="actions" style="grid-column:1/-1"><button class="btn dark">Enquire by email</button><button class="under" value="copy">Copy enquiry</button></div></form><p id="summary" role="status"></p><textarea id="manual" aria-label="Enquiry to copy" hidden readonly rows="7"></textarea>${call}`,
+      `<p>Not sure what to get? ${link("plan", "Plan it by budget", "")} first.</p><p>Ask about options and pricing. Your email app will open a draft to <a href="mailto:tryseakings@gmail.com">tryseakings@gmail.com</a>. Review it and press Send there.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" maxlength="100" placeholder="Optional"></label><label>Budget, in rupees<input name="budget" type="number" inputmode="numeric" min="1" max="1000000" placeholder="Optional"></label><div class="actions" style="grid-column:1/-1">${whatsapp() ? `<button class="btn" value="whatsapp">Enquire on WhatsApp ${icon("out")}</button>` : ""}<button class="btn dark">Enquire by email</button><button class="under" value="copy">Copy enquiry</button></div></form><p id="summary" role="status"></p><textarea id="manual" aria-label="Enquiry to copy" hidden readonly rows="7"></textarea>${call}`,
     );
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
@@ -383,7 +390,7 @@ function render() {
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
-  const [page, id] = pageFor(location.hash, Object.keys(pages));
+  const [page, id] = pageFor(location.hash, allPages);
   route = page;
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
@@ -402,6 +409,7 @@ function render() {
     if (opening) $(".dawn").replaceWith(opening); // Already on screen, so keep it.
     ocean = startOcean($(".hero"));
     showcase(slide);
+    drawPopular();
     motion();
     setupDrag();
   } else if (route === "menu") {
@@ -411,7 +419,10 @@ function render() {
   else if (route === "item" && selected) {
     main.innerHTML = detailsPage(selected);
     countOpened(selected);
-  } else main.innerHTML = info(route);
+  } else if (route === "plan") openPlan();
+  else if (route === "group") openGroup();
+  else if (route === "media") main.innerHTML = mediaPage();
+  else main.innerHTML = info(route);
   drawFinder();
   if ($("#loadMap")) $("#loadMap").onclick = showMap;
   if ($("#party")) {
@@ -439,12 +450,20 @@ function render() {
         "Date: " + date,
         "Guests: " + f.get("guests"),
         ...(flavour ? ["Preferred flavour: " + flavour] : []),
+        ...(f.get("budget") ? ["Budget: ₹" + f.get("budget")] : []),
         "",
         "Thank you!",
       ].join("\r\n");
       const status = $("#summary"),
         manual = $("#manual");
       manual.hidden = true;
+      if (e.submitter?.value === "whatsapp") {
+        countAction("whatsapp");
+        const tab = open(whatsapp(body.replaceAll("\r\n", "\n")), "_blank");
+        if (tab) tab.opener = null;
+        status.textContent = "WhatsApp opens with your message. Press Send there. Nothing is booked until the shop replies.";
+        return;
+      }
       if (e.submitter?.value === "copy") {
         try {
           await navigator.clipboard.writeText(body);
@@ -469,7 +488,7 @@ function render() {
         encodeURIComponent(body);
     };
   $("footer").innerHTML =
-    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}</div>`;
+    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}${moreLinks}</div>`;
   document.querySelectorAll("nav a,#drawer a,footer a").forEach((a) => {
     if (a.hash === "#" + (route === "item" ? "menu" : route))
       a.setAttribute("aria-current", "page");
@@ -701,5 +720,13 @@ function playWave(swap) {
 let swipedBack;
 addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
 addEventListener("hashchange", navigate);
+// The WhatsApp button arrives with the shop's settings. Don't redraw a form someone is filling in.
+document.addEventListener("prices", () => {
+  if ($("#popular") && !$("#popular").contains(document.activeElement)) drawPopular();
+  const form = $("form#party");
+  if (form && whatsapp() && !form.querySelector('[value="whatsapp"]') && ![...form.elements].some((x) => x.name && x.value)) render();
+  const hours = $("[data-hours]");
+  if (hours) hours.textContent = shopSettings?.opening_hours ? "Open " + shopSettings.opening_hours : "";
+});
 render();
 refreshOrder();

@@ -11,7 +11,7 @@ const formats = [
   ["Shakes", 6],
   ["Mix it up", 2],
 ];
-let taste, format;
+let taste, format, most = 0; // most: the budget for one dessert, 0 for any
 const finderShell =
   '<section id="flavour-quiz" aria-label="Flavour finder"></section>';
 const waves =
@@ -33,13 +33,19 @@ function shuffled(list) {
   return cards;
 }
 const forThem = (m) => hasTaste(m, taste) && (format === 3 || (m.c.id === formats[format][1] && !isTub(m)));
-const canPick = () => menu.filter((m) => forThem(m) && m.status !== "sold_out");
+const lowest = (m) => Math.min(...["", ...sizesOf(m)].map((size) => priceOf(m, size)?.inr ?? Infinity));
+const canPick = () => menu.filter((m) => forThem(m) && m.status !== "sold_out" && (!most || lowest(m) <= most));
+// Why this one: only things we know. The taste they chose if the name or the scoops say so, and a round price above the real one.
+function reason(m) {
+  const price = lowest(m), said = tastes[taste][2].test(flavourWords(m)) ? tastes[taste][0].replace("Classics", "A classic") : m.c.name;
+  return said + (Number.isFinite(price) ? " and under ₹" + (Math.floor(price / 50) + 1) * 50 : "");
+}
 // Only the taste and style they chose, dealt like a shuffled pack of cards, three at a time.
 // Nothing comes back until all of them have been shown.
 let pile = [], picks = [], pileFor = "";
 function deal() {
-  if (pileFor !== taste + "," + format) {
-    pileFor = taste + "," + format;
+  if (pileFor !== [taste, format, most].join()) {
+    pileFor = [taste, format, most].join();
     pile = [];
     picks = [];
   }
@@ -84,15 +90,15 @@ function drawFinder(interactive = false, again = false) {
     countAction("taste_" + tastes[taste][0].toLowerCase());
     countAction("style_" + ["scoops", "faloodas", "shakes", "mix"][format]);
   }
-  if (stage === 2 && (again || !picks.length || pileFor !== taste + "," + format)) deal();
+  if (stage === 2 && (again || !picks.length || pileFor !== [taste, format, most].join())) deal();
   const results = stage === 2 ? picks : [];
   const few = stage === 2 && canPick().length <= 3; // Nothing new to shuffle in.
   host.innerHTML = `<div class="finderInner">
     <div class="k">Flavour finder · ${stage === 2 ? "Your matches" : stage + 1 + " of 2"}</div>
     <${heading} tabindex="-1">${title}</${heading}>
-    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · " + (few && results.length ? "That’s every one we have. " : "") + "Illustrative images."}</p>${stage === 2 ? modeBar("finder") : ""}
+    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · " + (few && results.length ? "That’s every one we have. " : "") + "Illustrative images."}</p>${stage === 2 ? modeBar("finder") + `<div class="spend" role="group" aria-label="Most for one dessert">${[0, 150, 200, 250].map((n) => `<button data-most="${n}" aria-pressed="${n === most}">${n ? "Under ₹" + n : "Any price"}</button>`).join("")}</div>` : ""}
     <div class="choices ${stage === 2 ? "matches" : ""}">
-    ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ${icon("out")}</h3></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">${icon("out")}</b></button>`).join("")}
+    ${stage === 2 ? (!results.length ? (most ? "Nothing in this choice under ₹" + most + " right now. Try Any price." : "No matches right now. Try another flavour.") : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${reason(m)}</small><h3>${m.name} ${icon("out")}</h3></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">${icon("out")}</b></button>`).join("")}
     </div><div class="actions">
     ${stage ? `<button class="under" data-back>${icon("left")} Back</button>` : ""}
     ${stage === 2 ? '<button data-reset class="under">Start again</button>' : '<button data-surprise class="under">Surprise me</button>'}
@@ -152,7 +158,14 @@ document.addEventListener("click", (e) => {
   } else if (b.hasAttribute("data-back")) {
     if (format != null) format = null;
     else taste = null;
-  } else if (b.hasAttribute("data-reset")) taste = format = null;
+  } else if (b.dataset.most) {
+    most = Number(b.dataset.most);
+    drawFinder();
+    return document.querySelector(`#flavour-quiz [data-most="${most}"]`)?.focus({ preventScroll: true });
+  } else if (b.hasAttribute("data-reset")) {
+    taste = format = null;
+    most = 0;
+  }
   else if (b.hasAttribute("data-surprise")) {
     taste ??= Math.floor(Math.random() * tastes.length);
     format = 3;
