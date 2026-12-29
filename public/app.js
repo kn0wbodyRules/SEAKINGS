@@ -232,6 +232,7 @@ const menuCards = (() => {
     if (!slot || !finger || !e.detail || !window.MenuMorph) return; // Otherwise it's a link to the dessert.
     e.preventDefault();
     slot.dataset.tapped = "";
+    countDessert("opened", slot.querySelector(".cardLive").dataset.card, viaOf(slot));
     inTurn(slot);
   });
   // Swap to the live card only once its photo can be drawn, so the photo never blinks.
@@ -286,13 +287,14 @@ function results(category, query = "") {
   menuCards.clear();
   // Someone typing wants the list, so the card swipe makes room for it.
   const typed = query.trim() && location.hash !== "#menu/3/family";
+  if (typed && !matches.length) countMiss(query);
   menuLens.show(typed ? [] : matches, query && !typed ? "Family packs" : category < 0 ? "The full menu" : categories[category].name);
   const rows = phoneMenu().matches;
   const groups = categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}" data-plain>${stockLabel(m, false, true)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .filter(Boolean);
   const box = $("#results");
@@ -340,11 +342,11 @@ function info(page) {
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
       "Where do I order?",
-      "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
+      "Tap + on the desserts you want, then open My order. For delivery, copy each name into Zomato with one tap. For pickup, call the shop. Zomato prices can differ from the shop.",
     ],
     [
       "What is My order?",
-      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order.",
+      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order. After you leave for Zomato, this phone also remembers that last list, so you can add it again.",
     ],
     ["Where is my Zomato order?", "Open your order in Zomato for status and support."],
     [
@@ -360,7 +362,7 @@ function info(page) {
     // ONLY WHILE THE AGENT IS OFF START (delete when Ask Seakings is back)
     [
       "How is my information used?",
-      "We don’t ask for your name or phone number. We count daily totals: menu views, finder results, and taps on the contact and order buttons. We can’t see who did what. We use a temporary network fingerprint to stop misuse. My order stays on your phone. If you write a celebration enquiry, it opens as a draft in your own email app, and you choose whether to send it. Zomato, Google Maps and your email app follow their own privacy policies.",
+      "We don’t ask for your name or phone number. We count daily totals, once per visit: which desserts are opened, added and taken to Zomato, which are together in a list, what people choose in the flavour finder, busy hours, and searches that found nothing. They are only totals. We can’t see who you are or what one person did. Searches are deleted after 90 days. We use a temporary network fingerprint to stop misuse. My order stays on your phone, unless you share it with friends: then that list is on our server for 24 hours, without names.</p><p><button class='under' type='button' data-counting></button></p><p> If you write a celebration enquiry, it opens as a draft in your own email app, and you choose whether to send it. Zomato, Google Maps and your email app follow their own privacy policies.",
     ],
     [
       "What happened to the Ask Seakings chat?",
@@ -408,6 +410,7 @@ function render() {
   } else if (route === "finder") main.innerHTML = finderShell;
   else if (route === "item" && selected) {
     main.innerHTML = detailsPage(selected);
+    countOpened(selected);
   } else main.innerHTML = info(route);
   drawFinder();
   if ($("#loadMap")) $("#loadMap").onclick = showMap;
@@ -472,6 +475,7 @@ function render() {
       a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  drawCounting();
   document.title = pageTitle(route, main.querySelector("h1")?.innerText);
   placeHelper();
   scrollUpdate();

@@ -313,7 +313,7 @@ test("four people with two favourites and a budget in words still get a plan", a
 });
 
 test("comparing one dessert between the shop and Zomato shows both prices", async () => {
-  sqlite.prepare("INSERT OR REPLACE INTO zomato_prices VALUES ('0-9','ctl_1',219,0,?,'fixture')").run(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+  sqlite.prepare("INSERT OR REPLACE INTO prices VALUES ('0-9','zomato','',219,?,'fixture'),('0-9','shop','',190,'2026-12-19','fixture')").run(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
   const real = Date.now, now = real();
   Date.now = () => now + 6 * 60000; // past the price snapshot
   try {

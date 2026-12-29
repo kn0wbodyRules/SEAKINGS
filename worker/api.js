@@ -53,6 +53,9 @@ async function menuResponse(req, db, env) {
           return { ...snapshot, until: Date.now() + 45000 };
       }
       const { products, prices, settings } = await shopRows(db);
+      // AGENT OFF START (uncomment to bring Ask Seakings back)
+      // printedForChat = (await db.prepare("SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid").all()).results;
+      // AGENT OFF END
       const names = new Map(products.map((row) => [row.id, row.name]));
       const renamed = seed.filter(([id, name]) => names.get(id) !== name).map(([id]) => id);
       if (renamed.length) logProblem("menu name does not match", null, { ids: renamed.slice(0, 20) });
@@ -96,15 +99,18 @@ async function menuResponse(req, db, env) {
     headers,
   });
 }
+// The chat also answers about things on the printed menu that have no page here, like single toppings.
+let printedForChat = null;
 function oldShape(body) {
   const { products, prices, delivery, version } = JSON.parse(body);
+  const kinds = new Map(seed.map(([id, , category]) => [id, category]));
   const only = (id, channel) => prices.filter((p) => p[0] === id && p[1] === channel);
   return JSON.stringify({
     products: products.map(({ id, name, status }) => {
       const [zomato] = only(id, "zomato");
-      return { id, name, status, price: null, zomatoPrice: zomato?.[3] ?? null, hasOptions: zomato ? Number(zomato[2] !== "") : null, priceDate: zomato?.[4] ?? null };
+      return { id, name, category: kinds.get(id), status, price: null, zomatoPrice: zomato?.[3] ?? null, hasOptions: zomato ? Number(zomato[2] !== "") : null, priceDate: zomato?.[4] ?? null };
     }),
-    printed: products.flatMap(({ id, name }) =>
+    printed: printedForChat?.map((r) => ({ ...r, inr: only(r.productId, "shop").find((p) => !p[2])?.[3] ?? r.inr })) ?? products.flatMap(({ id, name }) =>
       only(id, "shop").map(([, , size, inr]) => (size ? { page: "F14", variant: size, name: name.replace(/ · Family Pack$/, ""), inr, productId: null } : { page: "", variant: "", name, inr, productId: id })),
     ),
     zomatoSizes: [],

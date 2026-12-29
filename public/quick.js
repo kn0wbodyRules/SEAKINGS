@@ -28,7 +28,7 @@ document.addEventListener(
     if (e.target === panel || e.target.closest?.("#closeQuick")) return leaveQuick();
     if (!a) return;
     panel.close();
-    if (!a.hash) return history.replaceState(null, ""); // Order online: the usual button takes over from here.
+    if (!a.hash) return history.state?.quick && history.replaceState(null, ""); // Order online: the usual button takes over from here.
     e.preventDefault();
     e.stopImmediatePropagation();
     if (a.hash !== (location.hash || "#home")) return location.replace(a.hash); // takes the panel's place in history
@@ -38,6 +38,13 @@ document.addEventListener(
   true,
 );
 
+// "Don't count my visits", on Help & Privacy. The shop's own phones should have this on.
+const drawCounting = () => document.querySelectorAll("[data-counting]").forEach((b) => (b.textContent = countingOff() ? "Your visits are not counted. Count them again" : "Don’t count my visits on this device"));
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("[data-counting]")) return;
+  setCounting(countingOff());
+  drawCounting();
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-forget]");
   if (!b) return;

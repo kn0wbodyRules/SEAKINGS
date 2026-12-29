@@ -5,80 +5,89 @@ const sendJSON = (url, data) =>
     body: JSON.stringify(data),
     keepalive: true,
   });
-function countAction(event) {
-  if (navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl)
-    sendJSON("/api/events", { event }).catch(() => {});
-}
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a,button");
   if (!a) return;
-  if (a.matches(".order")) countAction("zomato");
-  else if (a.href?.startsWith("tel:")) countAction("call");
+  if (a.href?.startsWith("tel:")) countAction("call");
   else if (a.href?.startsWith("https://www.google.com/maps"))
     countAction("maps");
   // AGENT OFF START (uncomment to bring Ask Seakings back)
   // else if (a.id === "ask") countAction("guide");
   // AGENT OFF END
 });
-// The shop's own price first: what the owner entered, then the printed shop menu.
-// Without one, a single fixed Zomato price checked in the last 30 days. Otherwise say so. Never guess.
+
+// ---------- Delivery or Pickup, for the whole site ----------
+// Delivery shows Zomato's prices, Pickup the shop's. Remembered on this device.
+const modeKey = "seakings.mode.v1";
+let modeNow; // when the browser blocks storage
+function siteMode() {
+  let saved = modeNow;
+  try {
+    saved = localStorage.getItem(modeKey) ?? modeNow;
+    // Before there was one switch, My order kept its own.
+    saved ??= JSON.parse(localStorage.getItem("seakings.order.v1"))?.mode;
+  } catch {}
+  return saved === "pickup" ? "pickup" : "delivery";
+}
+function setSiteMode(mode) {
+  modeNow = mode === "pickup" ? "pickup" : "delivery";
+  try {
+    localStorage.setItem(modeKey, modeNow);
+  } catch {}
+  if (modeNow === "pickup") countAction("mode_pickup");
+  showLabels();
+}
+const modeSwitch = (where) => {
+  const choice = (value, label) => `<label><input type="radio" name="mode-${where}" value="${value}"${siteMode() === value ? " checked" : ""}><span>${label}</span></label>`;
+  return `<fieldset class="orderMode"><legend class="orderSay">Prices for</legend>${choice("delivery", "Delivery")}${choice("pickup", "Pickup")}</fieldset>`;
+};
+// Every page that shows prices has the same switch, so they always agree.
+const modeBar = (where) => `<div class="modeBar">${modeSwitch(where)}<p data-price-note>${priceNote()}</p></div>`;
+
+// ---------- Prices: one rule for the menu, the finder and My order ----------
+// Each dessert's prices come from the server as rows: channel, size, rupees, and the day they were checked.
+// A Zomato price shows for 30 days. After 7, the day it was checked goes with it. Never guess.
 let pricesChecked = false;
-const packSizes = ["500 ml", "1 L"];
+let shopSettings = null, // the owner's switches: an empty one hides its feature
+  popularIds = [],
+  pairIds = [];
 const isPack = (m) => m.name.endsWith(" · Family Pack");
-// The sizes to ask about: always for Family Packs, and for others once Zomato's sizes are known.
-const sizesOf = (m) => (isPack(m) ? packSizes : m.hasOptions === 1 ? (m.zomatoSizes || []).map((x) => x.size) : []);
-// One price for one dessert, or for one size of a Family Pack. The menu and My order both use these.
-function shopPrice(m, size = "") {
+const rowsIn = (m, mode = siteMode()) => (m.prices || []).filter((p) => p.channel === (mode === "pickup" ? "shop" : "zomato"));
+// Zomato calls its packs Serves 4 and Serves 8, the shop 500 ml and 1 L. Nobody has said they are the same, so they never mix.
+const sizesOf = (m, mode) => rowsIn(m, mode).filter((p) => p.size).sort((a, b) => a.inr - b.inr).map((p) => p.size);
+function priceOf(m, size = "", mode = siteMode()) {
   if (!pricesChecked) return null;
-  // The owner's price has no size, so it can't be the price of one size.
-  if (m.price) return size ? null : { from: "Shop", inr: m.price };
-  // The printed menu lists each pack by size, on its own page. One piece is not a pack.
-  const printed = m.unmatched
-    ? null
-    : printedRows.find((r) =>
-        size ? r.page === "F14" && r.name + " · Family Pack" === m.name && r.variant === size : r.productId === m.id,
-      );
-  return printed ? { from: "Shop", inr: printed.inr } : null;
-}
-// Zomato's saved price for a dessert with sizes isn't the price of one size, so it is never used as one.
-// Shown for 30 days. After 7, the day it was checked goes beside it.
-function zomatoPriceOf(m, size = "") {
-  if (!pricesChecked) return null;
-  const single = !size && !isPack(m) && m.hasOptions === 0,
-    row = single ? { price: m.zomatoPrice, observed: m.priceDate } : m.zomatoSizes?.find((x) => x.size === size);
-  if (!row) return null;
-  const inr = row.price,
-    checked = Date.parse(row.observed + "T00:00:00+05:30"),
+  const row = rowsIn(m, mode).find((p) => p.size === size);
+  if (!row || !Number.isInteger(row.inr) || row.inr < 1) return null;
+  if (mode === "pickup") return { from: "Shop", inr: row.inr, checked: "", day: "" };
+  const checked = Date.parse(row.checked + "T00:00:00+05:30"),
     age = Math.floor((Date.now() - checked) / 86400000);
-  if (!(Number.isInteger(inr) && inr > 0 && age >= 0 && age <= 30)) return null;
+  if (!(age >= 0 && age <= 30)) return null;
   const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-  return { from: "Zomato", inr, checked: age > 6 ? day : "" };
+  return { from: "Zomato", inr: row.inr, checked: age > 6 ? day : "", day };
 }
-const priceOf = (m, size) => shopPrice(m, size) ?? zomatoPriceOf(m, size);
-function priceLabel(m) {
+const noPriceText = () => (siteMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now");
+// "plain" leaves the date out, for lists that say it once at the top.
+function priceLabel(m, plain) {
   if (!pricesChecked) return "\u00a0"; // Holds the line's place while prices load.
+  const dated = (text, day) => text + (day && !plain ? " · checked\u00a0on\u00a0" + day.replace(" ", "\u00a0") : "");
   const price = priceOf(m);
-  const dated = (text, day) => text + (day ? " · checked\u00a0on\u00a0" + day.replace(" ", "\u00a0") : "");
   if (price) return dated(price.from + " ₹" + price.inr, price.checked);
-  for (const [from, find] of [["Shop", shopPrice], ["Zomato", zomatoPriceOf]]) {
-    const sizes = sizesOf(m).filter((size) => find(m, size));
-    const day = sizes.map((size) => find(m, size).checked).find(Boolean);
-    if (sizes.length) return dated(from + " " + sizes.map((size) => (size + " ₹" + find(m, size).inr).replaceAll(" ", "\u00a0")).join(" · "), day);
-  }
-  return "Ask at the shop";
+  const sizes = sizesOf(m).map((size) => [size, priceOf(m, size)]).filter(([, p]) => p);
+  if (!sizes.length) return noPriceText();
+  return dated(sizes[0][1].from + " " + sizes.map(([size, p]) => (size + " ₹" + p.inr).replaceAll(" ", "\u00a0")).join(" · "), sizes.map(([, p]) => p.checked).find(Boolean));
+}
+// The line above a list of prices.
+function priceNote() {
+  if (!pricesChecked) return "\u00a0";
+  if (siteMode() === "pickup") return "The shop’s prices, for pickup.";
+  const prices = menu.flatMap((m) => ["", ...sizesOf(m)].map((size) => priceOf(m, size))).filter(Boolean),
+    days = new Set(prices.map((p) => p.day));
+  return "Zomato’s prices, for delivery." + (!prices.some((p) => p.checked) ? "" : days.size === 1 ? ` Checked on ${[...days][0].replace(" ", "\u00a0")}.` : " Some were checked over a week ago.");
 }
 // "short" is for the phone menu, where the button beside the price already says Sold out.
-function stockLabel(m, short) {
-  return [
-    m.status === "sold_out" && !short
-      ? "Sold out in shop"
-      : m.status === "available"
-        ? "Available in shop"
-        : "",
-    priceLabel(m),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+function stockLabel(m, short, plain = short) {
+  return [m.status === "sold_out" && !short ? "Sold out" : "", priceLabel(m, plain)].filter(Boolean).join(" · ");
 }
 let directMail = false;
 function enableMail() {
@@ -125,10 +134,11 @@ async function refreshCatalogue() {
   if (document.hidden || busy || Date.now() - lastCheck < 15000) return;
   busy = true;
   lastCheck = Date.now();
-  const old = menu.map(stockLabel).join("|");
+  const state = () => menu.map((m) => stockLabel(m)).join("|") + JSON.stringify([shopSettings, popularIds, pairIds]);
+  const old = state();
   try {
     const res = await fetch(
-      "/api/menu" + (tag ? "?v=" + encodeURIComponent(tag) : ""),
+      "/api/menu?shape=2" + (tag ? "&v=" + encodeURIComponent(tag) : ""),
       {
         cache: "no-store",
 
@@ -139,27 +149,29 @@ async function refreshCatalogue() {
     if (!res.ok) throw Error();
     const data = await res.json();
     if (tag && data.unchanged) return;
+    if (!Array.isArray(data.prices)) throw Error(); // an older server, for a minute during a release
     const rows = new Map(data.products.map((p) => [p.id, p]));
+    const prices = data.prices.reduce((all, p) => all.set(p[0], [...(all.get(p[0]) || []), p]), new Map());
     for (const m of menu) {
       const row = rows.get(m.id);
       // A dessert renamed on one side only: its price may belong to something else, so skip just this one.
-      if (row?.name !== m.name) {
-        console.warn("Menu name does not match, price skipped: " + m.id);
-        m.zomatoPrice = m.priceDate = m.price = null;
-        m.zomatoSizes = [];
-        m.status = "unknown";
-        m.unmatched = true;
-        continue;
-      }
-      m.unmatched = false;
-      m.zomatoPrice = row.zomatoPrice;
-      m.hasOptions = row.hasOptions;
-      m.priceDate = row.priceDate;
-      m.zomatoSizes = (data.zomatoSizes || []).filter((x) => x.productId === m.id);
-      m.status = row.status;
-      m.price = Number.isInteger(row.price) ? row.price : null;
+      const same = row?.name === m.name;
+      if (!same) console.warn("Menu name does not match, price skipped: " + m.id);
+      m.prices = same ? (prices.get(m.id) || []).map(([, channel, size, inr, checked]) => ({ channel, size, inr, checked })) : [];
+      m.status = same ? row.status : "unknown";
+      Object.assign(m, { zomatoName: row?.zomatoName || "", section: row?.section || "", sort: row?.sort ?? null });
     }
-    printedRows = data.printed || [];
+    // AGENT OFF START (uncomment to bring Ask Seakings back)
+    // // The chat reads prices in their older shape.
+    // printedRows = menu.flatMap((m) => m.prices.filter((p) => p.channel === "shop").map((p) => ({ page: p.size ? "F14" : "", variant: p.size, name: p.size ? m.name.replace(" · Family Pack", "") : m.name, inr: p.inr, productId: p.size ? null : m.id })));
+    // for (const m of menu) {
+    //   const zomato = m.prices.find((p) => p.channel === "zomato");
+    //   Object.assign(m, { price: null, zomatoPrice: zomato?.inr ?? null, priceDate: zomato?.checked ?? null, hasOptions: zomato ? Number(!!zomato.size) : null });
+    // }
+    // AGENT OFF END
+    shopSettings = data.settings || {};
+    popularIds = data.popular || [];
+    pairIds = data.pairs || [];
     tag = data.version;
     directMail = data.delivery === true;
     enableMail();
@@ -181,16 +193,24 @@ async function refreshCatalogue() {
     // One slip isn't an answer: only say "Ask at the shop" once a second try has failed too.
     if (misses !== 1) pricesChecked = true;
     // Also when nothing new arrived, because a Zomato price can turn 7 days old on an open page.
-    if (old !== menu.map(stockLabel).join("|")) showLabels();
+    if (old !== state()) showLabels();
   }
 }
 function showLabels() {
   document
     .querySelectorAll("[data-stock]")
-    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock), "short" in el.dataset)));
+    .forEach((el) => (el.textContent = stockLabel(menu.find((m) => m.id === el.dataset.stock), "short" in el.dataset, "plain" in el.dataset || "short" in el.dataset)));
+  document.querySelectorAll("[data-price-note]").forEach((el) => (el.textContent = priceNote()));
+  document.querySelectorAll('.orderMode input').forEach((el) => (el.checked = el.value === siteMode()));
   if (format != null && document.querySelector("#flavour-quiz")) drawFinder();
   refreshOrder();
+  document.dispatchEvent(new Event("prices")); // parts that show only when the shop has filled something in
 }
+document.addEventListener("change", (e) => {
+  if (!e.target.name?.startsWith("mode-")) return;
+  setSiteMode(e.target.value);
+  sayOrder((siteMode() === "pickup" ? "Pickup" : "Delivery") + ". " + priceNote());
+});
 let initialCatalogue;
 addEventListener("DOMContentLoaded", () => {
   initialCatalogue = refreshCatalogue();

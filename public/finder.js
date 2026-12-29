@@ -79,14 +79,18 @@ function drawFinder(interactive = false, again = false) {
   ];
   const heading = route === "finder" ? "h1" : "h2";
   const choices = stage ? formats : tastes;
-  if (interactive && !again && stage === 2) countAction("finder");
+  if (interactive && !again && stage === 2) {
+    countAction("finder");
+    countAction("taste_" + tastes[taste][0].toLowerCase());
+    countAction("style_" + ["scoops", "faloodas", "shakes", "mix"][format]);
+  }
   if (stage === 2 && (again || !picks.length || pileFor !== taste + "," + format)) deal();
   const results = stage === 2 ? picks : [];
   const few = stage === 2 && canPick().length <= 3; // Nothing new to shuffle in.
   host.innerHTML = `<div class="finderInner">
     <div class="k">Flavour finder · ${stage === 2 ? "Your matches" : stage + 1 + " of 2"}</div>
     <${heading} tabindex="-1">${title}</${heading}>
-    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · " + (few && results.length ? "That’s every one we have. " : "") + "Illustrative images."}</p>
+    <p>${stage === 0 ? "Pick a taste to get started." : stage === 1 ? tastes[taste][0] + " it is. Pick a style or try a mix." : tastes[taste][0] + " · " + formats[format][0] + " · " + (few && results.length ? "That’s every one we have. " : "") + "Illustrative images."}</p>${stage === 2 ? modeBar("finder") : ""}
     <div class="choices ${stage === 2 ? "matches" : ""}">
     ${stage === 2 ? (!results.length ? "No matches right now. Try another flavour." : results.map((m) => `<article><a href="#item/${m.id}">${productImage(m.id)}<small>${m.c.name}</small><h3>${m.name} ${icon("out")}</h3></a><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</article>`).join("")) : choices.map(([label, id], i) => `<button data-choice="${i}" style="--tint:${categories[id].color}"><span>${choicePhoto(stage, i)}</span><strong>${label}</strong><b aria-hidden="true">${icon("out")}</b></button>`).join("")}
     </div><div class="actions">

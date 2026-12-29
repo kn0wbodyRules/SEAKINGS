@@ -67,5 +67,5 @@ test("Tempt me again sits beside Full menu, and tiny choices offer more of that 
   assert.match(js, /data-again>\$\{swirl\}Tempt me again<\/button>/);
   assert.match(js, /data-more>\$\{swirl\}More \$\{tastes\[taste\]\[0\]\.toLowerCase\(\)\}/);
   assert.match(js, /hasAttribute\("data-more"\)\) format = 3;/);
-  assert.match(js, /interactive && !again && stage === 2\) countAction/, "more taps aren't counted as more visits");
+  assert.match(js, /interactive && !again && stage === 2\) \{\s*countAction\("finder"\);/, "more taps aren't counted as more visits");
 });

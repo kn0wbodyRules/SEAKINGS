@@ -73,6 +73,8 @@ test("the menu shows its first group at once and the rest right after, with noth
     menuCards: { clear() {}, mount() {} },
     menuLens: { show() {} },
     watchPhotos() {},
+    missed: "",
+    countMiss(words) { page.missed = words; },
     stockLabel: () => "",
     orderControl: () => "",
     productImage: () => "",
@@ -94,4 +96,5 @@ test("the menu shows its first group at once and the rest right after, with noth
   assert.equal(rows(), 109, "coming back from a dessert needs its place on the page");
   run('wholeMenu = false; results(-1, "zzzz")');
   assert.match(box.innerHTML, /No matches/);
+  assert.equal(run("missed"), "zzzz", "a search that finds nothing is counted, so the owner hears about it");
 });
