@@ -55,7 +55,7 @@ Copy the newest seakings-kattur-zomato-prices CSV, look at each price on Zomato,
 
 Desserts with sizes or options go in seakings-kattur-zomato-sizes.csv, one row for each size, named as Zomato names it. `node import-sizes.mjs` skips rows with no price and writes .wrangler/sizes.sql. It needs migration 0006 in the database first.
 
-The menu shows Zomato prices under 7 days old. My order shows them for 30 days, with the day they were checked.
+The menu and My order show a Zomato price for 30 days. After 7 days, the day it was checked goes beside it.
 
 ## Backup and undo
 **Before each release, back up the live database.** The file goes in .wrangler, which Git ignores. It holds customer chats, so delete it when you no longer need it.
