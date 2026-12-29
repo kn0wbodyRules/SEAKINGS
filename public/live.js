@@ -19,16 +19,23 @@ document.addEventListener("click", (e) => {
 // ---------- Delivery or Pickup, for the whole site ----------
 // Delivery shows Zomato's prices, Pickup the shop's. Remembered on this device.
 const modeKey = "seakings.mode.v1";
-let modeNow; // when the browser blocks storage
+let modeNow; // read from storage once: a hundred desserts ask for it on every page
 function siteMode() {
-  let saved = modeNow;
+  if (modeNow) return modeNow;
+  let saved;
   try {
-    saved = localStorage.getItem(modeKey) ?? modeNow;
+    saved = localStorage.getItem(modeKey);
     // Before there was one switch, My order kept its own.
     saved ??= JSON.parse(localStorage.getItem("seakings.order.v1"))?.mode;
   } catch {}
-  return saved === "pickup" ? "pickup" : "delivery";
+  return (modeNow = saved === "pickup" ? "pickup" : "delivery");
 }
+// Changed in another tab.
+addEventListener("storage", (e) => {
+  if (e.key !== modeKey) return;
+  modeNow = undefined;
+  showLabels();
+});
 function setSiteMode(mode) {
   modeNow = mode === "pickup" ? "pickup" : "delivery";
   try {
@@ -55,15 +62,23 @@ const isPack = (m) => m.name.endsWith(" · Family Pack");
 const rowsIn = (m, mode = siteMode()) => (m.prices || []).filter((p) => p.channel === (mode === "pickup" ? "shop" : "zomato"));
 // Zomato calls its packs Serves 4 and Serves 8, the shop 500 ml and 1 L. Nobody has said they are the same, so they never mix.
 const sizesOf = (m, mode) => rowsIn(m, mode).filter((p) => p.size).sort((a, b) => a.inr - b.inr).map((p) => p.size);
+// Writing out a date is slow, and a hundred prices share one or two of them, so each is written once.
+const dates = new Map();
+function dateOf(text) {
+  if (!dates.has(text)) {
+    const at = Date.parse(text + "T00:00:00+05:30");
+    dates.set(text, { at, day: Number.isNaN(at) ? "" : new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) });
+  }
+  return dates.get(text);
+}
 function priceOf(m, size = "", mode = siteMode()) {
   if (!pricesChecked) return null;
   const row = rowsIn(m, mode).find((p) => p.size === size);
   if (!row || !Number.isInteger(row.inr) || row.inr < 1) return null;
   if (mode === "pickup") return { from: "Shop", inr: row.inr, checked: "", day: "" };
-  const checked = Date.parse(row.checked + "T00:00:00+05:30"),
-    age = Math.floor((Date.now() - checked) / 86400000);
+  const { at, day } = dateOf(row.checked),
+    age = Math.floor((Date.now() - at) / 86400000);
   if (!(age >= 0 && age <= 30)) return null;
-  const day = new Date(checked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return { from: "Zomato", inr: row.inr, checked: age > 6 ? day : "", day };
 }
 const noPriceText = () => (siteMode() === "pickup" ? "Ask at the shop" : "No Zomato price right now");

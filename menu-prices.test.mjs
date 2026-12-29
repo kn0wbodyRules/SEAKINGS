@@ -80,6 +80,12 @@ test("prices: Delivery shows Zomato's for 30 days, Pickup shows the shop's, and 
   assert.match(menu.label("0-0"), /Shop ₹200/);
 });
 
+test("a date is written out once, not for every dessert, or phones feel it", () => {
+  const live = fs.readFileSync("public/live.js", "utf8");
+  assert.equal(live.match(/toLocaleDateString/g).length, 1);
+  assert.match(live, /if \(!dates\.has\(text\)\)/);
+});
+
 test("one date for every price is said once, above the list", async () => {
   const menu = openMenu();
   await menu.load({ products: menu.products, prices: [row("0-0", "zomato", 248, "2026-12-10"), row("0-1", "zomato", 267, "2026-12-10")], version: "1" });

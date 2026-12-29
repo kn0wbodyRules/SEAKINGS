@@ -2,6 +2,7 @@
 const orderKey = "seakings.order.v1",
   orderLife = 24 * 3600000, // since the last change
   mostOfOne = 20;
+let savedText, savedData;
 let orderFallback = null; // When the browser blocks storage, the order lasts until the page closes.
 
 function readSaved() {
@@ -9,10 +10,15 @@ function readSaved() {
   try {
     saved = localStorage.getItem(orderKey);
   } catch {}
+  if (!saved) return null;
   let data = null;
-  try {
-    data = JSON.parse(saved);
-  } catch {}
+  if (saved === savedText) data = savedData;
+  else
+    try {
+      data = JSON.parse(saved);
+    } catch {}
+  savedText = saved;
+  savedData = data;
   const age = Date.now() - data?.at;
   if (!Array.isArray(data?.items) || !(age > -60000 && age < orderLife)) {
     if (saved) writeOrder([]);
@@ -20,12 +26,17 @@ function readSaved() {
   }
   return data;
 }
+let lastRead = {}; // the same saved text is only taken apart once
 const goodText = /^[\p{L}\p{N}][\p{L}\p{N} .()+\/&-]{0,39}$/u;
 function readOrder() {
   // Only what fits today's menu: a real dessert, a sensible amount, and a size that reads like one.
-  return (readSaved()?.items ?? []).filter(
+  const saved = readSaved();
+  if (saved && saved === lastRead.saved) return lastRead.items;
+  const items = (saved?.items ?? []).filter(
     (x) => menu.some((m) => m.id === x?.id) && Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= mostOfOne && (x.size === "" || goodText.test(x.size)),
   );
+  lastRead = { saved, items };
+  return items;
 }
 // Zomato and the shop name their pack sizes differently. After a switch the size is asked again, and the amount stays.
 const needsSize = (m, size) => {
