@@ -4,6 +4,7 @@ import {
   text,
   primaryKey,
   index,
+  real,
 } from "drizzle-orm/sqlite-core";
 export const products = sqliteTable(
   "products",
@@ -14,6 +15,10 @@ export const products = sqliteTable(
     status: text().notNull().default("unknown"),
     price: integer(),
     updated: integer().notNull().default(0),
+    zomatoId: text("zomato_id").unique(),
+    zomatoName: text("zomato_name"),
+    zomatoSection: text("zomato_section"),
+    zomatoSort: integer("zomato_sort"),
   },
   (t) => [index("products_revision").on(t.updated)],
 );
@@ -96,4 +101,47 @@ export const chatTurns = sqliteTable(
     facts: text(),
   },
   (t) => [index("chat_turns_visitor").on(t.visitor, t.at), index("chat_turns_at").on(t.at)],
+);
+
+// The sales database (migration 0007, written by hand: checks, triggers and views are only in the SQL).
+const product = (name = "product_id") => text(name).notNull().references(() => products.id);
+export const prices = sqliteTable(
+  "prices",
+  { productId: product(), channel: text().notNull(), size: text().notNull().default(""), inr: integer().notNull(), checkedOn: text("checked_on").notNull(), source: text().notNull() },
+  (t) => [primaryKey({ columns: [t.productId, t.channel, t.size] })],
+);
+export const settings = sqliteTable("settings", { key: text().primaryKey(), value: text().notNull().default(""), updated: integer().notNull().default(0) });
+export const changes = sqliteTable(
+  "changes",
+  { id: integer().primaryKey(), at: integer().notNull(), what: text().notNull(), productId: text("product_id").references(() => products.id), detail: text().notNull().default(""), old: text(), new: text() },
+  (t) => [index("changes_at").on(t.at)],
+);
+export const dessertCounts = sqliteTable(
+  "dessert_counts",
+  { event: text().notNull(), day: text().notNull(), productId: product(), via: text().notNull(), n: integer().notNull() },
+  (t) => [primaryKey({ columns: [t.event, t.day, t.productId, t.via] })],
+);
+export const pairCounts = sqliteTable("pair_counts", { week: text().notNull(), a: product("a"), b: product("b"), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.week, t.a, t.b] })]);
+export const searchMisses = sqliteTable("search_misses", { week: text().notNull(), words: text().notNull(), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.week, t.words] })]);
+export const weeklySales = sqliteTable(
+  "weekly_sales",
+  { week: text().notNull(), channel: text().notNull(), orders: integer(), inr: integer(), menuOpens: integer("menu_opens"), badOrders: integer("bad_orders"), rating: real(), note: text().notNull().default("") },
+  (t) => [primaryKey({ columns: [t.week, t.channel] })],
+);
+export const weeklyDishSales = sqliteTable(
+  "weekly_dish_sales",
+  { week: text().notNull(), channel: text().notNull(), productId: product(), sold: integer().notNull() },
+  (t) => [primaryKey({ columns: [t.week, t.channel, t.productId] })],
+);
+export const suggestions = sqliteTable(
+  "suggestions",
+  { week: text().notNull(), slot: integer().notNull(), kind: text().notNull(), productId: text("product_id").references(() => products.id), say: text().notNull(), because: text().notNull(), doneOn: text("done_on") },
+  (t) => [primaryKey({ columns: [t.week, t.slot] })],
+);
+export const shopDays = sqliteTable("shop_days", { starts: text().notNull(), ends: text().notNull(), kind: text().notNull(), name: text().notNull() }, (t) => [primaryKey({ columns: [t.starts, t.name] })]);
+export const groupLists = sqliteTable("group_lists", { id: text().primaryKey(), expires: integer().notNull() }, (t) => [index("group_lists_expires").on(t.expires)]);
+export const groupItems = sqliteTable(
+  "group_items",
+  { listId: text("list_id").notNull().references(() => groupLists.id, { onDelete: "cascade" }), productId: product(), size: text().notNull().default(""), qty: integer().notNull() },
+  (t) => [primaryKey({ columns: [t.listId, t.productId, t.size] })],
 );

@@ -7,6 +7,7 @@ const workerSource = [
   "public/guide-menu.js",
   "public/sales.js",
   "worker/memory.js",
+  "worker/shop.js",
   // AGENT OFF START (uncomment to bring Ask Seakings back)
   // "worker/chat.js",
   // AGENT OFF END

@@ -39,21 +39,8 @@ const values = lines.map((line) => {
   assert.ok(date <= new Date(Date.now() + 19800000).toISOString().slice(0, 10));
   ids.add(id);
   dishes.add(dish);
-  return (
-    "('" +
-    id +
-    "','" +
-    dish +
-    "'," +
-    price +
-    "," +
-    (options === "true" ? 1 : 0) +
-    ",'" +
-    date +
-    "','" +
-    source +
-    "')"
-  );
+  const size = product.name.endsWith(" · Family Pack") ? "Serves 4" : ""; // the size the one listed price is for
+  return `('${id}','zomato','${size}',${price},'${date}','${source}')`;
 });
 assert.equal(ids.size, products.length);
 assert.equal(dishes.size, products.length);
@@ -61,9 +48,9 @@ assert.equal(lines.length, products.length);
 fs.mkdirSync(".wrangler", { recursive: true });
 fs.writeFileSync(
   ".wrangler/prices.sql",
-  fs.readFileSync("drizzle/0003_zomato_prices.sql", "utf8") +
-    "\nINSERT INTO zomato_prices(product_id,item_id,listed_price,has_options,observed,source) VALUES\n" +
+  "INSERT INTO prices(product_id,channel,size,inr,checked_on,source) VALUES\n" +
     values.join(",\n") +
-    "\nON CONFLICT(product_id) DO UPDATE SET item_id=excluded.item_id,listed_price=excluded.listed_price,has_options=excluded.has_options,observed=excluded.observed,source=excluded.source WHERE excluded.observed>=zomato_prices.observed;\n",
+    "\nON CONFLICT(product_id,channel,size) DO UPDATE SET inr=excluded.inr,checked_on=excluded.checked_on,source=excluded.source WHERE excluded.checked_on>=prices.checked_on;\n" +
+    "UPDATE products SET updated=(SELECT max(updated)+1 FROM products) WHERE id='0-0';\n",
 );
 console.log("Validated", ids.size, "catalogue IDs and names.");

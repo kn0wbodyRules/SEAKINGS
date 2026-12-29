@@ -14,7 +14,7 @@ const env = {
   MANAGEMENT_TOKEN: token,
   DB: {
     prepare(sql) {
-      if (sql.includes("FROM products LEFT JOIN")) menuReads++;
+      if (sql.includes("zomato_name AS zomatoName")) menuReads++;
       const stmt = sqlite.prepare(sql);
       let params = [];
       return {
