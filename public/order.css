@@ -525,8 +525,8 @@ body:has(#orderBar:not([hidden])) footer {
     border-radius: 26px;
   }
 }
-/* A phone on its side: let the whole sheet scroll. */
-@media (max-height: 560px) {
+/* A phone on its side, or a small one: let the whole sheet scroll, so the list isn't squeezed. */
+@media (max-height: 560px), (max-width: 480px) and (max-height: 800px) {
   #myOrder[open],
   #orderBody {
     display: block;

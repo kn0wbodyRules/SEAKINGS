@@ -136,7 +136,7 @@
   color: var(--cream);
 }
 .mediaGrid {
-  columns: 3 260px;
+  columns: 4 220px;
   column-gap: 18px;
   margin-top: 26px;
 }

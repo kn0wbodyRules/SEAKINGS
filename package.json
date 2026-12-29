@@ -6,6 +6,8 @@
     "build": "node build.mjs",
     "test": "node build.mjs --cloudflare && node --test test.mjs \"*.test.mjs\"",
     "test:agent": "node agent-on.mjs test",
+    "week": "node reports/save-week.mjs",
+    "report": "node reports/report.mjs",
     "build:cloudflare": "npm test"
   },
   "devDependencies": {
