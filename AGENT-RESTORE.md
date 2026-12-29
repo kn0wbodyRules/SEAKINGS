@@ -12,8 +12,8 @@ It uncomments every place listed below. Then do "Check it works".
 ## By hand, in this order
 1. **`wrangler.jsonc`**: the `"ai"` line. It lets the Worker call Cloudflare's AI.
 2. **`build.mjs`**: the `worker/chat.js` line. It puts the chat in the Worker.
-3. **`worker/api.js`**: three blocks. The `guide` counter, the chat and taste code addresses, and the line that calls `handleChat`.
-4. **`public/live.js`**: one line that counts chat opens.
+3. **`worker/api.js`**: four blocks. The `guide` counter, the printed menu for the chat, the chat and taste code addresses, and the line that calls `handleChat`.
+4. **`public/live.js`**: two blocks. The line that counts chat opens, and the older price shape the chat reads.
 5. **`public/app.js`**: two `guide.close()` lines, and the old privacy text. Then delete the block marked `ONLY WHILE THE AGENT IS OFF`, or Help & Privacy says two different things.
 6. **`public/index.html`**: four blocks. The chat's scripts and style, `guide-page.js`, the round `#ask` button, and the `#guide` window.
 
