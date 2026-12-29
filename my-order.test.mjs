@@ -366,8 +366,12 @@ test("while prices load, nothing says Ask at the shop or that a price is missing
   assert.match(page.run("sheetInside(orderLines())"), /₹380/);
 });
 
-test("the chat button has its own place and never floats over the page", () => {
-  const css = read("order.css");
+test("the round button has its own place and never floats over the page", () => {
+  const css = read("order.css"), quick = read("quick.css");
+  assert.match(quick, /@media \(max-width: 1100px\) \{\s*#quick,\s*#quick:hover \{[^}]*left: 16px;/, "Quick help sits inside the bar too");
+  assert.match(quick, /@media \(min-width: 1101px\) \{[\s\S]*#quick\.away \{\s*visibility: hidden;/, "only laptops have a margin to lose");
+  assert.match(quick, /body:has\(main :is\(input, textarea, select\):focus\) #quick \{\s*display: none;/);
+  assert.match(quick, /#ask ~ #quick \{\s*display: none;/, "only one round button if the chat comes back");
   const narrow = css.slice(css.indexOf("/* Phones and tablets: one bar"), css.indexOf("/* Laptops: the chat button"));
   assert.match(narrow, /@media \(max-width: 1100px\)/);
   assert.match(narrow, /#orderBar \{[^}]*left: 0;[^}]*bottom: 0;[^}]*width: 100%;/, "a solid bar across the bottom");
@@ -377,11 +381,14 @@ test("the chat button has its own place and never floats over the page", () => {
   assert.match(read("app.js"), /"away", strip\?\.top < innerHeight && strip\?\.bottom > innerHeight - 110/, "on laptops it steps aside for the full-width dessert strip");
   assert.match(narrow, /body:has\(main :is\(input, textarea, select\):focus\) :is\(#orderBar, #ask\) \{\s*display: none;/, "gone while typing in a form");
   const page = openPage();
-  const bar = { hidden: false, dataset: {}, setAttribute(k, v) { this[k] = v; } }, ask = { hidden: false }, p = {}, view = {};
-  Object.assign(page.run("globalThis"), { parts: { "#orderBar": bar, "#ask": ask, "#orderBar p": p, "#viewOrder": view } });
+  const bar = { hidden: false, dataset: {}, setAttribute(k, v) { this[k] = v; } }, ask = { hidden: false, id: "quick" }, p = {}, view = {};
+  Object.assign(page.run("globalThis"), { parts: { "#orderBar": bar, "#quick": ask, "#orderBar p": p, "#viewOrder": view } });
   page.run("document.querySelector = (s) => parts[s]; var narrow = true; matchMedia = () => ({ matches: narrow }); drawBar()");
-  assert.deepEqual([bar.hidden, view.hidden], [false, true], "with no list, phones still have the bar for the chat");
-  assert.match(p.innerHTML, /Ask Seakings/);
+  assert.deepEqual([bar.hidden, view.hidden], [false, true], "with no list, phones still have the bar for Quick help");
+  assert.match(p.innerHTML, /Quick help/);
+  page.run('parts["#ask"] = { hidden: false, id: "ask" }; drawBar()');
+  assert.match(p.innerHTML, /Ask Seakings/, "the chat goes first when it is back");
+  page.run('delete parts["#ask"]; drawBar()');
   page.run("narrow = false; drawBar()");
   assert.equal(bar.hidden, true, "laptops show it only with a list");
   page.set("0-9", "", 1);

@@ -16,7 +16,9 @@ document.addEventListener("click", (e) => {
   else if (a.href?.startsWith("tel:")) countAction("call");
   else if (a.href?.startsWith("https://www.google.com/maps"))
     countAction("maps");
-  else if (a.id === "ask") countAction("guide");
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // else if (a.id === "ask") countAction("guide");
+  // AGENT OFF END
 });
 // The shop's own price first: what the owner entered, then the printed shop menu.
 // Without one, a single fixed Zomato price checked in the last 30 days. Otherwise say so. Never guess.

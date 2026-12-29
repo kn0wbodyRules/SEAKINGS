@@ -377,17 +377,6 @@ test("AI and server errors are logged without the customer's words", async () =>
   assert.doesNotMatch([...ai, ...rejected, ...server].join(), /secret/);
 });
 
-test("the Worker logs a dessert whose name no longer matches the menu", async () => {
-  await worker.fetch(new Request(origin + "/api/menu"), env);
-  sqlite.exec("UPDATE products SET name='Old Name', updated=updated+1 WHERE id='6-3'");
-  at(realNow() + 300 * 86400000); // past the menu snapshot
-  const log = await logged(async () => {
-    assert.equal((await worker.fetch(new Request(origin + "/api/menu"), env)).status, 200);
-  });
-  sqlite.exec("UPDATE products SET name='Blackcurrant Milkshake', updated=updated+1 WHERE id='6-3'");
-  assert.deepEqual(JSON.parse(log[0]), { problem: "menu name does not match", ids: ["6-3"] });
-});
-
 test("a question and its answer are saved together, and a failed save never costs the reply", async () => {
   const c = client();
   fakeModel("Mango it is!");

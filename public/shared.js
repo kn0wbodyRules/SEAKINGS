@@ -2,6 +2,8 @@
 // Keep it here, so the site works without the chat's files.
 // The shop's printed menu, filled in when prices load.
 let printedRows = [];
+// The round button in the corner: Ask Seakings when it is on, Quick help when it is off.
+const helperButton = () => document.querySelector("#ask") ?? document.querySelector("#quick");
 
 // Scoop flavours from published descriptions for the Kattur outlet.
 // https://indiarestros.com/r/seakings-ice-creams-kattur-dtsg3tmz3e/menu

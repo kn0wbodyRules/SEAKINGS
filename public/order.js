@@ -203,22 +203,24 @@ function barText({ count, total, noPrice, soldOut }) {
     : [howMany(count), !noPrice ? "Sold out in shop" : orderMode() === "pickup" ? "Ask at the shop for the price" : "No Zomato price right now"];
 }
 let inOrder = 0;
+// The words beside the round button, while there is no list.
+const idleText = () => (helperButton().id === "ask" ? ["Ask Seakings", "Flavours, prices and ideas"] : ["Quick help", "Menu, flavours and finding us"]);
 function drawBar() {
   const sum = orderSum(),
     undo = cleared && !sum.count,
-    [main, extra] = undo ? ["Order cleared."] : sum.count ? barText(sum) : ["Ask Seakings", "Flavours, prices and ideas"];
+    [main, extra] = undo ? ["Order cleared."] : sum.count ? barText(sum) : idleText();
   inOrder = sum.count || (undo ? 1 : 0);
   document.querySelector("#viewOrder").hidden = !inOrder;
-  document.querySelector("#orderBar").setAttribute("aria-label", inOrder ? "My order" : "Ask Seakings");
+  document.querySelector("#orderBar").setAttribute("aria-label", inOrder ? "My order" : idleText()[0]);
   document.querySelector("#viewOrder").textContent = undo ? "Undo" : "View order";
   document.querySelector("#orderBar p").innerHTML = `<strong>${main}</strong>${extra ? `<small>${extra}</small>` : ""}`;
   placeBar();
 }
-// Like the chat button, it waits until the opening photo has been scrolled past.
-// On phones and tablets the chat button sits in the bar, so the bar is there without a list too.
+// Like the round button, it waits until the opening photo has been scrolled past.
+// On phones and tablets the round button sits in the bar, so the bar is there without a list too.
 function placeBar() {
   const inBar = globalThis.matchMedia?.("(max-width: 1100px)").matches;
-  document.querySelector("#orderBar").hidden = !(inOrder || inBar) || document.querySelector("#ask").hidden;
+  document.querySelector("#orderBar").hidden = !(inOrder || inBar) || helperButton().hidden;
 }
 
 // ---------- The order sheet ----------
@@ -303,8 +305,8 @@ document.addEventListener("click", async (e) => {
     return sayOrder("Your order is back.");
   }
   if (b?.id === "viewOrder") return openOrder();
-  // The words next to the chat button open the chat too.
-  if (!inOrder && e.target.closest?.("#orderBar")) return document.querySelector("#ask").click();
+  // The words next to the round button do the same as the button.
+  if (!inOrder && e.target.closest?.("#orderBar")) return helperButton().click();
   if (!b || !sheet.contains(b)) return;
   if (b.id === "goZomato") return goToZomato();
   if (b.hasAttribute("data-remove")) {

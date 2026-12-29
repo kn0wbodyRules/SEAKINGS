@@ -39,8 +39,8 @@ test("no arrow or symbol is left to the device's own fonts, where it can turn in
     assert.deepEqual([...shown.matchAll(/[\u2190-\u21ff\u2300-\u27bf\u2900-\u2bff\u{1f000}-\u{1faff}]/gu)].map((m) => m[0]), [], file);
   }
   const icons = JSON.parse(run('JSON.stringify(Object.keys(iconLines).map(icon))'));
-  assert.ok(icons.length === 5 && icons.every((svg) => /^<svg class="icon"[^>]*aria-hidden="true"><path d="M/.test(svg)));
-  assert.equal(read("index.html").match(/class="icon"/g).length, 3, "the ones there before any script are drawn too");
+  assert.ok(icons.length === 6 && icons.every((svg) => /^<svg class="icon"[^>]*aria-hidden="true"><path d="M/.test(svg)));
+  assert.equal(read("index.html").match(/class="icon"/g).length, 10, "the ones there before any script are drawn too");
 });
 
 test("footer links are easy to tap without moving them apart", () => {

@@ -182,7 +182,7 @@ test("a menu title alone cannot establish a multi-flavour recipe", () => {
 
 test("the existing chat form renders the no-match reply and links real matches", async () => {
   const script = fs.readFileSync(
-    new URL("./public/app.js", import.meta.url),
+    new URL("./public/guide-page.js", import.meta.url),
     "utf8",
   );
   const formHandler = script.slice(

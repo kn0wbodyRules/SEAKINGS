@@ -1,7 +1,17 @@
 import {createHash} from 'node:crypto';
 import fs from "node:fs";
 import vm from "node:vm";
-const workerSource = ["public/shared.js", "public/guide-menu.js", "public/sales.js", "worker/memory.js", "worker/chat.js", "worker/api.js"].map(file => fs.readFileSync(file, "utf8")).join("\n");
+// memory.js stays: the nightly cleanup and Forget me need it, and it needs guide-menu.js and sales.js.
+const workerSource = [
+  "public/shared.js",
+  "public/guide-menu.js",
+  "public/sales.js",
+  "worker/memory.js",
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // "worker/chat.js",
+  // AGENT OFF END
+  "worker/api.js",
+].map(file => fs.readFileSync(file, "utf8")).join("\n");
 const files = {};
 for (const file of fs.readdirSync("public", { recursive: true })) {
   const path = "public/" + file;

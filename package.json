@@ -5,6 +5,7 @@
     "db:generate": "drizzle-kit generate --dialect sqlite --schema ./worker/schema.ts",
     "build": "node build.mjs",
     "test": "node build.mjs --cloudflare && node --test test.mjs \"*.test.mjs\"",
+    "test:agent": "node agent-on.mjs test",
     "build:cloudflare": "npm test"
   },
   "devDependencies": {

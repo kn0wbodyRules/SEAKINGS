@@ -1,0 +1,119 @@
+/* The round Quick help button. It sits where the chat button was: in the bar on phones and tablets, in the margin on laptops. */
+#quick {
+  position: fixed;
+  z-index: 8;
+  right: 0.9%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid #fff2db66;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--ink);
+  box-shadow: 0 6px 20px #092f3533;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+#quick:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 22px #092f3547;
+}
+#quick .icon {
+  width: 30px;
+  height: 30px;
+}
+/* The chat button comes first in the page. When it is back, this one steps aside. */
+#quick[hidden],
+#ask ~ #quick {
+  display: none;
+}
+html:not(.inner) main:has(> .opening) ~ #quick {
+  visibility: hidden;
+}
+#quickHelp {
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0 0 calc(14px + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 26px 26px 0 0;
+}
+#quickHelp[open] {
+  animation: order-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#quickHelp h2 {
+  font-size: 1.7rem;
+  outline: none;
+}
+#closeQuick {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+#quickHelp ul {
+  margin: 0;
+  padding: 0 20px;
+  list-style: none;
+}
+#quickHelp li + li {
+  border-top: 1px solid var(--line);
+}
+#quickHelp li a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  font-weight: 700;
+}
+#quickHelp li a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+@media (max-width: 1100px) {
+  #quick,
+  #quick:hover {
+    left: 16px;
+    right: auto;
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    box-shadow: none;
+    transform: none;
+  }
+  /* The keyboard is open: leave the room to the form. */
+  body:has(main :is(input, textarea, select):focus) #quick {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  #quick,
+  #quick:hover {
+    left: 9px;
+    bottom: calc(11px + env(safe-area-inset-bottom));
+    width: 50px;
+    height: 50px;
+  }
+}
+@media (min-width: 1101px) {
+  /* On Home, the dessert strip is as wide as the screen, so there is no margin to sit in. */
+  #quick.away {
+    visibility: hidden;
+  }
+  #quickHelp {
+    width: 340px;
+    margin: auto 0.9% 96px auto;
+    border-radius: 26px;
+    box-shadow: 0 18px 50px #092f3547;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #quickHelp[open] {
+    animation: none;
+  }
+}

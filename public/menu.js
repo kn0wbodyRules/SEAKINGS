@@ -5,6 +5,7 @@ const iconLines = {
   right: "M4 12h16m-7-7 7 7-7 7",
   down: "M12 4v16m-7-7 7 7 7-7",
   close: "M5 5l14 14M19 5 5 19",
+  help: "M8.4 9.2a3.7 3.7 0 1 1 5.5 3.2c-1.2.7-1.9 1.4-1.9 2.7M12 19v.01",
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconLines[name]}"/></svg>`;
 const flavours =
