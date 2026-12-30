@@ -8,3 +8,6 @@ Copied unchanged from npm (only the source-map comment removed), so the page can
 | lenis-1.3.32.min.js | lenis | 1.3.32 | MIT, Copyright (c) 2024 darkroom.engineering |
 
 To update: `npm pack gsap lenis`, copy the same files from each package's `dist` folder, put the new version in each file name, and update the script tags in index.html. Browsers keep these files for a year, so never change one without renaming it.
+
+## Fonts
+assets/playfair.woff2: Playfair Display, v40, Latin letters, from Google Fonts. SIL Open Font License 1.1. Used by Our Story only.

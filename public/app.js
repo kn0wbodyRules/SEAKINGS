@@ -42,13 +42,35 @@ function getReady(ids, priority = "low") {
       if (!readyPhotos.has(id)) {
         const img = new Image();
         img.fetchPriority = priority;
-        img.src = `assets/${id}.webp`;
+        img.src = id.includes(".") ? "assets/" + id : `assets/${id}.webp`;
         readyPhotos.set(id, img);
       }
       return readyPhotos.get(id).decode().catch(() => readyPhotos.delete(id));
     }),
   );
 }
+// Our Story has its own script, fetched only when someone goes there.
+let storyScript, leaveStory;
+const loadStory = () =>
+  (storyScript ??= new Promise((done, failed) => {
+    const script = document.createElement("script");
+    script.src = "story.js?v=1";
+    script.onload = done;
+    script.onerror = failed;
+    document.head.append(script);
+  }).catch((e) => {
+    storyScript = null; // No connection? The next try loads it again.
+    throw e;
+  }));
+function showStory() {
+  main.innerHTML = '<div id="story"></div>';
+  const host = $("#story");
+  loadStory().then(
+    () => host.isConnected && (leaveStory = openStory(host)),
+    () => host.isConnected && (host.outerHTML = `<section class="page"><h1>Our Story</h1><p>This page didn’t load. Check your connection.</p><div class="actions"><button class="btn" data-story-again>Try again</button>${link("menu", "See the menu", "under")}</div></section>`),
+  );
+}
+document.addEventListener("click", (e) => e.target.closest?.("[data-story-again]") && showStory());
 // The photos someone sees first on a page.
 function firstPhotos(hash) {
   const [page, id] = hash.slice(1).split("/");
@@ -58,16 +80,17 @@ function firstPhotos(hash) {
         ((all) => [...new Set([0, 1, -1, 2, -2, 3].map((i) => all.at(i)?.id))].filter(Boolean))(menu.filter((m) => !id || String(m.c.id) === id))
       : page === "item" && menu.some((m) => m.id === id)
         ? [id]
-        : ({ story: ["story"], party: ["party"], finder: ["1-0", "berries", "tropical", "classics"] })[page] || [];
-  return ids.map((id) => "products/" + id);
+        : ({ party: ["party"], finder: ["1-0", "berries", "tropical", "classics"] })[page] || [];
+  return page === "story" ? ["story/hero.png"] : ids.map((id) => "products/" + id);
 }
 const readyLink = (e) => {
   const a = e.target.closest?.('a[href^="#"]');
   if (a) getReady(firstPhotos(a.hash), "high");
+  if (a?.hash === "#story") loadStory();
 };
 const readyPages = async () => {
-  // Two at most: the rest load as soon as someone reaches for the link.
-  for (const page of ["#menu", "#story", "#party"])
+  // Two at most: the rest load as soon as someone reaches for the link. Our Story's big photo always waits for that.
+  for (const page of ["#menu", "#party"])
     await getReady(firstPhotos(page).slice(0, 2));
 };
 ["pointerover", "touchstart", "focusin"].forEach((type) =>
@@ -324,17 +347,6 @@ function split(image, title, body) {
   return `<section class="split"><div class="picture">${image}</div><div class="text">${title}${body}</div></section>`;
 }
 function info(page) {
-  const story = productImage(
-    "story",
-    "A freshly drawn scoop of mango ice cream",
-    true,
-  );
-  if (page === "story")
-    return split(
-      story,
-      '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}${link("media", "Our Media", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
-    );
   if (page === "visit") return visitPage();
   if (page === "party")
     return split(
@@ -387,6 +399,8 @@ function info(page) {
 function render() {
   menuCards.clear();
   menuLens.clear();
+  leaveStory?.();
+  leaveStory = null;
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
@@ -421,6 +435,7 @@ function render() {
     countOpened(selected);
   } else if (route === "plan") openPlan();
   else if (route === "group") openGroup();
+  else if (route === "story") showStory();
   else if (route === "media") main.innerHTML = mediaPage();
   else main.innerHTML = info(route);
   drawFinder();
@@ -495,7 +510,7 @@ function render() {
     else a.removeAttribute("aria-current");
   });
   drawCounting();
-  document.title = pageTitle(route, main.querySelector("h1")?.innerText);
+  document.title = pageTitle(route, route === "story" ? "Our Story" : main.querySelector("h1")?.innerText);
   placeHelper();
   scrollUpdate();
   watchPhotos();
@@ -686,7 +701,7 @@ function stopWave() {
 // Ready means drawn, with its first photo. On a slow connection it stops waiting after half a second.
 const pageReady = (hash) =>
   Promise.race([
-    getReady(firstPhotos(hash), "high"),
+    Promise.all([getReady(firstPhotos(hash), "high"), hash === "#story" && loadStory().catch(() => {})]),
     new Promise((done) => setTimeout(done, 500)),
   ]).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 function playWave(swap) {

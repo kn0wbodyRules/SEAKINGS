@@ -9,9 +9,10 @@ if (/^#(menu|finder|story|party|visit|help|item|plan|media|group)(\/|$)/.test(lo
     page === "menu" ? (/^[0-6]$/.test(id) ? id : "0") + "-0"
     : page === "item" ? (/^\d+-\d+$/.test(id) ? id : null)
     : page;
+  const href = page === "story" ? "assets/story/hero.png" : "assets/products/" + photo + ".webp";
   if (photo) {
     const link = document.createElement("link");
-    Object.assign(link, { rel: "preload", as: "image", href: "assets/products/" + photo + ".webp", fetchPriority: "high" });
+    Object.assign(link, { rel: "preload", as: "image", href, fetchPriority: "high" });
     document.head.append(link);
   }
 }
