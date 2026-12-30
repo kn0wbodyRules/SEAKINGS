@@ -76,7 +76,7 @@ test("pages opened from a link hold their space and ask for their first photo ea
   assert.equal(run("#menu"), "0-0.webp");
   assert.equal(run("#menu/3/family"), "3-0.webp");
   assert.equal(run("#item/6-3"), "6-3.webp");
-  assert.equal(run("#story"), "story.webp");
+  assert.equal(run("#story"), "hero.png");
   for (const hash of ["", "#home", "#help", "#item/<x>", "#menu/99", "#item/../../x"]) assert.equal(run(hash), hash === "#menu/99" ? "0-0.webp" : "", hash);
 });
 
