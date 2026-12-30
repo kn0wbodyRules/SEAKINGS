@@ -246,19 +246,6 @@ test("group and budget requests get a real plan on screen", async () => {
   assert.equal((await ask("something nice")).backup, true, "one person still gets a short list");
 });
 
-test("guessing the owner's token is blocked after 10 wrong tries a minute", async () => {
-  env.MANAGEMENT_TOKEN = "right-token-for-tests-".padEnd(40, "x");
-  const from = { "cf-connecting-ip": "192.0.2.77" };
-  const get = async (token, headers = from) =>
-    (await worker.fetch(new Request(origin + "/api/manage/totals", { headers: { authorization: "Bearer " + token, ...headers } }), env)).status;
-  for (let i = 0; i < 30; i++) assert.equal(await get(env.MANAGEMENT_TOKEN), 200, "the owner is never slowed down");
-  for (let i = 0; i < 10; i++) assert.equal(await get("guess" + i), 403);
-  assert.equal(await get("guess"), 429);
-  assert.equal(await get(env.MANAGEMENT_TOKEN), 429, "even a lucky guess gets nothing");
-  assert.equal(await get(env.MANAGEMENT_TOKEN, { "cf-connecting-ip": "192.0.2.78" }), 200, "the owner elsewhere still gets in");
-  delete env.MANAGEMENT_TOKEN;
-});
-
 test("tastes are never counted twice when a save fails half way", async () => {
   model("Lychee it is.");
   const { visitor } = await ask("lychee please");
@@ -326,7 +313,7 @@ test("four people with two favourites and a budget in words still get a plan", a
 });
 
 test("comparing one dessert between the shop and Zomato shows both prices", async () => {
-  sqlite.prepare("INSERT OR REPLACE INTO zomato_prices VALUES ('0-9','ctl_1',219,0,?,'fixture')").run(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+  sqlite.prepare("INSERT OR REPLACE INTO prices VALUES ('0-9','zomato','',219,?,'fixture'),('0-9','shop','',190,'2026-12-19','fixture')").run(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
   const real = Date.now, now = real();
   Date.now = () => now + 6 * 60000; // past the price snapshot
   try {

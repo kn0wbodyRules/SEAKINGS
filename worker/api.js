@@ -26,7 +26,9 @@ const events = [
   "call",
   "draft",
   "enquiry",
-  "guide",
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // "guide",
+  // AGENT OFF END
 ];
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 let ready;
@@ -50,40 +52,26 @@ async function menuResponse(req, db, env) {
         if (snapshot?.revision === revision && Date.now() < snapshot.refreshPricesAt)
           return { ...snapshot, until: Date.now() + 45000 };
       }
-      const { results } = await db
-        .prepare(
-          "SELECT id,name,category,status,price,updated, listed_price AS zomatoPrice,has_options AS hasOptions,observed AS priceDate FROM products LEFT JOIN zomato_prices ON product_id=id ORDER BY products.rowid",
-        )
-        .all();
-      const names = new Map(results.map((row) => [row.id, row.name]));
+      const { products, prices, settings } = await shopRows(db);
+      // AGENT OFF START (uncomment to bring Ask Seakings back)
+      // printedForChat = (await db.prepare("SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid").all()).results;
+      // AGENT OFF END
+      const names = new Map(products.map((row) => [row.id, row.name]));
       const renamed = seed.filter(([id, name]) => names.get(id) !== name).map(([id]) => id);
       if (renamed.length) logProblem("menu name does not match", null, { ids: renamed.slice(0, 20) });
-      const { results: printed } = await db.prepare(
-        "SELECT sku,page,variant,name,inr,product_id AS productId,observed FROM printed_menu ORDER BY rowid"
-      ).all();
-      // Before migration 0006 there is no such table. The rest of the menu still works.
-      let zomatoSizes = [];
-      try {
-        ({ results: zomatoSizes } = await db
-          .prepare("SELECT product_id AS productId,size,price,observed FROM zomato_sizes ORDER BY product_id,price")
-          .all());
-      } catch (e) {
-        logProblem("zomato sizes are off", e);
-      }
       const body = JSON.stringify({
-        printed,
-        zomatoSizes,
-        products: results,
+        products: products.map(({ updated, category, ...row }) => row),
+        prices: prices.map((p) => [p.id, p.channel, p.size, p.inr, p.checked]),
+        settings,
+        ...(await learned(db)),
         delivery: delivery(env),
       });
+      const version = await digest(body);
       return {
-        body: JSON.stringify({
-          ...JSON.parse(body),
-          version: await digest(body),
-        }),
+        body: JSON.stringify({ ...JSON.parse(body), version }),
         refreshPricesAt: Date.now() + 300000,
-        revision: Math.max(...results.map((row) => row.updated)),
-        tag: '"' + (await digest(body)) + '"',
+        revision: Math.max(...products.map((row) => row.updated)),
+        tag: '"' + version + '"',
         until: Date.now() + 45000,
       };
     })());
@@ -104,10 +92,35 @@ async function menuResponse(req, db, env) {
   if (new URL(req.url).searchParams.get("v") === snapshot.tag.slice(1, -1))
     return json({ unchanged: true });
   const unchanged = req.headers.get("If-None-Match") === snapshot.tag;
-  return new Response(unchanged ? null : snapshot.body, {
+  // Pages opened before the sales database came still ask without "shape=2". They get the shape they know.
+  const body = new URL(req.url).searchParams.get("shape") === "2" ? snapshot.body : (snapshot.old ??= oldShape(snapshot.body));
+  return new Response(unchanged ? null : body, {
     status: unchanged ? 304 : 200,
     headers,
   });
+}
+// The chat also answers about things on the printed menu that have no page here, like single toppings.
+let printedForChat = null;
+function oldShape(body) {
+  const { products, prices, delivery, version } = JSON.parse(body);
+  const kinds = new Map(seed.map(([id, , category]) => [id, category]));
+  const only = (id, channel) => prices.filter((p) => p[0] === id && p[1] === channel);
+  return JSON.stringify({
+    products: products.map(({ id, name, status }) => {
+      const [zomato] = only(id, "zomato");
+      return { id, name, category: kinds.get(id), status, price: null, zomatoPrice: zomato?.[3] ?? null, hasOptions: zomato ? Number(zomato[2] !== "") : null, priceDate: zomato?.[4] ?? null };
+    }),
+    printed: printedForChat?.map((r) => ({ ...r, inr: only(r.productId, "shop").find((p) => !p[2])?.[3] ?? r.inr })) ?? products.flatMap(({ id, name }) =>
+      only(id, "shop").map(([, , size, inr]) => (size ? { page: "F14", variant: size, name: name.replace(/ · Family Pack$/, ""), inr, productId: null } : { page: "", variant: "", name, inr, productId: id })),
+    ),
+    zomatoSizes: [],
+    delivery,
+    version,
+  });
+}
+function forgetMenu() {
+  generation++;
+  snapshot = pending = null;
 }
 const saturated = new Map();
 
@@ -129,11 +142,11 @@ async function networkKey(req, kind, now) {
   return kind + ":" + (await digest((req.headers.get("cf-connecting-ip") || "shared") + ":" + now));
 }
 // Counts wrong owner tokens. After 10 in a minute that network waits, right token or not.
-async function ownerCheck(req, db, env) {
+async function ownerCheck(req, db, env, token = req.headers.get("Authorization") || "") {
   const key = await networkKey(req, "owner", Math.floor(Date.now() / 60000));
   const tries = await db.prepare("SELECT hits FROM limits WHERE key=?").bind(key).first();
   if (tries?.hits >= 10) return 429;
-  if (await authorized(req, env)) return 200;
+  if (await authorized(token, env)) return 200;
   await allowed(req, db, "owner", 10);
   return 403;
 }
@@ -159,9 +172,9 @@ async function digest(s) {
     x.toString(16).padStart(2, "0"),
   ).join("");
 }
-async function authorized(req, env) {
+async function authorized(token, env) {
   if (!env.MANAGEMENT_TOKEN || env.MANAGEMENT_TOKEN.length < 32) return false;
-  const a = await digest(req.headers.get("Authorization") || ""),
+  const a = await digest(token),
     b = await digest("Bearer " + env.MANAGEMENT_TOKEN);
   let diff = 0;
   for (let i = 0; i < 64; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -247,6 +260,10 @@ async function handle(req, env) {
   if (path === "/api/menu" && req.method === "GET") {
     return menuResponse(req, db, env);
   }
+  if (path.startsWith("/api/owner/")) {
+    if (req.method !== "GET" && (req.method !== "POST" || req.headers.get("origin") !== url.origin)) return fail(403);
+    return handleOwner(req, db, env, path);
+  }
   const admin = path.startsWith("/api/manage/");
   if (admin) {
     const status = await ownerCheck(req, db, env);
@@ -262,14 +279,34 @@ async function handle(req, env) {
     );
   if (req.method !== "POST") return fail(405);
   if (!admin && req.headers.get("origin") !== url.origin) return fail(403);
-  const memoryPaths = ["/api/memory/code", "/api/memory/restore", "/api/memory/forget", "/api/memory/end"];
-  if (![...memoryPaths, "/api/events", "/api/enquiries", "/api/manage/product", "/api/chat"].includes(path))
+  if (path.startsWith("/api/group/")) return handleGroup(req, db, path);
+  const memoryPaths = ["/api/memory/forget"], // stays on, so old chats can still be erased
+    paths = ["/api/events", "/api/enquiries", "/api/manage/product"];
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // memoryPaths.push("/api/memory/code", "/api/memory/restore", "/api/memory/end");
+  // paths.push("/api/chat");
+  // AGENT OFF END
+  if (![...memoryPaths, ...paths].includes(path))
     return fail(404);
   if (path === "/api/enquiries" && !delivery(env)) return fail(503);
-  const v = await input(req, path === "/api/chat" ? 6144 : 2048);
+  const v = await input(req, path === "/api/chat" || path === "/api/events" ? 6144 : 2048);
   if (!v || typeof v !== "object" || Array.isArray(v)) return fail(400);
-  if (path === "/api/chat") return handleChat(req, db, env, v);
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // if (path === "/api/chat") return handleChat(req, db, env, v);
+  // AGENT OFF END
   if (memoryPaths.includes(path)) return handleMemory(req, db, path, v);
+  // One small packet when a visit is put away. The single events below are from pages opened before this.
+  if (path === "/api/events" && !("event" in v)) {
+    const packet = readPacket(v);
+    if (!packet) return fail(400);
+    if (!(await allowed(req, db, "count", 60))) return fail(429);
+    try {
+      await countPacket(db, packet);
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    return json({ ok: true });
+  }
   if (path === "/api/events") {
     if (
       !events.includes(v.event) ||
@@ -301,8 +338,14 @@ async function handle(req, env) {
       )
       .bind(v.status, v.price, Date.now(), v.id)
       .run();
-    generation++;
-    snapshot = pending = null;
+    // The price column is no longer read. The shop's price lives in the prices table.
+    try {
+      const price = v.price === null ? { do: "remove" } : { do: "price", inr: v.price };
+      for (const job of ownerChange(db, { ...price, id: v.id, channel: "shop", size: "" })) await job.run();
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    forgetMenu();
     return json({ ok: true });
   }
   if (path === "/api/events") {
@@ -369,6 +412,7 @@ export default {
     try {
       const now = Date.now();
       await env.DB.prepare("DELETE FROM limits WHERE expires<=?").bind(Math.floor(now / 60000)).run();
+      await cleanShop(env.DB, now);
       if (await memoryReady(env.DB)) await cleanMemory(env.DB, now, true);
     } catch (e) {
       logProblem("nightly cleanup failed", e);

@@ -50,12 +50,15 @@ Check /api/menu at the returned workers.dev URL for 109 products. The first requ
 
 The public folder alone is a static preview. It cannot run the database, events or management endpoints.
 
+## Prices, the owner page and reports
+Prices live in one table, `prices`, with a row for each dessert, channel (zomato or shop) and size. The old tables (zomato_prices, zomato_sizes, printed_menu) are kept as the way back and are no longer read. `/owner` changes prices, stock and shop details with the MANAGEMENT_TOKEN secret, and every change can be undone. Release steps and questions for the owner: RELEASE.md. Weekly and monthly reports: reports/README.md. The AI chat is off: AGENT-RESTORE.md.
+
 ## Refreshing Zomato prices
 Copy the newest seakings-kattur-zomato-prices CSV, look at each price on Zomato, and write today's date only on rows you checked. Never change only the date: it would show an old price as new. Then `node import-prices.mjs NEW-FILE.csv` checks it and writes .wrangler/prices.sql.
 
-Desserts with sizes or options go in seakings-kattur-zomato-sizes.csv, one row for each size, named as Zomato names it. `node import-sizes.mjs` skips rows with no price and writes .wrangler/sizes.sql. It needs migration 0006 in the database first.
+Family Packs go in seakings-kattur-zomato-sizes.csv, one row for each size, named as Zomato names it: Serves 4 and Serves 8. `node import-sizes.mjs` skips rows with no price and writes .wrangler/sizes.sql. Both files need migration 0007 first.
 
-The menu shows Zomato prices under 7 days old. My order shows them for 30 days, with the day they were checked.
+The menu and My order show a Zomato price for 30 days. After 7 days, the day it was checked goes beside it.
 
 ## Backup and undo
 **Before each release, back up the live database.** The file goes in .wrangler, which Git ignores. It holds customer chats, so delete it when you no longer need it.

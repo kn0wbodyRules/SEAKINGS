@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const context = vm.createContext({});
-for (const file of ["menu.js", "guide-menu.js", "guide-memory.js"]) {
+for (const file of ["shared.js", "menu.js", "guide-menu.js", "guide-memory.js"]) {
   vm.runInContext(
     fs.readFileSync(new URL("./public/" + file, import.meta.url), "utf8"),
     context,
@@ -182,7 +182,7 @@ test("a menu title alone cannot establish a multi-flavour recipe", () => {
 
 test("the existing chat form renders the no-match reply and links real matches", async () => {
   const script = fs.readFileSync(
-    new URL("./public/app.js", import.meta.url),
+    new URL("./public/guide-page.js", import.meta.url),
     "utf8",
   );
   const formHandler = script.slice(
@@ -251,7 +251,7 @@ function openGuideBrowser(storage = new Map(), now = () => Date.now()) {
       removeItem: (key) => storage.delete(key),
     },
   });
-  for (const file of ["menu.js", "guide-menu.js", "guide-memory.js"]) {
+  for (const file of ["shared.js", "menu.js", "guide-menu.js", "guide-memory.js"]) {
     vm.runInContext(
       fs.readFileSync(new URL("./public/" + file, import.meta.url), "utf8"),
       browser,

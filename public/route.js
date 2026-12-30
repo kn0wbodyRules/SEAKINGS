@@ -1,6 +1,6 @@
 // Runs before the page is drawn. The opening photo is written into index.html,
 // so links that open another page, like #menu, must hide it before it shows.
-if (/^#(menu|finder|story|party|visit|help|item)(\/|$)/.test(location.hash))
+if (/^#(menu|finder|story|party|visit|help|item|plan|media|group)(\/|$)/.test(location.hash))
   document.documentElement.classList.add("inner");
 // Ask for that page's first photo now, instead of after every script has loaded.
 {

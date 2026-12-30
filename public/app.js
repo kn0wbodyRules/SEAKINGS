@@ -15,13 +15,20 @@ const pages = {
   visit: "Find Us",
   help: "Help & Privacy",
 };
+// Not in the top bar, where there is no room, but in the phone menu, the footer and links on the pages.
+const morePages = { plan: "Plan by budget", media: "Our Media" },
+  allPages = [...Object.keys(pages), ...Object.keys(morePages), "group"];
 const pageLinks = Object.entries(pages)
   .map(([path, label]) => linkToPage(path, label))
   .join("");
 function linkToPage(path, label) {
   return `<a href="#${path}">${label}</a>`;
 }
-$("nav").innerHTML = $("#drawer").innerHTML = pageLinks;
+const moreLinks = Object.entries(morePages)
+  .map(([path, label]) => linkToPage(path, label))
+  .join("");
+$("nav").innerHTML = pageLinks;
+$("#drawer").innerHTML = pageLinks + moreLinks;
 function productImage(id, alt = "", eager = false) {
   return `<img src="assets/products/${id}.webp" alt="${alt}" loading="${eager ? 'eager" fetchpriority="high' : "lazy"}" decoding="sync" width="310" height="310">`;
 }
@@ -157,22 +164,23 @@ function showcase(next, dir = 1) {
   const sel = node.querySelector("[aria-pressed=true]");
   sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.offsetLeft - 15;
 }
-const placeAsk = () => {
-  $("#ask").hidden =
+const placeHelper = () => {
+  const helper = helperButton();
+  helper.hidden =
     route === "home" &&
     scrollY < $(".journey").offsetHeight - innerHeight * 0.5;
   const tools = $(".menuTools");
   tools?.classList.toggle("stuck", tools.getBoundingClientRect().top <= parseFloat(getComputedStyle(tools).top) + 1);
   // The dessert strip on Home is as wide as the screen, so there's no margin beside it.
   const strip = $(".pickings")?.getBoundingClientRect();
-  $("#ask").classList.toggle("away", strip?.top < innerHeight && strip?.bottom > innerHeight - 110);
+  helper.classList.toggle("away", strip?.top < innerHeight && strip?.bottom > innerHeight - 110);
   placeBar();
 };
 function scrollUpdate() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
     motion();
-    placeAsk();
+    placeHelper();
   });
 }
 addEventListener("scroll", scrollUpdate, { passive: true });
@@ -231,6 +239,7 @@ const menuCards = (() => {
     if (!slot || !finger || !e.detail || !window.MenuMorph) return; // Otherwise it's a link to the dessert.
     e.preventDefault();
     slot.dataset.tapped = "";
+    countDessert("opened", slot.querySelector(".cardLive").dataset.card, viaOf(slot));
     inTurn(slot);
   });
   // Swap to the live card only once its photo can be drawn, so the photo never blinks.
@@ -285,19 +294,20 @@ function results(category, query = "") {
   menuCards.clear();
   // Someone typing wants the list, so the card swipe makes room for it.
   const typed = query.trim() && location.hash !== "#menu/3/family";
+  if (typed && !matches.length) countMiss(query);
   menuLens.show(typed ? [] : matches, query && !typed ? "Family packs" : category < 0 ? "The full menu" : categories[category].name);
   const rows = phoneMenu().matches;
   const groups = categories
       .map((c) => {
         const items = matches.filter((m) => m.c === c);
         if (!items.length) return "";
-        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}">${stockLabel(m)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
+        return `<section class="menugroup"><h2>${c.name}</h2><div class="${rows ? "menuRows" : "products"}">${items.map((m) => rows ? menuRow(m) : `<div><div class="morphSlot">${cardFace(m, matches.indexOf(m) < 2)}<div class="cardLive" data-card="${m.id}"></div></div><div class="cardLine"><strong data-stock="${m.id}" data-plain>${stockLabel(m, false, true)}</strong>${orderControl(m)}</div></div>`).join("")}</div></section>`;
       })
       .filter(Boolean);
   const box = $("#results");
   box.innerHTML =
     (wholeMenu ? groups.splice(0).join("") : groups.shift()) ||
-    "<p>No matches. Try another flavour or select All.</p><button class=under id=clearSearch>Clear filters</button>";
+    `<p>No matches for that. ${typed ? "These are the closest:" : "Try another flavour or select All."}</p>${typed ? `<div class="menuRows nearest" data-via="search">${closestDesserts(query).map(menuRow).join("")}</div>` : ""}<button class=under id=clearSearch>Clear filters</button>`;
   if (!rows) menuCards.mount(matches); // The big cards' script isn't needed on phones.
   watchPhotos();
   const next = () => {
@@ -323,7 +333,7 @@ function info(page) {
     return split(
       story,
       '<div class="k">Our Story</div><h1>A scoop in Kattur.</h1>',
-      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
+      `<p>We’re Seakings Ice Creams, a neighbourhood ice cream parlour near Montfort School in Trichy.</p><p>A quick mango scoop after school, a long catch-up over falooda, or a family pack to take home. There’s more than one way to enjoy a little time together.</p><div class="actions">${link("menu", "Explore the menu")}${link("visit", "Find Us", "under")}${link("media", "Our Media", "under")}</div><h3>Getting together?</h3><p>Have a birthday or a gathering in mind?</p>${link("party", "Plan a celebration " + icon("out"), "under")}`,
     );
   if (page === "visit") return visitPage();
   if (page === "party")
@@ -334,26 +344,38 @@ function info(page) {
         true,
       ),
       '<div class="k">Celebrations</div><h1>Planning a party?</h1>',
-      `<p>Ask about options and pricing. Your email app will open a draft to <a href="mailto:tryseakings@gmail.com">tryseakings@gmail.com</a>. Review it and press Send there.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" maxlength="100" placeholder="Optional"></label><div class="actions" style="grid-column:1/-1"><button class="btn dark">Enquire by email</button><button class="under" value="copy">Copy enquiry</button></div></form><p id="summary" role="status"></p><textarea id="manual" aria-label="Enquiry to copy" hidden readonly rows="7"></textarea>${call}`,
+      `<p>Not sure what to get? ${link("plan", "Plan it by budget", "")} first.</p><p>Ask about options and pricing. Your email app will open a draft to <a href="mailto:tryseakings@gmail.com">tryseakings@gmail.com</a>. Review it and press Send there.</p><form id="party"><label>Occasion<input name="occasion" placeholder="Birthday" required maxlength="60"></label><label>Date<input name="date" type="date" required></label><label>Guests<input name="guests" type="number" min="1" required></label><label>Flavour<input name="flavour" maxlength="100" placeholder="Optional"></label><label>Budget, in rupees<input name="budget" type="number" inputmode="numeric" min="1" max="1000000" placeholder="Optional"></label><div class="actions" style="grid-column:1/-1">${whatsapp() ? `<button class="btn" value="whatsapp">Enquire on WhatsApp ${icon("out")}</button>` : ""}<button class="btn dark">Enquire by email</button><button class="under" value="copy">Copy enquiry</button></div></form><p id="summary" role="status"></p><textarea id="manual" aria-label="Enquiry to copy" hidden readonly rows="7"></textarea>${call}`,
     );
   return `<section class="page"><div class="k">Help & Privacy</div><h1>Before you order</h1>${[
     [
       "Where do I order?",
-      "Choose items, check prices and complete your order on Zomato. Zomato prices can differ from the shop.",
+      "Tap + on the desserts you want, then open My order. For delivery, copy each name into Zomato with one tap. For pickup, call the shop. Zomato prices can differ from the shop.",
     ],
     [
       "What is My order?",
-      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order.",
+      "A list to help you order. Tap + on a dessert to add it, then add the same items on Zomato. We can’t add them for you, and nothing is ordered until you finish on Zomato. The total is an estimate, and Zomato prices can be different. My order is kept on this phone only, never on our server. It clears 24 hours after your last change, or when you tap Clear order. After you leave for Zomato, this phone also remembers that last list, so you can add it again.",
     ],
     ["Where is my Zomato order?", "Open your order in Zomato for status and support."],
     [
       "What about allergies?",
       "Call the shop to confirm ingredients and cross-contact before ordering.",
     ],
+    // AGENT OFF START (uncomment to bring Ask Seakings back)
+    // [
+    //   "How is my information used?",
+    //   "Ask Seakings remembers your ice cream tastes, not who you are. Your browser keeps a random ID. The shop\u2019s Cloudflare server keeps a short taste note for that ID (flavours you like or skip, usual group size, budget, language) and your recent chat messages, so the chat can pick up where you left off. When you introduce yourself or someone with you, the name is taken out before anything is saved. Messages with phone numbers, email addresses or links are not accepted. Allergy questions, and messages that mention an illness, are answered but not saved. Chat messages are deleted after 30 days, and taste notes after 6 months without a visit. Your question, recent messages and taste note go to Cloudflare Workers AI to write each reply. A taste code is optional: it lets you bring the same taste note to another phone, and anyone with the code can see those tastes. Tap Forget me in Ask Seakings to delete the note, the code and the chat at once. Your browser also remembers up to 24 menu requests for 30 days to rank picks. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint, and a count of your chat messages that is cleared after a day, for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+    // ],
+    // AGENT OFF END
+    // ONLY WHILE THE AGENT IS OFF START (delete when Ask Seakings is back)
     [
       "How is my information used?",
-      "Ask Seakings remembers your ice cream tastes, not who you are. Your browser keeps a random ID. The shop\u2019s Cloudflare server keeps a short taste note for that ID (flavours you like or skip, usual group size, budget, language) and your recent chat messages, so the chat can pick up where you left off. When you introduce yourself or someone with you, the name is taken out before anything is saved. Messages with phone numbers, email addresses or links are not accepted. Allergy questions, and messages that mention an illness, are answered but not saved. Chat messages are deleted after 30 days, and taste notes after 6 months without a visit. Your question, recent messages and taste note go to Cloudflare Workers AI to write each reply. A taste code is optional: it lets you bring the same taste note to another phone, and anyone with the code can see those tastes. Tap Forget me in Ask Seakings to delete the note, the code and the chat at once. Your browser also remembers up to 24 menu requests for 30 days to rank picks. We count daily menu views, guide opens, finder results and contact or order clicks without saving chat text or visitor profiles. We use a temporary network fingerprint, and a count of your chat messages that is cleared after a day, for rate limiting. Direct enquiries, when enabled, go to the shop via an email provider with your consent. Opening an email draft passes your enquiry to your email app. You choose whether to send it. External services such as Zomato and Google Maps follow their own privacy policies.",
+      "We don’t ask for your name or phone number. We count daily totals, once per visit: which desserts are opened, added and taken to Zomato, which are together in a list, what people choose in the flavour finder, busy hours, and searches that found nothing. They are only totals. We can’t see who you are or what one person did. Searches are deleted after 90 days. We use a temporary network fingerprint to stop misuse. My order stays on your phone, unless you share it with friends: then that list is on our server for 24 hours, without names.</p><p><button class='under' type='button' data-counting></button></p><p> If you write a celebration enquiry, it opens as a draft in your own email app, and you choose whether to send it. Zomato, Google Maps and your email app follow their own privacy policies.",
     ],
+    [
+      "What happened to the Ask Seakings chat?",
+      `It’s switched off, and nothing new is saved. Old chats are deleted after 30 days, and old taste notes within 6 months. To delete yours now, open this page in the browser you chatted in and tap Forget me.</p><p><button class="under" type="button" data-forget>Forget me</button></p><p id="forgetSay" role="status">`,
+    ],
+    // ONLY WHILE THE AGENT IS OFF END
     [
       "Do the photos show the actual items?",
       "The food images are AI-generated illustrations. Actual portions, packaging, toppings and ingredients may differ. Please confirm dietary questions with the shop.",
@@ -368,7 +390,7 @@ function render() {
   ocean?.stop();
   ocean = null;
   header.classList.remove("arriving");
-  const [page, id] = pageFor(location.hash, Object.keys(pages));
+  const [page, id] = pageFor(location.hash, allPages);
   route = page;
   header.classList.toggle("solid", route !== "home");
   const brand = $(".brand");
@@ -387,6 +409,7 @@ function render() {
     if (opening) $(".dawn").replaceWith(opening); // Already on screen, so keep it.
     ocean = startOcean($(".hero"));
     showcase(slide);
+    drawPopular();
     motion();
     setupDrag();
   } else if (route === "menu") {
@@ -395,7 +418,11 @@ function render() {
   } else if (route === "finder") main.innerHTML = finderShell;
   else if (route === "item" && selected) {
     main.innerHTML = detailsPage(selected);
-  } else main.innerHTML = info(route);
+    countOpened(selected);
+  } else if (route === "plan") openPlan();
+  else if (route === "group") openGroup();
+  else if (route === "media") main.innerHTML = mediaPage();
+  else main.innerHTML = info(route);
   drawFinder();
   if ($("#loadMap")) $("#loadMap").onclick = showMap;
   if ($("#party")) {
@@ -423,12 +450,20 @@ function render() {
         "Date: " + date,
         "Guests: " + f.get("guests"),
         ...(flavour ? ["Preferred flavour: " + flavour] : []),
+        ...(f.get("budget") ? ["Budget: ₹" + f.get("budget")] : []),
         "",
         "Thank you!",
       ].join("\r\n");
       const status = $("#summary"),
         manual = $("#manual");
       manual.hidden = true;
+      if (e.submitter?.value === "whatsapp") {
+        countAction("whatsapp");
+        const tab = open(whatsapp(body.replaceAll("\r\n", "\n")), "_blank");
+        if (tab) tab.opener = null;
+        status.textContent = "WhatsApp opens with your message. Press Send there. Nothing is booked until the shop replies.";
+        return;
+      }
       if (e.submitter?.value === "copy") {
         try {
           await navigator.clipboard.writeText(body);
@@ -453,14 +488,15 @@ function render() {
         encodeURIComponent(body);
     };
   $("footer").innerHTML =
-    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}</div>`;
+    `<div><h3>Seakings Ice Creams</h3><p>Montfort School Road · Kattur, Trichy</p></div><div>${pageLinks}${moreLinks}</div>`;
   document.querySelectorAll("nav a,#drawer a,footer a").forEach((a) => {
     if (a.hash === "#" + (route === "item" ? "menu" : route))
       a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  drawCounting();
   document.title = pageTitle(route, main.querySelector("h1")?.innerText);
-  placeAsk();
+  placeHelper();
   scrollUpdate();
   watchPhotos();
 }
@@ -509,200 +545,6 @@ $("#skip").onclick = () => {
   target.focus({ preventScroll: true });
   target.scrollIntoView();
 };
-const guide = $("#guide");
-$("#messages").innerHTML = guideIntro;
-initAssistant();
-function resetGuide() {
-  lastSalesQuestion = "";
-  choosePrices("shop");
-  chatTaste = freshTaste();
-  chatRequest?.abort();
-  chatRequest = null;
-  setSending(false);
-  recentGuideItems = [];
-  chatLanguage = "en";
-  clearGuideMemory();
-  $("#messages").innerHTML = guideIntro;
-}
-function guideNotice(text) {
-  const status = document.createElement("p");
-  status.className = "notice";
-  status.textContent = text;
-  $("#messages").append(status);
-  $("#messages").scrollTop = $("#messages").scrollHeight;
-  return status;
-}
-// Forget me: deletes the taste note, the taste code and the chat on the server, then starts fresh.
-$("#clearGuide").onclick = async () => {
-  const ok = await forgetMe();
-  resetGuide();
-  guideNotice(
-    ok
-      ? "Done. I've forgotten your tastes, your taste code and our chats."
-      : "I couldn't reach the shop's server, so nothing was deleted yet. Please try Forget me again in a moment.",
-  );
-  $("#query input").focus();
-};
-// Taste code: carry the taste note to another phone, or back after clearing the browser.
-$("#tasteCode").onclick = async () => {
-  if (!readVisitor()) {
-    guideNotice("Chat with me first so there's something to remember, then ask for your taste code.");
-    return;
-  }
-  let code = readTasteCode();
-  if (!code) {
-    const { status, body } = await memoryCall("code").catch(() => ({ status: 0 }));
-    if (status !== 200) {
-      guideNotice(status === 429 ? "Give it a minute and try again." : "I couldn't make a taste code right now. Please try again.");
-      return;
-    }
-    code = body.code;
-    writeTasteCode(code);
-  }
-  const box = document.createElement("div");
-  box.className = "reply tasteCard";
-  box.innerHTML = `<p>Your taste code is <strong></strong>. On another phone, open Ask Seakings, tap ••• and choose “I have a taste code”, or scan this.</p>${qrSvg(tasteLink(code))}<p class="small">It holds only your ice cream tastes. Anyone with the code can see them, so share it only with yourself.</p><button type="button" class="under" data-copy>Copy the link</button>`;
-  box.querySelector("strong").textContent = code;
-  box.querySelector("[data-copy]").onclick = async (e) => {
-    try {
-      await navigator.clipboard.writeText(tasteLink(code));
-      e.target.textContent = "Link copied";
-    } catch {
-      e.target.textContent = "Copy didn't work. Type the code instead.";
-    }
-  };
-  $("#messages").querySelector(".welcome")?.remove();
-  $("#messages").append(box);
-  box.scrollIntoView({ block: "nearest" });
-};
-function askForTasteCode(prefill = "") {
-  const box = document.createElement("form");
-  box.className = "reply tasteCard";
-  box.innerHTML = `<p>Type your taste code to bring your tastes to this phone.</p><input aria-label="Taste code" placeholder="SEA-XXXXXX" maxlength="12" autocomplete="off" autocapitalize="characters"><button class="btn dark">Bring back my tastes</button><p class="small" aria-live="polite"></p>`;
-  const input = box.querySelector("input"),
-    note = box.querySelector(".small");
-  input.value = prefill;
-  box.onsubmit = async (e) => {
-    e.preventDefault();
-    const { status, body } = await memoryCall("restore", { code: input.value }).catch(() => ({ status: 0 }));
-    if (status === 200) {
-      if (body.visitor) writeVisitor(body.visitor);
-      writeTasteCode(null);
-      box.innerHTML = "";
-      const done = document.createElement("p");
-      done.textContent = body.likes?.length
-        ? "Welcome back! I remember you like " + body.likes.join(", ") + "."
-        : "Welcome back! Your taste note is linked to this phone now.";
-      box.append(done);
-      return;
-    }
-    note.textContent =
-      status === 404 ? "I couldn't find that code. Check the letters and try again."
-      : status === 400 ? "Taste codes look like SEA- and 6 letters or numbers."
-      : status === 429 ? "Too many tries. Wait a minute, then try again."
-      : "I couldn't reach the shop's server. Please try again.";
-  };
-  $("#messages").querySelector(".welcome")?.remove();
-  $("#messages").append(box);
-  input.focus();
-}
-$("#useCode").onclick = () => askForTasteCode();
-if (pendingTasteCode) {
-  // Opened from a taste code link or QR: offer to bring the tastes back, never do it silently.
-  addEventListener("load", () => {
-    $("#ask").click();
-    askForTasteCode(pendingTasteCode);
-  }, { once: true });
-}
-$("#closeGuide").addEventListener("click", endConversation);
-
-function guideMenuReply(query) {
-  const { kind, items, reused, personalised } = recommendWithGuideMemory(query, menu);
-  if (kind === "match") {
-    const intro = personalised
-      ? chatLine("Based on your earlier picks, I’d try these.", "முன்பு கேட்ட சுவைகளில் சில தேர்வுகள்.", "Neenga ketta flavours la idha try pannunga.")
-      : reused ? chatLine("Keeping your earlier choice in mind, I found these.", "நீங்கள் முன்பு சொன்னதை வைத்து இவை பொருந்தும்.", "Neenga munnadi ketta maari idhu match aagum.")
-      : chatLine("I found " + items[0].name + " for you.", items[0].name + " முயற்சி பண்ணலாமா?", items[0].name + " try pannalama?");
-    return showGuideItems(items, intro);
-  }
-  if (kind !== "unknown") recentGuideItems = [];
-  if (kind === "soldOut") return "The matching items are marked sold out.";
-  if (kind === "noMatch") {
-    return chatLine("I couldn’t find a menu item with that combination. ", "அந்தக் கலவை மெனுவில் கிடைக்கவில்லை. ", "Indha combination menu la illa. ") +
-      link("menu", "Browse the menu", "under");
-  }
-  if (kind === "clarify") {
-    return "Tell me which flavours you want together and whether you prefer a falooda, shake, sundae or scoop.";
-  }
-  return null;
-}
-$("#query").onsubmit = async (e) => {
-  if (chatRequest) {
-    e.preventDefault();
-    return;
-  }
-  e.preventDefault();
-  const input = $("#query input"),
-    raw = input.value.trim(), q = raw.toLowerCase();
-  if (!q) return;
-  const messages = $("#messages"),
-    p = document.createElement("p");
-  p.textContent = input.value;
-  p.className = "mine";
-  messages.querySelector(".welcome")?.remove();
-  messages.append(p);
-  input.value = "";
-
-  const question = salesQuestion(q);
-  const channel = purchaseChannel(q, $("#purchase").value);
-  choosePrices(channel);
-  const controller = new AbortController();
-  chatRequest = controller;
-  const pending = document.createElement("div");
-  const finish = waitForReply(pending, controller.signal, null, channel);
-  messages.append(pending);
-  messages.scrollTop = messages.scrollHeight;
-  let reply;
-  try {
-    if (channel !== "zomato" && !printedRows.length && initialCatalogue)
-      await initialCatalogue;
-    if (controller.signal.aborted) return;
-    const catalog = channel === "zomato" ? menu : shopCatalogue(menu, printedRows);
-    const previous = recentGuideItems.filter(Boolean)
-      .map(p => catalog.find(row => row.id === p.id))
-      .filter(p => p && p.status !== "sold_out").slice(0, 3);
-    const offline = () => {
-      const line = orderHelp(raw) ?? tasteReply(q, catalog, previous);
-      if (line) {
-        const bubble = document.createElement("span");
-        bubble.textContent = line;
-        return bubble.innerHTML + chatPicks(recentGuideItems.filter((p) => line.includes(p.name)));
-      }
-      if (/party|birthday|bulk/.test(q)) return link("party", "Plan a celebration");
-      if (/\b(where|location|directions?|address|enga|near)\b/.test(q)) return maps;
-      if (/\b(hours?|open|closing)\b/.test(q)) return call;
-      const sales = channelRequest(question, catalog, previous, channel);
-      if (sales) {
-        if (["budget","group"].includes(sales.tool)) lastSalesQuestion = question;
-        return salesDisplay({...runSalesTool(sales,catalog,rankGuideProducts(readGuideMemory(),menu,null).map(p=>p.id)),channel},catalog,q);
-      }
-      return chatFollowUp(q) ?? guideMenuReply(q) ?? chatChoices();
-    };
-    reply = await cloudGuideReply(raw,controller.signal,offline,previous.map(p=>p.id),channel,catalog);
-  } catch {
-    reply = "I couldn’t load your picks. Please try again.";
-  } finally {
-    finish();
-    pending.remove();
-    if (chatRequest === controller) {
-      chatRequest = null;
-      setSending(false);
-    }
-  }
-  if (controller.signal.aborted) return;
-  messages.insertAdjacentHTML("beforeend", `<div class="reply">${reply}</div>`);
-  messages.scrollTop = Math.min(messages.scrollHeight, messages.lastElementChild.offsetTop - 8);
-};
 function drawer(open) {
   $("#drawer").hidden = !open;
   $("#toggle").setAttribute("aria-expanded", open);
@@ -743,7 +585,9 @@ document.addEventListener("click", (e) => {
   }
   if (target.matches("a")) {
     if (target.hash) {
-      guide.close();
+      // AGENT OFF START (uncomment to bring Ask Seakings back)
+      // guide.close();
+      // AGENT OFF END
       if (target.hash === location.hash) {
         if (target.hash === "#menu") {
           searchText = "";
@@ -764,7 +608,9 @@ function navigate() {
   stopWave();
   const previous = route;
   const nextPath = location.hash;
-  guide.close();
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // guide.close();
+  // AGENT OFF END
   if (previous !== "menu" || currentPath === "#menu/3/family") searchText = "";
   const restore =
     previous === "item" && returnPoint?.path === nextPath ? returnPoint : null;
@@ -874,5 +720,13 @@ function playWave(swap) {
 let swipedBack;
 addEventListener("popstate", (e) => (swipedBack = e.hasUAVisualTransition));
 addEventListener("hashchange", navigate);
+// The WhatsApp button arrives with the shop's settings. Don't redraw a form someone is filling in.
+document.addEventListener("prices", () => {
+  if ($("#popular") && !$("#popular").contains(document.activeElement)) drawPopular();
+  const form = $("form#party");
+  if (form && whatsapp() && !form.querySelector('[value="whatsapp"]') && ![...form.elements].some((x) => x.name && x.value)) render();
+  const hours = $("[data-hours]");
+  if (hours) hours.textContent = shopSettings?.opening_hours ? "Open " + shopSettings.opening_hours : "";
+});
 render();
 refreshOrder();

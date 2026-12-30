@@ -73,13 +73,15 @@ test("the menu shows its first group at once and the rest right after, with noth
     menuCards: { clear() {}, mount() {} },
     menuLens: { show() {} },
     watchPhotos() {},
+    missed: "",
+    countMiss(words) { page.missed = words; },
     stockLabel: () => "",
     orderControl: () => "",
     productImage: () => "",
     setTimeout: (run) => timers.push(run),
     clearTimeout: () => (timers.length = 0),
   });
-  vm.runInContext(read("menu.js") + read("customer.js") + piece("app.js", "let wholeMenu", "\n}\n"), page);
+  vm.runInContext(read("menu.js") + read("words.js") + read("customer.js") + piece("app.js", "let wholeMenu", "\n}\n"), page);
   const run = (code) => vm.runInContext(code, page), rows = () => (box.innerHTML.match(/class="menuRow"/g) ?? []).length;
   run("results(-1)");
   assert.equal(rows(), 12);
@@ -93,5 +95,7 @@ test("the menu shows its first group at once and the rest right after, with noth
   run("wholeMenu = true; results(-1)");
   assert.equal(rows(), 109, "coming back from a dessert needs its place on the page");
   run('wholeMenu = false; results(-1, "zzzz")');
-  assert.match(box.innerHTML, /No matches/);
+  assert.match(box.innerHTML, /No matches for that\. These are the closest:/);
+  assert.equal(rows(), 3, "never an empty page");
+  assert.equal(run("missed"), "zzzz", "a search that finds nothing is counted, so the owner hears about it");
 });

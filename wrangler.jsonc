@@ -2,7 +2,9 @@
   "$schema":"node_modules/wrangler/config-schema.json",
   "name":"seakings",
   "main":"dist/cloudflare.mjs",
-  "ai":{"binding":"AI"},
+  // AGENT OFF START (uncomment to bring Ask Seakings back)
+  // "ai":{"binding":"AI"},
+  // AGENT OFF END
   // 2 a.m. in India: deletes old chats and taste notes.
   "triggers":{"crons":["30 20 * * *"]},
   // Keeps only the lines the Worker writes itself, not a record of every visitor's request.

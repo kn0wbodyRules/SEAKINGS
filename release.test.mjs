@@ -5,6 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
+test("every script the site loads can be read by a browser", () => {
+  for (const f of fs.readdirSync("public").filter((f) => f.endsWith(".js"))) assert.doesNotThrow(() => new vm.Script(fs.readFileSync("public/" + f, "utf8")), undefined, f);
+});
+
 test("the release build makes a fresh copy, runs every test file and stops if one fails", () => {
   const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8"));
   assert.equal(scripts["build:cloudflare"], "npm test");

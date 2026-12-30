@@ -1,54 +1,12 @@
 // Ask Seakings memory in the browser: only a random visitor token and, if asked for, a taste code.
 // The taste note itself lives on the Worker. See worker/memory.js.
-const visitorKey = "seakings.visitor.v1",
-  tasteCodeKey = "seakings.tastecode.v1";
-let visitorFallback = null,
-  tasteCodeFallback = null,
-  chatTouched = false,
+let chatTouched = false,
   chatNickname = "";
 
-function readVisitor() {
-  try {
-    return localStorage.getItem(visitorKey) || visitorFallback;
-  } catch {
-    return visitorFallback;
-  }
-}
-function writeVisitor(token) {
-  visitorFallback = token || null;
-  try {
-    if (token) localStorage.setItem(visitorKey, token);
-    else localStorage.removeItem(visitorKey);
-  } catch {
-    // This page still remembers the token until it closes.
-  }
-}
-function readTasteCode() {
-  try {
-    return localStorage.getItem(tasteCodeKey) || tasteCodeFallback;
-  } catch {
-    return tasteCodeFallback;
-  }
-}
-function writeTasteCode(code) {
-  tasteCodeFallback = code || null;
-  try {
-    if (code) localStorage.setItem(tasteCodeKey, code);
-    else localStorage.removeItem(tasteCodeKey);
-  } catch {}
-}
 // A name is only kept on this page, so Ask Seakings can use it in this chat. It is never saved.
 function noteNickname(text) {
   const found = spokenNames(text).find((n) => n.sure)?.name.slice(0, 30);
   if (found) chatNickname = found[0].toUpperCase() + found.slice(1);
-}
-async function memoryCall(route, data = {}) {
-  const response = await fetch("/api/memory/" + route, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visitor: readVisitor(), ...data }),
-  });
-  return { status: response.status, body: response.ok ? await response.json() : null };
 }
 // Ask the Worker to fold this conversation into the taste note once, when the chat closes.
 function endConversation() {
@@ -65,22 +23,12 @@ function endConversation() {
 addEventListener("pagehide", endConversation);
 
 async function forgetMe() {
-  let ok = true;
-  if (readVisitor()) {
-    try {
-      ok = (await memoryCall("forget")).status === 200;
-    } catch {
-      ok = false;
-    }
-  }
-  if (ok) {
-    writeVisitor(null);
-    writeTasteCode(null);
-  }
+  const ok = await forgetVisitor();
   chatNickname = "";
   chatTouched = false;
   return ok;
 }
+
 
 function tasteLink(code) {
   return location.origin + location.pathname + "#taste-" + code;

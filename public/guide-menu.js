@@ -1,20 +1,3 @@
-// Scoop flavours from published descriptions for the Kattur outlet.
-// https://indiarestros.com/r/seakings-ice-creams-kattur-dtsg3tmz3e/menu
-// Sauces and toppings do not count as scoop flavours.
-const guideCombinations = new Map([
-  ["Falooda Fiesta", ["rocky road", "butterscotch"]],
-  ["Nut Corner", ["vanilla", "chocolate"]],
-  ["Cloud 9", ["vanilla", "chocolate", "raspberry"]],
-  ["Colour Plus", ["vanilla", "pista", "chocolate", "mango"]],
-  ["Big Ben", ["caramel", "vanilla"]],
-  ["Peach Cardinal", ["kesar", "vanilla", "chocolate"]],
-  ["Lychee Wonder", ["lychee", "vanilla"]],
-  ["Coffee Carnival", ["coffee", "vanilla"]],
-  ["Butterscotch Nutties", ["butterscotch", "rocky road"]],
-  ["Blackcurrant Nutties", ["blackcurrant", "raisin nut"]],
-  ["Golden Galaxy", ["rocky road", "caramel"]],
-  ["Chococino", ["coffee", "chocolate"]],
-]);
 
 const guideFlavours = {
   chocolate: /chocolat(?:e|t?u)?|choco|சாக்லேட்|சாக்லெட்/u,

@@ -252,32 +252,196 @@ body:has(#orderBar:not([hidden])) footer {
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
-.lines label {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  cursor: pointer;
-}
-.lines input {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--ink);
-}
 .lines small {
   display: block;
   font-size: 0.9rem;
 }
-.lines li:has(:checked) strong {
+.lineTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lineName {
+  min-width: 0;
+}
+.lineName strong {
+  user-select: all;
+}
+.copyName {
+  flex: none;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 700;
+}
+/* The first one left is the next one to do. */
+.lineGroup:first-child + li .copyName {
+  background: var(--orange);
+  color: var(--ink);
+}
+.progress {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 4px 0 8px;
+  background: var(--cream);
+}
+.lines .lineGroup {
+  padding: 14px 0 0;
+  border: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lines .lineGroup + li {
+  border-top: 0;
+}
+.lines .done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+.done .lineName {
+  flex: 1;
+}
+.done strong {
+  font-weight: 500;
   text-decoration: line-through;
+}
+.resize,
+.packQty em {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.resize button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  font-weight: 700;
+}
+.packQty em {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  font-style: normal;
+}
+.goesWell {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 14px;
+  margin: 6px 0 16px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #ffe3cd;
+}
+.goesWell small {
+  grid-column: 1;
+}
+.goesWell > :last-child {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.lastList {
+  margin: 0 20px 24px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #ffe3cd;
+}
+.lastList .btn {
+  margin-top: 12px;
+}
+.pickupTime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 8px 0 12px;
+  font-weight: 700;
+}
+.pickupTime input {
+  width: auto;
+}
+.orderFoot .btn + .btn,
+.orderFoot .small + .btn {
+  margin-top: 10px;
+}
+/* Delivery or Pickup, above a list of prices. */
+.modeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 14px 0 16px;
+}
+.modeBar .orderMode {
+  width: min(100%, 300px);
+  margin: 0;
+}
+.modeBar p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.matches ~ .modeBar,
+#flavour-quiz .modeBar {
+  justify-content: center;
+}
+#online {
+  width: min(100%, 460px);
+  max-width: none;
+  margin: auto auto 0;
+  padding: 0 0 calc(16px + env(safe-area-inset-bottom));
+  border-radius: 26px 26px 0 0;
+}
+#online[open] {
+  animation: order-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#onlineBody {
+  display: grid;
+  gap: 10px;
+  padding: 0 20px;
+}
+#onlineBody .btn {
+  width: 100%;
+}
+#onlineBody .btn:first-child {
+  min-height: 60px;
+  font-size: 1.12rem;
+}
+#onlineBody p {
+  font-size: 0.92rem;
+}
+#closeOnline {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+}
+/* The small window beside Zomato. */
+.popUp {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+.popUp .lines {
+  flex: 1;
+  padding-top: 8px;
 }
 .lineTools {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 10px 0 0 40px;
+  margin: 10px 0 0;
 }
 .lineTotal {
   flex: 1;
@@ -347,19 +511,22 @@ body:has(#orderBar:not([hidden])) footer {
   outline-offset: 2px;
 }
 .orderMore {
+  padding: 8px 0 16px;
+  border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 18px;
 }
 @media (min-width: 760px) {
-  #myOrder {
+  #myOrder,
+  #online {
     margin: auto;
     border-radius: 26px;
   }
 }
-/* A phone on its side: let the whole sheet scroll. */
-@media (max-height: 560px) {
+/* A phone on its side, or a small one: let the whole sheet scroll, so the list isn't squeezed. */
+@media (max-height: 560px), (max-width: 480px) and (max-height: 800px) {
   #myOrder[open],
   #orderBody {
     display: block;
@@ -370,7 +537,8 @@ body:has(#orderBar:not([hidden])) footer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #myOrder[open] {
+  #myOrder[open],
+  #online[open] {
     animation: none;
   }
 }

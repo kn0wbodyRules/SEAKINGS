@@ -60,32 +60,47 @@
     />
     <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css?v=icons1" />
-    <script defer src="menu.js?v=icons1"></script><script defer src="live.js?v=retry2"></script>
+    <script defer src="shared.js?v=quick1"></script>
+    <script defer src="menu.js?v=stage6"></script><script defer src="count.js?v=1"></script>
+    <script defer src="live.js?v=stage6"></script>
     <script defer src="ocean.js?v=light1"></script>
     <script defer src="wordmark.js"></script>
     <script defer src="reveal.js?v=nav1"></script>
-    <link rel="stylesheet" href="customer.css?v=deal1" />
-    <script defer src="finder.js?v=icons1"></script>
-    <script defer src="order.js?v=icons1"></script>
+    <link rel="stylesheet" href="customer.css?v=dates1" />
+    <script defer src="finder.js?v=stage6"></script>
+    <script defer src="order.js?v=stage6"></script>
+    <script defer src="pairs.js?v=1"></script>
+    <script defer src="quick.js?v=2"></script>
     <script defer src="lens.js?v=6"></script>
-    <script defer src="customer.js?v=icons1"></script>
-    <script defer src="guide-menu.js?v=help1"></script>
-    <script defer src="guide-memory.js?v=multilingual"></script>
-    <script defer src="sales.js?v=words1"></script>
+    <script defer src="words.js?v=1"></script>
+    <script defer src="customer.js?v=stage6"></script>
+    <!-- AGENT OFF START (uncomment to bring Ask Seakings back)
+    <script defer src="guide-menu.js?v=shared1"></script>
+    <script defer src="guide-memory.js?v=shared1"></script>
+    <script defer src="sales.js?v=shared1"></script>
     <script defer src="sales-ui.js?v=icons1"></script>
-    <script defer src="taste-memory.js?v=names1"></script>
+    <script defer src="taste-memory.js?v=shared1"></script>
     <script defer src="guide-chat.js?v=picks1"></script>
     <link rel="stylesheet" href="assistant.css">
     <script defer src="assistant.js?v=back1"></script>
-    <script defer src="app.js?v=fast1"></script>
-    <link rel="stylesheet" href="order.css?v=rows1" />
+    AGENT OFF END -->
+    <script defer src="plan.js?v=1"></script>
+    <script defer src="group.js?v=1"></script>
+    <script defer src="media.js?v=1"></script>
+    <script defer src="app.js?v=stage6"></script>
+    <!-- AGENT OFF START (uncomment to bring Ask Seakings back)
+    <script defer src="guide-page.js?v=1"></script>
+    AGENT OFF END -->
+    <link rel="stylesheet" href="order.css?v=stage6" />
     <link rel="stylesheet" href="lens.css?v=6" />
+    <link rel="stylesheet" href="quick.css?v=1" />
+    <link rel="stylesheet" href="extra.css?v=1" />
     <link rel="stylesheet" href="motion.css?v=native1" />
     <script defer src="vendor/gsap-3.15.1.min.js"></script>
     <script defer src="vendor/ScrollTrigger-3.15.1.min.js"></script>
     <script defer src="vendor/SplitText-3.15.1.min.js"></script>
     <script defer src="motion.js?v=native1"></script>
-    <script src="route.js"></script>
+    <script src="route.js?v=2"></script>
   </head>
   <body>
     <button class="skip" id="skip" type="button">Skip to content</button>
@@ -99,7 +114,7 @@
         href="https://www.zomato.com/trichy/seakings-ice-creams-kattur/order"
         target="_blank"
         rel="noopener"
-        >Order on Zomato <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></span></a
+        >Order online <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></span></a
       ><button
         id="toggle"
         aria-controls="drawer"
@@ -121,9 +136,32 @@
       </section>
     </main>
     <footer></footer>
+    <!-- AGENT OFF START (uncomment to bring Ask Seakings back)
     <button id="ask" aria-label="Ask Seakings" title="Ask Seakings" aria-haspopup="dialog">
       <img src="assets/orb.webp" alt="" fetchpriority="low">
     </button>
+    AGENT OFF END -->
+    <button id="quick" type="button" aria-label="Quick help" title="Quick help" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 9.2a3.7 3.7 0 1 1 5.5 3.2c-1.2.7-1.9 1.4-1.9 2.7M12 19v.01"/></svg></button>
+    <dialog id="quickHelp" aria-labelledby="quickTitle">
+      <div class="orderTop">
+        <h2 id="quickTitle" tabindex="-1" autofocus>Quick help</h2>
+        <button id="closeQuick" type="button" aria-label="Close quick help"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      </div>
+      <ul>
+        <li><a href="#menu">Menu <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+        <li><a href="#finder">Find my flavour <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+        <li><a href="#plan">Plan a party <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+        <li><a href="#visit">Find us <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+        <li><a class="order" href="https://www.zomato.com/trichy/seakings-ice-creams-kattur/order" target="_blank" rel="noopener">Order online <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11"/></svg></a></li>
+      </ul>
+    </dialog>
+    <dialog id="online" aria-labelledby="onlineTitle">
+      <div class="orderTop">
+        <h2 id="onlineTitle" tabindex="-1" autofocus>Order online</h2>
+        <button id="closeOnline" type="button" aria-label="Close order online"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      </div>
+      <div id="onlineBody"></div>
+    </dialog>
     <div id="orderBar" role="region" aria-label="My order" hidden>
       <p></p>
       <button class="btn" id="viewOrder" type="button" aria-haspopup="dialog">View order</button>
@@ -136,6 +174,7 @@
       <div id="orderBody"></div>
       <p class="orderSay" role="status"></p>
     </dialog>
+    <!-- AGENT OFF START (uncomment to bring Ask Seakings back)
     <dialog id="guide" aria-label="Ask Seakings">
       <div class="guide-bar">
         <button aria-label="Back to website" id="closeGuide" autofocus><svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
@@ -162,6 +201,7 @@
         </form>
       </div>
     </dialog>
+    AGENT OFF END -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
         <clipPath id="waveShape" clipPathUnits="objectBoundingBox">

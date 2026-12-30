@@ -39,8 +39,8 @@ test("no arrow or symbol is left to the device's own fonts, where it can turn in
     assert.deepEqual([...shown.matchAll(/[\u2190-\u21ff\u2300-\u27bf\u2900-\u2bff\u{1f000}-\u{1faff}]/gu)].map((m) => m[0]), [], file);
   }
   const icons = JSON.parse(run('JSON.stringify(Object.keys(iconLines).map(icon))'));
-  assert.ok(icons.length === 5 && icons.every((svg) => /^<svg class="icon"[^>]*aria-hidden="true"><path d="M/.test(svg)));
-  assert.equal(read("index.html").match(/class="icon"/g).length, 3, "the ones there before any script are drawn too");
+  assert.ok(icons.length === 7 && icons.every((svg) => /^<svg class="icon"[^>]*aria-hidden="true"><path d="M/.test(svg)));
+  assert.equal(read("index.html").match(/class="icon"/g).length, 11, "the ones there before any script are drawn too");
 });
 
 test("footer links are easy to tap without moving them apart", () => {
@@ -98,7 +98,7 @@ test("typing searches the whole menu, and All keeps the text", () => {
       history: { state: null, replaceState: (_, __, to) => (at.hash = to) },
       $: (s) => (s === "#search" ? search : buttons[0]),
       document: { querySelectorAll: () => buttons },
-      matchMedia: () => ({ matches: false }), tabs: () => "", link: () => "",
+      matchMedia: () => ({ matches: false }), tabs: () => "", link: () => "", modeBar: () => "",
       results: (category, query) => shown.push([category, query]),
     });
     vm.runInContext(read("menu.js") + read("customer.js") + `;var currentPath = location.hash;
@@ -195,6 +195,6 @@ test("phones get short menu rows, laptops keep the big cards", () => {
   const css = read("customer.css");
   assert.match(css, /\.catalogue \.menuTools \{\s*position: sticky;/);
   assert.match(css, /-webkit-line-clamp: 2;/);
-  assert.match(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
+  assert.doesNotMatch(css, /\.menuRow > strong \{[^}]*white-space: nowrap;/);
   assert.match(read("customer.js"), /<h1>The full menu\.<\/h1>/, "the title stays");
 });

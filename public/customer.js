@@ -5,6 +5,7 @@ function localSections() {
   const fresh = menu.filter((m) => seasonalIds.includes(m.id));
   return (
     finderShell +
+    `<section class="page popular" id="popular" data-via="popular" hidden></section><section class="page planCall"><div class="k">On a budget?</div><h2>₹300 for two? Easy.</h2><p>Tell us what you want to spend, and get three ready combos.</p><div class="actions">${link("plan", "Plan by budget", "btn")}</div></section>` +
     (fresh.length
       ? `<section class="page"><div class="k">In season</div><h2>Fresh at Seakings.</h2>${fresh.map(itemRow).join("")}</section>`
       : "") +
@@ -15,6 +16,13 @@ function localSections() {
       : "") +
     `<section class="hello">${waves}<div class="k">Montfort School Road · Kattur</div><h2>Come say hello.</h2><p>${address}</p><div class="actions">${maps}${link("visit", "Plan your visit", "under")}${call}</div></section>`
   );
+}
+// Real taps from the last 7 days, once there are enough of them. Taps aren't sales, so it never says best selling.
+function drawPopular() {
+  const box = $("#popular"), items = popularIds.map((id) => menu.find((m) => m.id === id)).filter((m) => m && m.status !== "sold_out");
+  if (!box) return;
+  box.hidden = items.length < 3;
+  if (!box.hidden) box.innerHTML = `<div class="k">Popular this week</div><h2>What people picked.</h2><p>Added to the most lists in the last 7 days.</p><div class="menuRows">${items.map(menuRow).join("")}</div>`;
 }
 const quietOrder = () => order.replace("btn order", "under order");
 function detailsPage(m) {
@@ -29,18 +37,18 @@ function detailsPage(m) {
     .slice(0, 3);
   return split(
     productImage(m.id, name, true),
-    link("menu/" + c.id, icon("left") + " " + c.name, "under") + `<h1>${name}</h1><strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
+    link("menu/" + c.id, icon("left") + " " + c.name, "under") + `<h1>${name}</h1>${modeBar("item")}<strong data-stock="${m.id}">${stockLabel(m)}</strong>`,
     `<p>${name === c.feature ? c.description : "Explore this selection from the " + c.name.toLowerCase() + " menu."}</p>
   <div class="actions">${orderControl(m, true)}${quietOrder()}</div>
   <p class="small">Illustrative image · Prices can change. Check with the shop or on Zomato before you order.</p>
   <details><summary>Ingredients & allergies</summary><p>Check ingredients and possible cross-contact directly with the shop before ordering.</p>${call}</details>
-  <h3>More from ${c.name}</h3>${related.map(itemRow).join("")}`,
+  <h3>More from ${c.name}</h3><div data-via="more">${related.map(itemRow).join("")}</div>`,
   );
 }
 function visitPage() {
   return split(
     `<div class="map"><button class="btn dark" id="loadMap">Load Google Map ${icon("out")}</button><small>Connects to Google Maps</small></div>`,
-    '<div class="k">Find us · Trichy</div><h1>Meet in Kattur.</h1>',
+    `<div class="k">Find us · Trichy</div><h1>Meet in Kattur.</h1><p data-hours>${shopSettings?.opening_hours ? "Open " + shopSettings.opening_hours : ""}</p>`,
     `<p>Near Montfort School</p><address>${address}</address><p>Call <a href="tel:+914314976731">0431 497 6731</a> for today’s hours.</p><div class="actions">${maps}${call}</div><h3>Staying in?</h3><p>Check delivery to your address on Zomato.</p>${order}`,
   );
 }
@@ -75,19 +83,30 @@ function nearly(word, other) {
   return word.length > 3 && word[0] === other[0] && lettersApart(word, other) <= (word.length < 6 ? 1 : 2);
 }
 // Every word has to be there, in any order. Only a word found nowhere on the menu is treated as a slip.
-function menuMatches(m, query) {
-  const text = menuWords(m);
-  return query
+// Tamil, Tanglish and short forms come from words.js, also only when the menu itself doesn't have the word.
+let searched = { query: null };
+function searchWords(query) {
+  if (searched.query === query) return searched.words;
+  const onMenu = (word) => menu.some((x) => menuWords(x).includes(word)),
+    meant = (word) => (typeof menuWordMap === "undefined" ? null : menuWordMap.get(word));
+  const words = query
     .toLowerCase()
     .split(/\s+/)
-    .every((word) => text.includes(word) || (!menu.some((x) => menuWords(x).includes(word)) && text.split(/[^\p{L}]+/u).some((other) => nearly(word, other))));
+    .flatMap((word) => (onMenu(word) || !meant(word) ? [word] : meant(word).split(" ")))
+    .map((word) => ({ word, slip: !onMenu(word) }));
+  searched = { query, words };
+  return words;
+}
+function menuMatches(m, query) {
+  const text = menuWords(m);
+  return searchWords(query).every(({ word, slip }) => text.includes(word) || (slip && text.split(/[^\p{L}]+/u).some((other) => nearly(word, other))));
 }
 // Phones get one short row for each dessert. Laptops keep the big photo cards.
 const phoneMenu = () => matchMedia("(max-width: 767px)");
 const menuRow = (m) => `<div class="menuRow"><a href="#item/${m.id}">${productImage(m.id)}<span>${m.name}</span></a><strong data-stock="${m.id}" data-short>${stockLabel(m, true)}</strong>${orderControl(m)}</div>`;
 function menuPage(cat) {
-  main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>
- <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour " + icon("out"), "under")}</div>
+  main.innerHTML = `<section class="page catalogue"><div class="k">Seakings · Kattur</div><h1>The full menu.</h1>${modeBar("menu")}
+ <div class="menuTools"><div class="actions"><input id="search" type="search" aria-label="Search menu" placeholder="Search for a flavour or dessert">${link("finder", "Find my flavour " + icon("out"), "under")}${link("plan", "Plan by budget " + icon("out"), "under")}</div>
  ${tabs(cat?.name || "All", true)}</div><section id="lens" aria-roledescription="carousel" hidden></section><div class="count" role="status"></div><small>Illustrative images. Prices can change. Check with the shop or on Zomato before you order.</small><div id="results"></div></section>`;
   const search = $("#search");
   if (location.hash === "#menu/3/family") searchText = "Family Pack";

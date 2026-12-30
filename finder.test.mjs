@@ -7,7 +7,7 @@ import vm from "node:vm";
 const read = (file) => fs.readFileSync("public/" + file, "utf8").replaceAll("\r\n", "\n");
 function finder() {
   const page = vm.createContext({ document: { addEventListener() {} }, getReady() {} });
-  vm.runInContext(read("menu.js") + read("finder.js") + read("guide-menu.js"), page);
+  vm.runInContext(read("shared.js") + read("menu.js") + read("finder.js"), page);
   return (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, page));
 }
 const run = finder();
@@ -67,5 +67,5 @@ test("Tempt me again sits beside Full menu, and tiny choices offer more of that 
   assert.match(js, /data-again>\$\{swirl\}Tempt me again<\/button>/);
   assert.match(js, /data-more>\$\{swirl\}More \$\{tastes\[taste\]\[0\]\.toLowerCase\(\)\}/);
   assert.match(js, /hasAttribute\("data-more"\)\) format = 3;/);
-  assert.match(js, /interactive && !again && stage === 2\) countAction/, "more taps aren't counted as more visits");
+  assert.match(js, /interactive && !again && stage === 2\) \{\s*countAction\("finder"\);/, "more taps aren't counted as more visits");
 });
